@@ -369,6 +369,7 @@ def save_artifact(name: str, data=None, path: str | None = None) -> str:
         dest = dest.with_suffix(Path(path).suffix)  # keep ".html" etc. so the file opens
     if path is not None:
         shutil.copyfile(path, dest)
+        _note_origin(dest, Path(path))
     elif isinstance(data, bytes):
         dest.write_bytes(data)
     elif isinstance(data, str):
@@ -403,6 +404,15 @@ def _links_nearby(p: Path) -> bool:
     return bool(re.search(r"""(?:src|href)\s*=\s*["'](?![a-z]+:|//|/|#|["'])""", text, re.I))
 
 
+def _note_origin(dest: Path, src: Path) -> None:
+    """Where a stored web page was made, so the panel can open it there: its neighbours, and whatever its scripts load, are
+    beside it (jevh/web/preview.py origin_of). Only a note: the store's file is still the page."""
+    if dest.suffix.lower() in (".html", ".htm") and src.resolve() != dest.resolve():
+        with contextlib.suppress(OSError):
+            (ARTIFACTS / ".origins").mkdir(exist_ok=True)
+            (ARTIFACTS / ".origins" / dest.name).write_text(str(src.resolve()), encoding="utf-8")
+
+
 def _into_store(p: Path) -> str:
     """A file named by its full path -> its place in the artifact store, the only place the Artifacts panel lists and the
     dashboard may open. (Live, flag #20: a turn's worker listed its videos in an earlier turn's folder and in Downloads,
@@ -420,6 +430,7 @@ def _into_store(p: Path) -> str:
             os.link(src, dest)
         except OSError:   # another drive, or a file system without links
             shutil.copyfile(src, dest)
+    _note_origin(dest, src)
     return str(dest)
 
 

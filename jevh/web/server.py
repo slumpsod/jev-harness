@@ -56,7 +56,7 @@ from ..devices import wire
 from ..devices.hub import DeviceHub
 from ..review import list_sessions, session_record
 from ..skills import load_roster
-from . import uploads
+from . import preview, uploads
 
 STATIC = Path(__file__).with_name("static")
 # (not in every Python's table, and /api/file sends what it can't name as text, which no <audio> plays)
@@ -571,7 +571,8 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         request.state.remote, request.state.user = remote, user
         # (holds this launch's access key: on another device before any account exists, the only way in)
         request.state.keyed = remote and (is_access_key(key_sent) or is_access_key(request.cookies.get("jevh_key")))
-        if remote and path not in OPEN_PATHS:
+        # (a preview link carries its own capability: a media player or a sandboxed frame may send no cookie)
+        if remote and path not in OPEN_PATHS and not (request.method == "GET" and preview.view_path_ok(token, path)):
             if accounts.has_users():   # accounts exist: signing in is the only way in from another device
                 if user is None:
                     if path.startswith("/api/"):
@@ -1659,9 +1660,12 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         d = hub.harness.artifacts
         if not d.exists():
             return []
-        files = sorted((p for p in d.iterdir() if p.is_file()), key=lambda p: p.stat().st_mtime, reverse=True)
+        files = sorted((p for p in d.iterdir() if p.is_file() and not p.name.startswith(".")),
+                       key=lambda p: p.stat().st_mtime, reverse=True)
+        sessions = hub.harness.cfg.workspace / "sessions"
         return [{"path": str(p), "name": p.name, "bytes": p.stat().st_size, "mtime": p.stat().st_mtime,
-                 "type": mimetypes.guess_type(p.name)[0] or "application/octet-stream"} for p in files]
+                 "type": mimetypes.guess_type(p.name)[0] or "application/octet-stream",
+                 **preview.describe(token, sessions, p)} for p in files]
 
     @app.get("/api/file")
     def file(path: str):
@@ -1671,11 +1675,41 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         p = Path(path).resolve()
         if not p.is_file() or not p.is_relative_to(root):
             raise HTTPException(404, "not found")
-        mt = mimetypes.guess_type(p.name)[0] or "text/plain"
+        mt = preview.media_type(p)
         headers = {"X-Content-Type-Options": "nosniff"}
         if mt in ("text/html", "image/svg+xml"):
             # opaque origin: a generated page can run its own scripts but never touch the dashboard
             headers["Content-Security-Policy"] = "sandbox allow-scripts allow-forms"
+        return FileResponse(p, media_type=mt, headers=headers)
+
+    @app.get("/view/{cap}/{session}/{rel:path}")
+    def view(request: Request, cap: str, session: str, rel: str, n: int = 0, w: int = 1100):
+        """A session's file for the Artifacts panel (jevh/web/preview.py): as it is, or `?as=` pages | page | listing | download."""
+        sessions = (hub.harness.cfg.workspace / "sessions").resolve()
+        root = (sessions / session).resolve()
+        p = (root / rel).resolve()
+        if (not preview.capability_ok(token, session, cap) or root.parent != sessions or not p.is_file()
+                or not p.is_relative_to(root) or preview.private(p, root)):
+            raise HTTPException(404, "not found")
+        # no address for a generated page to pass on; and its own files may be read by it (ES modules, fetch of its data)
+        headers = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "private, max-age=300"}
+        if request.headers.get("origin") == "null":
+            headers["Access-Control-Allow-Origin"] = "null"
+        want = request.query_params.get("as", "")
+        try:
+            if want == "pages":
+                return {"pages": preview.pages(p), "shown": preview.MAX_PAGES}
+            if want == "page":
+                return Response(preview.page_png(p, n, w), media_type="image/png", headers=headers)
+            if want == "listing":
+                return preview.listing(p)
+        except Exception as e:  # noqa: BLE001 - PyMuPDF missing, or a file it can't read: the page offers the download
+            raise HTTPException(415, f"can't preview this file: {type(e).__name__}") from None
+        if want == "download":
+            return FileResponse(p, media_type="application/octet-stream", filename=p.name, headers=headers)
+        mt = preview.media_type(p)
+        if mt.split(";")[0] in ("text/html", "image/svg+xml"):
+            headers["Content-Security-Policy"] = "sandbox allow-scripts allow-forms"   # (as /api/file: never the dashboard's origin)
         return FileResponse(p, media_type=mt, headers=headers)
 
     return app

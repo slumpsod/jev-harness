@@ -302,4 +302,4 @@ def test_a_said_file_goes_out_as_an_event_and_into_what_the_turn_remembers(tmp_p
 
 def test_the_dashboard_plays_audio_and_shows_said_files():
     page = (Path(__file__).parent.parent / "jevh" / "web" / "static" / "index.html").read_text(encoding="utf-8")
-    assert 'type.startsWith("audio/")' in page and "toldfiles" in page and "files: d.files" in page
+    assert '<audio src=' in page and "toldfiles" in page and "files: d.files" in page

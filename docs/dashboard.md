@@ -56,6 +56,22 @@ computing F(39) for F(40)); **Low** about the same as Medium; **None** 23/24 at 
 only 16/36 on questions it must reason through. **High** is the same as Auto on Strata. Auto stays the default; Medium is
 the faster choice when an occasional slip is acceptable.
 
+## Artifacts
+
+The Artifacts panel shows a file the same way on a phone as on a computer (`jevh/web/preview.py`):
+
+- **Pictures, video and audio** play in place. A format the browser can't play (an `.avi`, usually) gets a card with a download.
+- **PDF, Word, Excel, PowerPoint, EPUB and TIFF** become one picture per page on the server, drawn as you scroll to it, so an iPhone
+  shows every page of a PDF. Office files are drawn from their text and structure, so expect the words, not the exact layout.
+- **Markdown** is rendered, **CSV** is a table (the first 500 rows), other **text** shows its first 200 KB, and a **zip** lists what
+  is inside.
+- **Web pages** run sandboxed, opened where they were built, so their neighbouring files and what their scripts load are there.
+- **Anything else** gets a card saying what it is, with a download.
+
+A preview link carries a capability for that one session instead of the API token, because a media player or a sandboxed frame
+may send no cookie, and a generated page can read its own address. It is read-only, never serves the harness's own files in the
+session, and stops working when the dashboard restarts. Live check: `python evals/bench/artifact_preview.py`.
+
 ## Sending files
 
 The paperclip at the left of the message box attaches photos, screenshots, PDFs and other files (images, PDFs, text, CSV
