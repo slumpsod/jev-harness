@@ -20,6 +20,7 @@ from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
+from . import goal as goalmod
 from . import interject
 from .bus import Board, LimitError, Task
 from .config import Config, load_config
@@ -313,6 +314,7 @@ class Harness:
         self._told: list[str] = []                   # what workers told the user with say() this turn (likewise)
         self._narrated: list[str] = []               # what they wrote beside their code, shown in the chat (likewise)
         self._goal = ""                               # the running turn's message (what a correction is judged against)
+        self._swteim = False                          # the running turn came as /goal <request> (jevh/goal.py)
 
     def _tool_env(self) -> dict[str, str]:
         """What this harness's config tells the tools in a worker's REPL, as environment variables for that REPL (the
@@ -380,6 +382,7 @@ class Harness:
                 self.on_event("resuming", {"task": last["task_text"].split("\n\n(In your REPL:")[0][:300],
                                            "persona": last["persona"], "step": last.get("step")})
                 return self.resume(last["path"])
+        swteim, message = goalmod.parse(message) if resume is None else (False, message)
         self.learner.cancel.set()               # background learning yields the model to this turn
         self.turn_no += 1
         self._tl.turn, self._tl.persona, self._tl.task, self._tl.kind = self.turn_no, "", None, "llm"
@@ -388,6 +391,9 @@ class Harness:
             self._phase, self._lead, self._lead_task, self._early, self._said = "preparing", None, None, [], []
             self._told, self._narrated = [], []
             self._goal = message
+        self._swteim = swteim
+        if swteim:
+            self.on_event("goal", {"steps": goalmod.settings(self.cfg.raw)["max_steps"]})
         self._running = True
         try:
             return self._turn(message, force, resume)
@@ -959,6 +965,9 @@ class Harness:
     # -- tasks -----------------------------------------------------------------------
     def run_task(self, task: Task, goal: str, allow_collab: bool, resume: dict | None = None) -> WorkerResult:
         persona = self.personas[task.to]
+        swteim = goalmod.settings(self.cfg.raw) if task.parent is None and self._swteim else None
+        if swteim:   # /goal: the lead worker gets the long-task step limit (its hand-offs keep their own)
+            persona = replace(persona, max_steps=int(swteim["max_steps"]))
         if "devices" in persona.tools and not self.devices_online():
             # no other computer is connected: the tool, its guide and its pointer would be noise in every prompt
             persona = replace(persona, tools=[t for t in persona.tools if t != "devices"])
@@ -1073,6 +1082,10 @@ class Harness:
         worker.measure, worker.archive = bool(cs.get("measure")), bool(cs.get("archive"))
         worker.log_share, worker.note_tail = float(cs.get("log_share") or 0), bool(cs.get("note_tail"))
         worker.retry_delay = float(interject.settings(self.cfg.raw)["retry_delay"])
+        if swteim:
+            worker.method = goalmod.method(int(swteim["max_steps"]), bool(swteim["clarify"]), str(swteim["method"]))
+            if swteim["remind"]:   # the order the method asks for, checked by the harness (GOAL.md, then the deliverable)
+                worker.goal_watch = goalmod.Watch(workdir, task.text, int(swteim["goal_by"]), int(swteim["deliver_by"]))
         if task.parent is None and not resume and task.history:   # a follow-up: start where the last turn left off
             worker.carry_from = self._previous_folder(turn_no, persona.name)
             if worker.carry_from is not None and self.cfg.lim("session_context"):

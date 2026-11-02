@@ -75,6 +75,11 @@ python evals/bench/thinking_level.py   # the Thinking setting, live: each level 
 python evals/bench/newsroom_summary.py # the Newsroom's tile summaries, live: real items from your board, fresh public sources and hard
                                          #   cases (an injected headline, unrelated stories...): sources cited, numbers and names grounded;
                                          #   a chat turn with summaries being written (old vs new); the dashboard path (--stage, --holdout, --offline)
+python evals/bench/goal_swteim.py      # /goal (S.W.T.E.I.M., Start With The End In Mind) vs the same request sent plain, live,
+                                         #   both with 200 steps: 18 rule pages -> policy.py, a CLI app with hidden user preferences
+                                         #   (stated vs askable tests; questions go to a simulated user), a picture redrawn as SVG,
+                                         #   a ray-traced picture rebuilt as a WebGL scene (rendered and scored in Chromium), and a
+                                         #   short task as the regression check (--holdout, --all, --reps, --report, --offline)
 python evals/bench/session_context.py  # a follow-up continuing the same assistant's conversation (new) vs the last 2 replies
                                          #   as a summary (old), live, on multi-turn sessions against local stand-ins (the flagged
                                          #   Sonos session, an orders API, a topic switch, a script built up, a persona change):
@@ -481,10 +486,28 @@ listed by a bare file name; `final()` now resolves those.)
 
 ## Long tasks
 
+**`/goal <request>`** runs a long task the S.W.T.E.I.M. way, Start With The End In Mind (`jevh/goal.py`). Before
+building anything, the worker writes GOAL.md: the finished product as behaviour someone can check ("the user does X -> Y",
+"if Z -> W"), asks about what is unclear in one `ask_user()` call, then works backwards from the end ("for this to happen,
+what has to be true first?") to an ordered checklist whose first step is a rough version of the whole deliverable, saved
+where it was asked for, and builds and tests in that order, keeping the best version saved. The lead worker gets
+`goal.max_steps` (600) steps. The request without `/goal` is what routing, memory and the final() gate see. Sent while
+another task runs, `/goal ...` is queued as its own turn.
+
+Live (2026-10-26/27, Qwen3.8-Flash-Next on Strata, `evals/bench/goal_swteim.py`, 46 runs): on code tasks every `/goal`
+run passed 99-100% of the hidden tests against 94% for the plain request, the gap being a CLI app whose request left out
+7 things the user cared about (one batched question: 16-17/17; the plain request asked nothing: 13/17), at about the
+plain request's speed. On picture tasks (redraw a picture as SVG, rebuild a rendered 3D scene in WebGL) the mean score
+went from 0.25 (plain; delivered 3 of 8 runs) to 0.62 (delivered 8 of 8). The wording is `goal.method: v2`; v1, the first
+one, described the end "in fine detail" and spent its picture runs measuring pixels until the time ran out (0.28,
+delivered 2 of 7) and took 2-5x the plain request's time on code tasks. Harness reminders when GOAL.md or the deliverable is
+still missing (`goal.remind`) are off by default: they got GOAL.md written early but did no better overall (0.64).
+
 Workers used to stop after 10-24 steps, with 120s per code block and a conversation that only
 grew. Now:
-- **Bigger budgets:** 20-60 steps per persona (dev 60, designer 40), and 30 minutes per code
-  block (Stop ends one sooner). Long commands run as background jobs:
+- **Bigger budgets:** each persona's own `max_steps` (`max_steps:` in its persona YAML file;
+  this machine: 300 for all five, and 600 on a `/goal` turn through `goal.max_steps`), and 30
+  minutes per code block (Stop ends one sooner). Long commands run as background jobs:
   `j = start_job("npm run build")`, `job_status(j)`, `job_wait(j)`. They end with the REPL.
 - **Compaction:** past 80% of the model's context window (`context.compact_at`, 60% until 2026-10-18; the reply's
   room is kept, so 57,024 of the 76,032 Qwen has on llama-server; `limits.compact_tokens`, 60k, where the window is

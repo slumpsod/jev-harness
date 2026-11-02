@@ -19,6 +19,10 @@ asked right here in the terminal. What you type while a task runs is added to it
 a question about progress ("how's it going?") is answered on the side instead. /queue <text> holds a message
 for after, /btw <question> asks, /stop stops (Ctrl-C does too), /steer <text> always adds.
 
+/goal <request> runs a long task the S.W.T.E.I.M. way (Start With The End In Mind, jevh/goal.py): the finished
+product is described as checkable behaviour first, unclear points are asked about, the plan is worked out backwards
+from the end and each step is tested, with up to 600 steps (goal.max_steps). Benched in evals/bench/goal_swteim.py.
+
 Commands: /as <persona> (pin), /auto (let Jev route), /tier auto|fast|strong,
 /project <path> (open a project folder; "/project off" closes it), /watch [on|off] (see the
 browser tool work in a visible window), /facts, /forget <id>, /usage, /failures [n|kind],
@@ -673,6 +677,11 @@ def main(argv: list[str] | None = None) -> int | None:
                     console.print(f"[green]{esc(update.done(r))}[/]" + (" (/quit, then start jevh again)" if r.get("to") != r.get("from") else ""))
                 except update.UpdateError as e:
                     console.print(f"[red]{'undo' if sub == 'undo' else 'update'} failed: {esc(str(e))}[/]")
+            elif cmd == "goal":
+                if not arg.strip():
+                    console.print("usage: /goal <request>  (a long task: described end to end first, then built backwards)")
+                    continue
+                run(msg)
             elif cmd == "reset":
                 mode, project, watch = h.tier_mode, h.project, h.watch_browser
                 h = Harness(h.cfg, on_event=printer, model_override=a.model)

@@ -167,9 +167,22 @@ persona_creation:                # jevh/forge.py: a persona drafted when a reque
   compare_last: 40               # a new unhandled request is compared with this many of the latest pooled ones (all of them)
   coherent: true                 # ...and a cluster must be similar throughout, not just to the newest request
   tools: []                      # REPL tools a draft gets (project, web, browser, nango): none until you widen them
-  max_steps: 80
+  max_steps: 80                  # a draft's step limit; the hand-written personas set theirs
+                                 #   in personas/<name>.yaml (300 each on this machine)
   gate_probes: 8                 # earlier requests re-routed to check the draft takes none of them
   max_steals: 0                  # ...and how many it may take before it stays inactive
+
+# /goal <request>: a long task worked the S.W.T.E.I.M. way, Start With The End In Mind (jevh/goal.py; live bench
+# evals/bench/goal_swteim.py). The finished product is described as checkable behaviour first, then the plan is worked out
+# backwards from it and each step tested.
+goal:
+  max_steps: 600   # the lead worker's step limit on a /goal turn (a normal turn: the persona's own, 300)
+  clarify: true    # ask the user about what is unclear before building; false: decide and write the assumptions down
+  method: v2       # the wording (jevh/goal.py): v2 (default since 2026-10-27, from evals/bench/goal_swteim.py) adds "a rough
+                   # whole version first, kept saved" to v1, the first wording
+  remind: false    # the harness reminds the worker when GOAL.md, then the deliverable, is still missing (jevh/goal.py Watch)
+  goal_by: 4       # steps without GOAL.md before the first reminder
+  deliver_by: 4    # steps after GOAL.md with nothing at the deliverable's path before the first reminder
 
 # A message sent while a task runs (jevh/interject.py, docs/architecture/16-interjection.md) is added to the task's prompt;
 # Jev only tells a question about progress (answered on the side, a quick reply) and a swap of the request.

@@ -104,6 +104,21 @@ prompts are bigger (2.8M input tokens vs 2.0M), but most of each is the conversa
 of 34 follow-ups kept the system prompt; the other 2 were the persona change) and the server reuses. One slower turn:
 the Sonos replay's last request in one run (170 s median vs 71 s). Results: `evals/bench/session_context_summary.txt`.
 
+**`/goal <request>`** (`jevh/goal.py`; live results in its docstring and `evals/bench/goal_swteim.py`): `Harness.turn` strips the
+command and marks the turn (`_swteim`). Everything that reads the request (routing, memory, `turns_seen`, the final()
+gate) sees it without the command. Only the root task changes in `run_task`: its persona copy gets `goal.max_steps` (600)
+steps, and `Worker.method` (the S.W.T.E.I.M. text: describe the finished product as checkable behaviour in GOAL.md, ask
+about what is unclear in one `ask_user()`, work backwards to an ordered checklist whose first step is a rough version of
+the whole deliverable, build and test each step keeping the best version saved, check every behaviour before final();
+`goal.method` v2, the default, or v1 without the rough-version and keep-it-saved parts) takes the place of
+`FIRST_STEP_NUDGE` in the task message. It goes in the message, not the
+system prompt, so compaction keeps it with the task text and a continued conversation keeps its cached system prompt.
+Hand-offs keep their own limit and nudge. Sent while a task runs, `/goal ...` is queued with its command (`interject.parse`).
+With `goal.remind`, `Worker.goal_watch` (`goal.Watch`) adds a note to a step's output when there is still no GOAL.md after
+`goal_by` steps, or nothing at the deliverable's path `deliver_by` steps after GOAL.md (the deliverable: a path the
+request names that did not exist at the start, else a GOAL.md line saying "deliverable"); each at most 3 times, 6 apart.
+Off by default (see `jevh/goal.py`).
+
 ## Task setup: what `run_task` builds
 
 ```mermaid

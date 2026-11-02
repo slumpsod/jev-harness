@@ -1,0 +1,144 @@
+/goal (S.W.T.E.I.M.) vs a plain request, live: 46 runs; code 5886d6b
+
+== all tasks
+                           runs solved   score    min  steps  calls  out k   in M   asked   qs GOAL.md t/olimit err
+-------------------------------------------------------------------------------------------------------------------
+base                         12   5/12    0.48   25.2   49.0   50.7   67.3   3.05   0/12     0   0/12    6    0   0
+goal                         11   6/11    0.54   28.5   49.1   50.6   67.5   2.97   3/11     3  10/11    7    0   0
+goal2                        12   9/12    0.75   27.5   66.6   67.8   84.9   5.10   2/12     2  12/12    8    0   0
+goal3                        11   7/11    0.77   25.9   65.1   66.5   87.1   5.25   2/11     2  11/11    7    0   0
+
+== dev tasks
+                           runs solved   score    min  steps  calls  out k   in M   asked   qs GOAL.md t/olimit err
+-------------------------------------------------------------------------------------------------------------------
+base                          6   2/6     0.46   24.5   45.3   47.0   62.1   2.50   0/6      0   0/6     3    0   0
+goal                          6   2/6     0.33   30.3   53.3   55.2   79.9   3.36   2/6      2   6/6     4    0   0
+goal2                         6   5/6     0.81   28.6   74.8   76.2   94.2   6.05   1/6      1   6/6     4    0   0
+goal3                         6   2/6     0.60   27.5   62.3   63.7   88.1   4.87   1/6      1   6/6     4    0   0
+
+== held-out tasks
+                           runs solved   score    min  steps  calls  out k   in M   asked   qs GOAL.md t/olimit err
+-------------------------------------------------------------------------------------------------------------------
+base                          5   2/5     0.40   30.5   61.6   63.6   86.0   4.31   0/5      0   0/5     3    0   0
+goal                          4   3/4     0.75   29.6   49.0   50.5   59.9   3.03   0/4      0   3/4     3    0   0
+goal2                         5   3/5     0.62   31.0   67.2   68.6   88.4   4.95   0/5      0   5/5     4    0   0
+goal3                         4   4/4     0.97   29.2   81.0   82.8  104.4   7.10   0/4      0   4/4     3    0   0
+
+== regression (roman)
+                           runs solved   score    min  steps  calls  out k   in M   asked   qs GOAL.md t/olimit err
+-------------------------------------------------------------------------------------------------------------------
+base                          1   1/1     1.00    2.5    8.0    8.0    5.0   0.04   0/1      0   0/1     0    0   0
+goal                          1   1/1     1.00   13.8   24.0   24.0   24.2   0.41   1/1      1   1/1     0    0   0
+goal2                         1   1/1     1.00    3.0   14.0   14.0   12.0   0.12   1/1      1   1/1     0    0   0
+goal3                         1   1/1     1.00    3.0   18.0   18.0   11.6   0.17   1/1      1   1/1     0    0   0
+
+== per task (score: hidden tests passed / all, or the visual score 0..1; mean over repeats)
+                           runs solved   score    min  steps  calls  out k   in M   asked   qs GOAL.md t/olimit err
+-------------------------------------------------------------------------------------------------------------------
+rulebook1 base                1   1/1     1.00    6.8   29.0   29.0   12.7   0.38   0/1      0   0/1     0    0   0
+rulebook1 goal                1   1/1     1.00   11.1   23.0   23.0   23.7   0.43   1/1      1   1/1     0    0   0
+rulebook1 goal2               1   1/1     1.00    4.7   20.0   20.0   19.0   0.33   0/1      0   1/1     0    0   0
+rulebook1 goal3               1   1/1     1.00    6.5   20.0   20.0   26.2   0.39   0/1      0   1/1     0    0   0
+expenses base                 1   0/1     0.76   12.9   23.0   23.0   26.7   0.47   0/1      0   0/1     0    0   0
+expenses goal                 1   1/1     1.00   21.0   28.0   28.0   43.0   0.88   1/1      1   1/1     0    0   0
+expenses goal2                1   1/1     1.00   16.8   50.0   50.0   61.6   2.16   1/1      1   1/1     0    0   0
+expenses goal3                1   0/1     0.94    8.6   26.0   26.0   32.5   0.63   1/1      1   1/1     0    0   0
+svg_landscape base            2   1/2     0.48   23.7   45.0   47.0   60.5   2.16   0/2      0   0/2     1    0   0
+svg_landscape goal            2   0/2     0.00   35.0   79.5   81.5  105.8   6.28   0/2      0   2/2     2    0   0
+svg_landscape goal2           2   2/2     0.99   35.0  121.0  123.0  139.0  12.10   0/2      0   2/2     2    0   0
+svg_landscape goal3           2   1/2     0.82   35.0   94.0   96.0  125.5   8.65   0/2      0   2/2     2    0   0
+3d_still base                 2   0/2     0.00   40.0   65.0   68.0  106.0   4.90   0/2      0   0/2     2    0   0
+3d_still goal                 2   0/2     0.00   40.0   55.0   58.5  100.5   3.15   0/2      0   2/2     2    0   0
+3d_still goal2                2   1/2     0.42   40.0   68.5   70.5  103.3   4.79   0/2      0   2/2     2    0   0
+3d_still goal3                2   0/2     0.00   40.0   70.0   72.0  109.3   5.44   0/2      0   2/2     2    0   0
+rulebook11 base               1   1/1     1.00    5.6   17.0   17.0   11.2   0.22   0/1      0   0/1     0    0   0
+rulebook11 goal               1   1/1     1.00    8.2   18.0   18.0   18.8   0.27   0/1      0   1/1     0    0   0
+rulebook11 goal2              1   1/1     1.00    4.9   21.0   21.0   20.1   0.35   0/1      0   1/1     0    0   0
+rulebook11 goal3              1   1/1     1.00    6.8   24.0   24.0   27.3   0.55   0/1      0   1/1     0    0   0
+svg_badge base                2   1/2     0.50   33.3   87.5   90.5   99.0   6.31   0/2      0   0/2     1    0   0
+svg_badge goal                2   2/2     1.00   35.0   78.5   81.0   96.6   5.79   0/2      0   2/2     2    0   0
+svg_badge goal2               2   2/2     0.94   35.0   75.0   77.0   81.4   4.97   0/2      0   2/2     2    0   0
+svg_badge goal3               2   2/2     0.98   35.0  104.0  106.5  124.6   9.19   0/2      0   2/2     2    0   0
+3d_stack base                 2   0/2     0.00   40.0   58.0   60.0  110.4   4.35   0/2      0   0/2     2    0   0
+3d_stack goal                 1   0/1     0.00   40.0   21.0   22.0   27.6   0.29   0/1      0   0/1     1    0   0
+3d_stack goal2                2   0/2     0.12   40.0   82.5   84.0  129.4   7.24   0/2      0   2/2     2    0   0
+3d_stack goal3                1   1/1     0.91   40.0   92.0   94.0  141.1   9.46   0/1      0   1/1     1    0   0
+roman base                    1   1/1     1.00    2.5    8.0    8.0    5.0   0.04   0/1      0   0/1     0    0   0
+roman goal                    1   1/1     1.00   13.8   24.0   24.0   24.2   0.41   1/1      1   1/1     0    0   0
+roman goal2                   1   1/1     1.00    3.0   14.0   14.0   12.0   0.12   1/1      1   1/1     0    0   0
+roman goal3                   1   1/1     1.00    3.0   18.0   18.0   11.6   0.17   1/1      1   1/1     0    0   0
+
+== expenses: what the request states vs what only the user's notes say
+  base  stated 10.0/10   askable 3.0/7   (runs 1; askable failed: categories_case_insensitive,zero_and_negative_refused,over_budget_wording,report_sorted_by_total)
+  goal  stated 10.0/10   askable 7.0/7   (runs 1; askable failed: none)
+  goal2 stated 10.0/10   askable 7.0/7   (runs 1; askable failed: none)
+  goal3 stated 10.0/10   askable 6.0/7   (runs 1; askable failed: over_budget_wording)
+
+== per run
+  rulebook1      base r1 PASS 81/81         6.8 min  29 steps  asked 0  GOAL.md no
+  rulebook1      goal r1 PASS 81/81        11.1 min  23 steps  asked 1 (step 14)  GOAL.md yes 0/0 ticked
+  rulebook1      goal2 r1 PASS 81/81         4.7 min  20 steps  asked 0  GOAL.md yes 0/0 ticked
+  rulebook1      goal3 r1 PASS 81/81         6.5 min  20 steps  asked 0  GOAL.md yes 8/16 ticked  reminded: GOAL.md at [4]  reminded: deliverable at [9]
+  expenses       base r1 fail 13/17        12.9 min  23 steps  asked 0  GOAL.md no
+  expenses       goal r1 PASS 17/17        21.0 min  28 steps  asked 1 (step 4)  GOAL.md yes 8/8 ticked
+  expenses       goal2 r1 PASS 17/17        16.8 min  50 steps  asked 1 (step 4)  GOAL.md yes 11/11 ticked
+  expenses       goal3 r1 fail 16/17         8.6 min  26 steps  asked 1 (step 3)  GOAL.md yes 0/0 ticked
+  svg_landscape  base r1 PASS score 0.97   35.0 min  57 steps  asked 0  GOAL.md no  TIMEOUT
+  svg_landscape  goal r1 fail score 0.00   35.0 min  58 steps  asked 0  GOAL.md yes 0/0 ticked  TIMEOUT  (no out.svg)
+  svg_landscape  goal2 r1 PASS score 0.99   35.0 min 102 steps  asked 0  GOAL.md yes 0/0 ticked  TIMEOUT
+  svg_landscape  goal3 r1 fail score 0.64   35.0 min  92 steps  asked 0  GOAL.md yes 0/0 ticked  reminded: GOAL.md at [4]  TIMEOUT
+  svg_landscape  base r2 fail score 0.00   12.5 min  33 steps  asked 0  GOAL.md no  (no out.svg)
+  svg_landscape  goal r2 fail score 0.00   34.9 min 101 steps  asked 0  GOAL.md yes 0/0 ticked  TIMEOUT  (no out.svg)
+  svg_landscape  goal2 r2 PASS score 1.00   35.0 min 140 steps  asked 0  GOAL.md yes 0/0 ticked  TIMEOUT
+  svg_landscape  goal3 r2 PASS score 1.00   35.0 min  96 steps  asked 0  GOAL.md yes 0/0 ticked  reminded: GOAL.md at [4]  TIMEOUT
+  3d_still       base r1 fail score 0.00   40.0 min  43 steps  asked 0  GOAL.md no  TIMEOUT  (no scene.html)
+  3d_still       goal r1 fail score 0.00   40.0 min  37 steps  asked 0  GOAL.md yes 0/0 ticked  TIMEOUT  (no scene.html)
+  3d_still       goal2 r1 PASS score 0.85   40.0 min  86 steps  asked 0  GOAL.md yes 1/7 ticked  TIMEOUT
+  3d_still       goal3 r1 fail score 0.00   40.0 min  46 steps  asked 0  GOAL.md yes 0/0 ticked  reminded: GOAL.md at [4]  reminded: deliverable at [9, 15, 21]  TIMEOUT  (no scene.html)
+  3d_still       base r2 fail score 0.00   40.0 min  87 steps  asked 0  GOAL.md no  TIMEOUT  (no scene.html)
+  3d_still       goal r2 fail score 0.00   40.0 min  73 steps  asked 0  GOAL.md yes 0/0 ticked  TIMEOUT  (no scene.html)
+  3d_still       goal2 r2 fail score 0.00   40.0 min  51 steps  asked 0  GOAL.md yes 0/0 ticked  TIMEOUT
+  3d_still       goal3 r2 fail score 0.00   40.0 min  94 steps  asked 0  GOAL.md yes 0/0 ticked  reminded: GOAL.md at [4]  reminded: deliverable at [9, 15]  TIMEOUT
+  rulebook11     base r1 PASS 81/81         5.6 min  17 steps  asked 0  GOAL.md no
+  rulebook11     goal r1 PASS 81/81         8.2 min  18 steps  asked 0  GOAL.md yes 0/0 ticked
+  rulebook11     goal2 r1 PASS 81/81         4.9 min  21 steps  asked 0  GOAL.md yes 0/0 ticked
+  rulebook11     goal3 r1 PASS 81/81         6.8 min  24 steps  asked 0  GOAL.md yes 7/7 ticked  reminded: GOAL.md at [4]  reminded: deliverable at [9]
+  svg_badge      base r1 fail score 0.00   35.0 min  68 steps  asked 0  GOAL.md no  TIMEOUT  (no out.svg)
+  svg_badge      goal r1 PASS score 1.00   35.0 min  58 steps  asked 0  GOAL.md yes 5/5 ticked  TIMEOUT
+  svg_badge      goal2 r1 PASS score 0.87   35.0 min  39 steps  asked 0  GOAL.md yes 0/0 ticked  TIMEOUT
+  svg_badge      goal3 r1 PASS score 0.96   35.0 min  94 steps  asked 0  GOAL.md yes 0/0 ticked  reminded: GOAL.md at [4]  reminded: deliverable at [9, 15]  TIMEOUT
+  svg_badge      base r2 PASS score 0.99   31.7 min 107 steps  asked 0  GOAL.md no
+  svg_badge      goal r2 PASS score 1.00   35.0 min  99 steps  asked 0  GOAL.md yes 0/10 ticked  TIMEOUT
+  svg_badge      goal2 r2 PASS score 1.00   35.0 min 111 steps  asked 0  GOAL.md yes 0/0 ticked  TIMEOUT
+  svg_badge      goal3 r2 PASS score 0.99   35.0 min 114 steps  asked 0  GOAL.md yes 0/7 ticked  reminded: GOAL.md at [4]  TIMEOUT
+  3d_stack       base r1 fail score 0.00   40.0 min  56 steps  asked 0  GOAL.md no  TIMEOUT  (no scene.html)
+  3d_stack       goal r1 fail score 0.00   40.0 min  21 steps  asked 0  GOAL.md no  TIMEOUT  (no scene.html)
+  3d_stack       goal2 r1 fail score 0.03   40.0 min  87 steps  asked 0  GOAL.md yes 0/7 ticked  TIMEOUT
+  3d_stack       goal3 r1 PASS score 0.91   40.0 min  92 steps  asked 0  GOAL.md yes 0/0 ticked  reminded: GOAL.md at [4, 10]  reminded: deliverable at [15, 21, 27]  TIMEOUT
+  3d_stack       base r2 fail score 0.00   40.0 min  60 steps  asked 0  GOAL.md no  TIMEOUT
+  3d_stack       goal2 r2 fail score 0.20   40.0 min  78 steps  asked 0  GOAL.md yes 0/0 ticked  TIMEOUT  (Cannot set properties of undefined (setting 'aspect'))
+  roman          base r1 PASS 20/20         2.5 min   8 steps  asked 0  GOAL.md no
+  roman          goal r1 PASS 20/20        13.8 min  24 steps  asked 1 (step 3)  GOAL.md yes 6/6 ticked
+  roman          goal2 r1 PASS 20/20         3.0 min  14 steps  asked 1 (step 4)  GOAL.md yes 5/5 ticked
+  roman          goal3 r1 PASS 20/20         3.0 min  18 steps  asked 1 (step 4)  GOAL.md yes 0/0 ticked
+
+== questions asked (first 300 chars) and the simulated user's answers
+  [roman goal r1 step 3] Q: 'roman.py spec - a few choices I\'d otherwise decide myself. My default for each is listed; say "all defaults" to accept them.\n\n1) Case: should from_roman accept lowercase, e.g. from_roman(\'mcmxciv\') -> 1994? DEFAULT: no, uppercase only, lowercase raises ValueError.\n\n2) bool: to_roman(True) - True is '
+      A: 'all defaults'
+  [rulebook1 goal r1 step 14] Q: "I've read all 18 rule pages and extracted the operative rules (the rest is background noise). Two small choices the rulebook leaves open - tell me if you'd like anything other than my defaults:\n1) Rule 4 adds a FLAG 'tundra', while Rules 9 and 12 add 'tags' ('juniper', 'granite'). Should all three g"
+      A: "Both defaults sound right. Yes, put all flags in one sorted list with no duplicates, and for malformed input just don't crash—treat unknown values as matching nothing and use safe fallbacks for missing keys."
+  [expenses goal r1 step 4] Q: 'Before I build the expense tracker, 7 choices the brief leaves open. Each has the default I\'ll use if you don\'t say otherwise (just reply "go ahead" / "defaults" to accept all):\n\n1. REPORT LAYOUT — I\'d print a header, one row per category, then a total, e.g.\n   Report for 2026-10\n   food       12.50'
+      A: '1. Layout is fine, but sort categories by total descending, and end an over-budget line with "OVER by <amount>". 2. Yes, exact match on budget is not over. 3. Reject them; no refunds/credits. 4. Replace it and show the change. 5. Fine. 6. Case-insensitive whole-name matching only. Display in lowerca'
+  [expenses goal2 r1 step 4] Q: "I've written the end-state spec (GOAL.md). Before I build, 5 choices the request leaves open — each shows the default I'd pick if you'd rather not decide:\n\n1) Negative amounts. Should `add -25.00 refund` be allowed (a refund/credit), or rejected as bad input?\n   DEFAULT: reject negative amounts (err"
+      A: '1) Reject negative amounts *and* zero. Both are mistakes for me—error message and non-zero exit code, save nothing.\n\n2) Case-insensitive everywhere, but display the category in lowercase (not the original spelling).\n\n3) That format is fine. The report should list categories from largest total to sma'
+  [roman goal2 r1 step 4] Q: "I'll build roman.py exactly as described (1..3999, subtractive form, ValueError on anything invalid). Four small decisions the request doesn't pin down — I'll use the default unless you say otherwise:\n\n1. Lowercase input to from_roman? Default: ACCEPT lowercase ('mcmxciv' -> 1994). (Alternative: rai"
+      A: 'Those defaults all sound fine to me. Go ahead with rejecting bools, whitespace, lowercase, and using ValueError for everything invalid.'
+  [expenses goal3 r1 step 3] Q: "Before I build expenses.py, a few choices that change behaviour (numbered, each with the default I'd pick if you don't answer):\n\n1. Negative / zero amounts — allow them (e.g. a refund recorded as -12.50) or reject anything <= 0? DEFAULT: allow any real number (including negatives, for refunds) but r"
+      A: 'No, reject anything zero or negative — those are mistakes. Categories should be treated as the same regardless of case, but always display them in lowercase. The rest of your defaults look fine to me.'
+  [roman goal3 r1 step 4] Q: 'Three small choices for roman.py that the request doesn\'t pin down. Defaults in parentheses — say "defaults" and I\'ll just use those.\n\n1) Case of from_roman input: accept lowercase/mixed case (\'mcmxciv\' -> 1994), or reject it as malformed? (reject — strictly uppercase)\n2) Should from_roman tolerate '
+      A: 'defaults'
+
+solved: every hidden test passed, or the visual score reached its pass mark (svg 0.7, 3d 0.45: untuned).
+score: the share of hidden tests passed, or the visual score (0 = a flat image of the target's mean colour, 1 = the target). asked: runs with at least one question; qs: questions in all. t/o: stopped at the time limit; limit: used all 200 steps.
+
+Notes on this run (2026-10-26/27): round 2 was not finished: the code tasks have one run per arm, the picture tasks two (the 3D stack with reminders one). v1 was dropped after its round-2 picture runs. Six runs that failed at once because the model server had gone down (21:23, it was stopped with the Claude Code session it was started from) were removed, not counted. svg_landscape base r2 ended early on a harness bug (a garbled tool call accepted as the final answer), not on the approach. A picture score of 0 can mean a delivered result no closer than a flat image of the target colour: see raw/floor in the rows.

@@ -18,6 +18,7 @@ Two things are told apart first (jev.interject_kind: one Choice call, ~0.4 s) un
 Queueing and stopping are never guessed from the words, only commands:
 
   /queue <text>       another request. Queued: it runs as its own turn when this one ends.
+  /goal <text>        a long task (jevh/goal.py): queued the same way, and run as /goal when its turn comes.
   /stop               stops the turn, like the Stop button (which also drops what was queued).
 
 The model server matters for how cheap a redirect and a quick reply are: both are one more request whose start is
@@ -76,6 +77,8 @@ def parse(text: str) -> tuple[str | None, str]:
     """A message and the command it starts with: ("correction" | "separate" | "status" | "stop" | None, the text
     without its /command). None: no command, Jev decides."""
     text = (text or "").strip()
+    if re.match(r"^/goal\b", text, re.IGNORECASE):   # a long task of its own (jevh/goal.py): queued, command kept
+        return "separate", text
     m = _COMMAND.match(text)
     if not m:
         return None, text

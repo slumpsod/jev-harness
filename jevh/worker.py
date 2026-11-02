@@ -638,6 +638,8 @@ class Worker:
         self.checkpoint = checkpoint    # json of the conversation after every step (for resume)
         self.carry_from: Path | None = None   # the previous turn's folder, when this turn follows up on it (_carry)
         self.continue_from: dict | None = None   # that turn's checkpoint: its conversation goes on (session_context)
+        self.method = ""   # a /goal turn's way of working (jevh/goal.py), in place of the first-step nudge
+        self.goal_watch: Callable[[int], str] | None = None   # its reminders (goal.remind: jevh/goal.py Watch)
         self._turns: list[dict] = []    # the requests in this conversation: {start (message index), request, answer}
         self._earlier = ""              # earlier requests, condensed (_compact_earlier); it heads the task message
         self.narrate = False            # what a step says beside its code goes to the user's chat (limits.narrate)
@@ -839,7 +841,8 @@ class Worker:
         else:
             listed = describe_ctx(ctx)
             self._task_text = (task + (f"\n\n(In your REPL:\n{listed})" if listed else "")
-                               + ("" if getattr(self.llm, "unlimited_thinking", False) else FIRST_STEP_NUDGE))
+                               + (self.method or ("" if getattr(self.llm, "unlimited_thinking", False)
+                                                  else FIRST_STEP_NUDGE)))
             carried = self._carried() if self.continue_from else None
             if carried is not None:   # the same assistant's last turn: its conversation goes on, every step of it
                 prior = carried
@@ -1013,7 +1016,9 @@ class Worker:
                                                               artifacts, "final")
                     break
                 messages += self._replies(call_ids, (ex.output or "(no output)") + note
-                                          + self._stuck_note(ex.output, ex.error) + self._steps_left_note(step))
+                                          + self._stuck_note(ex.output, ex.error)
+                                          + (self.goal_watch(step) if self.goal_watch else "")
+                                          + self._steps_left_note(step))
                 self._save(messages, step, False)
                 if (self._wrap_step is not None and step > self._wrap_step) or self._stalled(messages, step):
                     res.artifacts = self._harvest()
