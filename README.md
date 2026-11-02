@@ -85,6 +85,9 @@ python evals/bench/session_context.py  # a follow-up continuing the same assista
                                          #   Sonos session, an orders API, a topic switch, a script built up, a persona change):
                                          #   pass rate per turn, re-reads, time, tokens (--reps, -k, --holdout, --compact-at,
                                          #   --offline). 2026-10-24: all turns pass both ways; follow-ups -2% to -27% time
+python evals/bench/artifact_preview.py # can every kind of artifact be seen on a phone? The real dashboard in a browser at phone size, real files: pictures,
+                                         #   video, audio, PDF, Word, Excel, PowerPoint, TIFF, CSV, Markdown, text, zip, pages with neighbours, unknown files
+                                         #   (--browser webkit, --offline). No model needed. 2026-11-02: 17/29 -> 29/29 on Chromium; not yet on a real iPhone
 python evals/bench/notebook_fixes.py   # the 2026-11-02 pass (flag #20, notebook #18/#19, location, learning), live on Strata + Laya + REA, old vs
                                          #   new: the MCP server gate, Jev's history cap on real sessions, full turns (Jev calls and wait before
                                          #   the worker, files reaching the store, what is learned), files sent mid-task, ask_location. --stage,

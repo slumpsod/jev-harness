@@ -613,9 +613,26 @@ button.stline:hover:not(:disabled) { color: var(--text); background: none !impor
 .art.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .art .n { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; } .art .m { font-size: 11.5px; color: var(--muted); }
 .preview { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); min-height: 420px; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
-.preview .bar2 { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.preview .bar2 { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.preview .pvname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview .pvlinks { display: flex; gap: 12px; flex: none; }
+#pv { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: auto; }
 .preview iframe { flex: 1; border: 0; width: 100%; min-height: 560px; background: #fff; }
-.preview img, .preview video { max-width: 100%; margin: 10px auto; display: block; }
+.preview img, .preview video { max-width: 100%; height: auto; margin: 10px auto; display: block; }
+.preview .docpages { display: flex; flex-direction: column; gap: 10px; padding: 10px; background: var(--code); }
+.preview img.docpage { width: 100%; margin: 0; background: #fff; min-height: 120px; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.preview .pvnote { padding: 8px 12px; }
+.preview .pvmd { padding: 4px 14px 14px; overflow-wrap: anywhere; }
+.preview .pvtable { overflow: auto; }
+.preview .pvtable table { border-collapse: collapse; font-size: 12.5px; min-width: 100%; }
+.preview .pvtable th, .preview .pvtable td { border-bottom: 1px solid var(--line); padding: 6px 10px; text-align: left; white-space: nowrap; }
+.preview .pvtable th { position: sticky; top: 0; background: var(--surface); }
+.preview .ziplist > div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 12px; border-bottom: 1px solid var(--line); font-size: 12.5px; overflow-wrap: anywhere; }
+.preview .ziplist .kv { flex: none; }
+.preview .nopreview { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px 16px; text-align: center; }
+.preview .nopreview svg { width: 34px; height: 34px; color: var(--muted); }
+.preview .nopreview .npname { font-weight: 600; overflow-wrap: anywhere; }
+.preview .nopreview .dl { margin-top: 6px; padding: 8px 18px; border: 1px solid var(--line2); border-radius: var(--pill); text-decoration: none; color: var(--text); }
 .preview audio { width: calc(100% - 24px); margin: 18px auto; display: block; }
 .preview pre { margin: 0; padding: 12px; overflow: auto; flex: 1; font: 12.5px/1.55 var(--font-mono); background: var(--code); color: var(--codetext); }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-bottom: 14px; }
@@ -989,6 +1006,7 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
   /* one column: a list that is a grid row of a fixed-height panel shrinks to nothing, so let the panel scroll instead */
   .arts { grid-template-columns: 1fr; grid-template-rows: auto; flex: none; }
   .artlist { overflow: auto; max-height: 34vh; max-height: 34dvh; }
+  .preview iframe { min-height: 70vh; min-height: 70dvh; }
   .rvrow > input:not([type=checkbox]), .rvrow > select { flex: 1 1 100%; max-width: none; }
   .tl { grid-template-columns: 1fr; row-gap: 4px; } .tl .label { white-space: normal; } .tl .track { margin-bottom: 10px; } .axis { margin-left: 0; }
   .dlg { max-height: calc(100dvh - 32px); overflow: auto; }
@@ -2208,23 +2226,102 @@ async function refreshArtifacts() {
   try { S.arts = await api("/api/artifacts"); } catch { S.arts = []; }
   if (S.tab === "artifacts") renderArtifacts();
 }
+function artListHtml(sel) {
+  return S.arts.map((a) => `<div class="art ${a.path === sel.path ? "on" : ""}" data-path="${esc(a.path)}"><div class="n">${esc(a.name)}</div>
+    <div class="m">${sizeOf(a.bytes)} | ${new Date(a.mtime * 1000).toLocaleTimeString()}</div></div>`).join("");
+}
+const sizeOf = (n) => n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : n < 1024 ** 3 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`;
 function renderArtifacts() {
   const el = $("p-artifacts");
-  if (!S.arts.length) { el.innerHTML = `<div class="empty">Files the assistants produce in this session show up here, with live previews.</div>`; return; }
+  if (!S.arts.length) { S.artKey = null; releaseMedia(el); el.innerHTML = `<div class="empty">Files the assistants produce in this session show up here, with live previews.</div>`; return; }
   const sel = S.arts.find((a) => a.path === S.artSel) || S.arts.find((a) => a.name === baseName(S.artSel || "")) || S.arts[0];
   S.artSel = sel.path;
-  const list = S.arts.map((a) => `<div class="art ${a.path === sel.path ? "on" : ""}" data-path="${esc(a.path)}"><div class="n">${esc(a.name)}</div>
-    <div class="m">${(a.bytes / 1024).toFixed(1)} KB | ${new Date(a.mtime * 1000).toLocaleTimeString()}</div></div>`).join("");
-  el.innerHTML = `<div class="arts"><div class="artlist">${list}</div><div class="preview" id="preview"><div class="bar2"><span>${esc(sel.name)}</span>
-    <a href="${fileUrl(sel.path)}" target="_blank" rel="noopener">open in new tab</a></div><div id="pv" style="flex:1;display:flex;flex-direction:column"></div></div></div>`;
-  const pv = $("pv"), type = sel.type || "", url = fileUrl(sel.path);
-  const textLike = /^text\/|json|javascript|xml|markdown/.test(type) || /\.(py|md|txt|csv|log|yaml|yml|js|css|json)$/i.test(sel.name);
-  if (type === "text/html") pv.innerHTML = `<iframe sandbox="allow-scripts allow-forms" src="${url}"></iframe>`;
-  else if (type.startsWith("image/")) pv.innerHTML = `<img src="${url}" alt="${esc(sel.name)}">`;
-  else if (type.startsWith("video/")) pv.innerHTML = `<video src="${url}" controls></video>`;
-  else if (type.startsWith("audio/")) pv.innerHTML = `<audio src="${url}" controls preload="metadata"></audio>`;
-  else if (textLike || !/\./.test(sel.name)) fetch(url).then((r) => r.text()).then((txt) => { pv.innerHTML = `<pre>${esc(txt.slice(0, 200000))}</pre>`; });
-  else pv.innerHTML = `<div class="empty">No preview for ${esc(type)} - use "open in new tab".</div>`;
+  const key = `${sel.path}|${sel.mtime}|${sel.bytes}`, list = el.querySelector(".artlist");
+  if (S.artKey === key && list && $("pv")) {   // the same file: the list changes, and what is playing or scrolled does not
+    const top = list.scrollTop;
+    list.innerHTML = artListHtml(sel);
+    list.scrollTop = top;
+    return;
+  }
+  const top = list ? list.scrollTop : 0;
+  releaseMedia(el);
+  S.artKey = key;
+  const open = sel.view || fileUrl(sel.path);
+  el.innerHTML = `<div class="arts"><div class="artlist">${artListHtml(sel)}</div><div class="preview" id="preview"><div class="bar2"><span class="pvname">${esc(sel.name)}</span>
+    <span class="pvlinks"><a href="${esc(open)}" target="_blank" rel="noopener">open</a>${sel.download ? `<a class="dl" href="${esc(sel.download)}" download="${esc(sel.name)}">download</a>` : ""}</span></div><div id="pv"></div></div></div>`;
+  el.querySelector(".artlist").scrollTop = top;
+  showPreview(sel, open);
+}
+function releaseMedia(el) {   // a removed video keeps its connection until it is collected, and a browser has six per host:
+  el.querySelectorAll("video,audio").forEach((m) => { m.pause(); m.removeAttribute("src"); m.load(); });   // (after a few, previews stall)
+}
+function noPreview(sel, why) {   // always something to do with a file: what it is, and a way to get it
+  releaseMedia($("pv"));
+  $("pv").innerHTML = `<div class="nopreview">${ico("file")}<div class="npname">${esc(sel.name)}</div><div class="kv">${esc(why)} (${sizeOf(sel.bytes)})</div>
+    ${sel.download ? `<a class="dl" href="${esc(sel.download)}" download="${esc(sel.name)}">Download</a>` : `<a href="${esc(fileUrl(sel.path))}" target="_blank" rel="noopener">Open</a>`}</div>`;
+}
+function csvRows(text, delim) {   // quotes, commas in quotes, and line breaks in quotes
+  const rows = []; let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c; }
+    else if (c === '"') quoted = true;
+    else if (c === delim) { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell.replace(/\r$/, "")); rows.push(row); row = []; cell = ""; if (rows.length > ART_ROWS) break; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+const ART_TEXT = 200000, ART_ROWS = 500;
+async function artText(sel) {   // the start of a file, however big it is
+  const r = await fetch(sel.view || fileUrl(sel.path), {headers: {Range: `bytes=0-${ART_TEXT - 1}`}});
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return (await r.text()).slice(0, ART_TEXT);
+}
+async function showPreview(sel, open) {
+  const pv = $("pv"), key = S.artKey, still = () => S.artKey === key, cut = sel.bytes > ART_TEXT ? `<div class="kv pvnote">The first ${sizeOf(ART_TEXT)} of ${sizeOf(sel.bytes)}. Download it for the rest.</div>` : "";
+  const failed = (why) => { if (still()) noPreview(sel, why); };
+  try {
+    if (sel.kind === "image") {
+      pv.innerHTML = `<img src="${esc(open)}" alt="${esc(sel.name)}">`;
+      pv.firstChild.onerror = () => failed("This browser can't show this picture");
+    } else if (sel.kind === "video" || sel.kind === "audio") {
+      pv.innerHTML = sel.kind === "video" ? `<video src="${esc(open)}" controls playsinline preload="metadata"></video>` : `<audio src="${esc(open)}" controls preload="metadata"></audio>`;
+      pv.firstChild.onerror = () => failed(`This browser can't play this ${sel.kind}`);
+    } else if (sel.kind === "html") {
+      pv.innerHTML = `<iframe sandbox="allow-scripts allow-forms" src="${esc(open)}" title="${esc(sel.name)}"></iframe>`;
+    } else if (sel.kind === "document") {
+      pv.innerHTML = `<div class="empty">Reading it...</div>`;
+      const info = await (await fetch(`${open}?as=pages`)).json();
+      if (!still()) return;
+      if (!info.pages) return failed("This file can't be previewed here");
+      const w = Math.min(2000, Math.round(Math.max(pv.clientWidth, 320) * Math.min(window.devicePixelRatio || 1, 3)));
+      const shown = Math.min(info.pages, info.shown);
+      pv.innerHTML = `<div class="docpages">${Array.from({length: shown}, (_, n) => `<img class="docpage" loading="lazy" src="${esc(open)}?as=page&n=${n}&w=${w}" alt="page ${n + 1} of ${info.pages}">`).join("")}</div>${shown < info.pages ? `<div class="kv pvnote">The first ${shown} of ${info.pages} pages. Download it for the rest.</div>` : ""}`;
+      const first = pv.querySelector("img.docpage");
+      if (first) first.onerror = () => failed("This file can't be previewed here");
+    } else if (sel.kind === "archive") {
+      const r = await fetch(`${open}?as=listing`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const list = await r.json();
+      if (!still()) return;
+      pv.innerHTML = `<div class="kv pvnote">${list.total} files inside</div><div class="ziplist">${list.entries.map((x) => `<div><span>${esc(x.name)}</span><span class="kv">${sizeOf(x.bytes)}</span></div>`).join("")}</div>`;
+    } else if (sel.kind === "markdown") {
+      const txt = await artText(sel);
+      if (still()) pv.innerHTML = `${cut}<div class="pvmd">${md(txt)}</div>`;
+    } else if (sel.kind === "table") {
+      const txt = await artText(sel);
+      if (!still()) return;
+      const rows = csvRows(txt, /\.tsv$/i.test(sel.name) ? "\t" : ","), body = rows.slice(1, ART_ROWS + 1);
+      pv.innerHTML = `${cut}<div class="pvtable"><table><thead><tr>${(rows[0] || []).map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${rows.length > ART_ROWS ? `<div class="kv pvnote">The first ${ART_ROWS} rows.</div>` : ""}`;
+    } else if (sel.kind === "text") {
+      const txt = await artText(sel);
+      if (still()) pv.innerHTML = `${cut}<pre>${esc(txt)}</pre>`;
+    } else {
+      noPreview(sel, "No preview for this kind of file");
+    }
+  } catch (e) { failed("This file can't be previewed here"); }
 }
 
 // ---- review: flag a session with notes; a model reads it against them and says whether it failed ----
@@ -3427,7 +3524,11 @@ $("log").addEventListener("click", async (ev) => {
   if (m && ev.target.closest(".avatar, .who") && !getSelection().toString()) { S.selected = Number(m.dataset.turn); render(); }
 });
 $("p-artifacts").addEventListener("click", (ev) => {
-  const a = ev.target.closest(".art"); if (a) { S.artSel = a.dataset.path; renderArtifacts(); }
+  const a = ev.target.closest(".art");
+  if (a) {
+    S.artSel = a.dataset.path; renderArtifacts();
+    if (matchMedia("(max-width: 900px)").matches) $("preview")?.scrollIntoView({block: "start", behavior: "smooth"});   // (a phone: below the list)
+  }
 });
 const fit = () => { const i = $("input"); i.style.height = "auto"; i.style.height = `${Math.min(i.scrollHeight, 240)}px`; };
 $("input").addEventListener("input", fit);
