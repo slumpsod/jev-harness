@@ -6,6 +6,11 @@ decisions it was measured to make well, and the rest are handed off (config `jev
 - off: the decision is skipped, the way it is when Jev is down (each caller has its fallback: no failure check, file
   and test checks only, review every change, ...).
 
+Learning stays with the worker whatever `checks` says (jev.light.learning: checks makes it follow them): it says in its own
+final() whether the work is worth a skill, and keeps facts with remember(). No question of its own: a server with one slot
+holds one prompt, and any other call replaces the worker's, so its next turn reads all of it again (live, Strata: 0 of 18,518
+tokens reused, whether the question came on its own or at the end of the same conversation; 55 s and a RAM dip at 124k).
+
 Which decisions go where was measured (openjev/README.md "Smaller and faster", evals/bench/system_one_swap.py): Laya
 agrees with semif on 90-98% of skill, tool, memory, tier, collaborator, device, Newsroom and session decisions and on
 40-80% of the reasoning-heavy checks below. UNVERIFIED in daily use.
@@ -48,16 +53,23 @@ questions:
 
 
 def settings(jev_cfg: Mapping[str, Any] | None) -> dict[str, Any]:
-    """{mode: full|light, checks: worker|off, worker: steps, off: steps} from config `jev`."""
+    """{mode: full|light, checks: worker|off, learning: worker|checks, worker: steps, off: steps} from config `jev`."""
     j = dict(jev_cfg or {})
     light = j.get("light") if isinstance(j.get("light"), dict) else {}
     mode = str(j.get("mode") or "full").lower()
     checks = str(light.get("checks") or "worker").lower()
     return {"mode": mode if mode in ("full", "light") else "full",
             "checks": checks if checks in ("worker", "off") else "worker",
+            "learning": "checks" if str(light.get("learning") or "worker").lower() == "checks" else "worker",
             "backend": str(light.get("backend") or "laya"),
             "worker": tuple(light.get("worker") or WORKER), "off": tuple(light.get("off") or OFF),
             "max_tokens": int(light.get("max_tokens") or MAX_TOKENS), "extra": dict(light.get("extra") or {})}
+
+
+def worker_learns(s: dict[str, Any]) -> bool:
+    """The worker decides what to learn, in its own final() and remember() (with all checks off, nothing was learned for
+    124 turns, 2026-10-24 to 11-02)."""
+    return s["mode"] == "light" and s["learning"] == "worker"
 
 
 def route(step: str, s: dict[str, Any]) -> str:
@@ -164,7 +176,8 @@ def ask(llm, state: Any, questions: Mapping[str, Mapping[str, Any]], s: dict[str
         params = {}
     takes_any = any(p.kind == p.VAR_KEYWORD for p in params.values())   # (usage.Metered passes extras on to the model)
     if "body_extra" in params or takes_any:   # a quick side question: a small budget, and no thinking
-        kwargs["body_extra"] = {"max_tokens": s["max_tokens"], **_no_thinking(llm), **s["extra"]}
+        # (temperature 0: the same question got 0.95, then 0.05, at the server's default)
+        kwargs["body_extra"] = {"max_tokens": s["max_tokens"], "temperature": 0, **_no_thinking(llm), **s["extra"]}
     if ("cancel" in params or takes_any) and cancel is not None:
         kwargs["cancel"] = cancel
     try:

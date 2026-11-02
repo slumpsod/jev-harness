@@ -416,9 +416,10 @@ button.stline:hover:not(:disabled) { color: var(--text); background: none !impor
 .queuebar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 8px 6px; font-size: 12px; color: var(--muted); }
 .qchip { padding: 1px 8px; border-radius: var(--pill); border: 1px solid var(--line); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .tfoot { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin-top: calc(10px * var(--space)); font-size: 12px; color: var(--faint); }
-.tfoot .artlink { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border: 1px solid var(--line2); border-radius: var(--pill); color: var(--text); text-decoration: none; font-size: 12px; background: var(--surface); }
-.tfoot .artlink:hover { border-color: var(--accent); color: var(--accent); }
-.tfoot .artlink svg { width: 13px; height: 13px; color: var(--accent); }
+.tfoot .artlink, .toldfiles .artlink { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border: 1px solid var(--line2); border-radius: var(--pill); color: var(--text); text-decoration: none; font-size: 12px; background: var(--surface); }
+.tfoot .artlink:hover, .toldfiles .artlink:hover { border-color: var(--accent); color: var(--accent); }
+.tfoot .artlink svg, .toldfiles .artlink svg { width: 13px; height: 13px; color: var(--accent); }
+.toldfiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tfoot button { height: 26px; padding: 0 11px; font-size: 12px; border-radius: var(--pill); background: transparent; }
 
 .hello { margin: auto; text-align: center; padding: 8vh 12px 4vh; max-width: 560px; }
@@ -615,6 +616,7 @@ button.stline:hover:not(:disabled) { color: var(--text); background: none !impor
 .preview .bar2 { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .preview iframe { flex: 1; border: 0; width: 100%; min-height: 560px; background: #fff; }
 .preview img, .preview video { max-width: 100%; margin: 10px auto; display: block; }
+.preview audio { width: calc(100% - 24px); margin: 18px auto; display: block; }
 .preview pre { margin: 0; padding: 12px; overflow: auto; flex: 1; font: 12.5px/1.55 var(--font-mono); background: var(--code); color: var(--codetext); }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-bottom: 14px; }
 .grid2 .card { margin-bottom: 0; }
@@ -1423,7 +1425,7 @@ function handle(e) {
     }
     case "persona_proposal": t.activity.push({ts: e.ts, kind: "learn", text: `no persona fits this request (${d.similar + 1}/${d.needed} similar ones gathered for a new persona)`}); if (S.tab === "memory") refreshMemory(); break;
     case "persona_skipped": t.activity.push({ts: e.ts, kind: "learn", text: `persona not created: ${d.reason}`}); break;
-    case "question": t.questions.set(d.question.id, {...d.question, state: "waiting"}); focusAnswer(); break;
+    case "question": t.questions.set(d.question.id, {...d.question, state: "waiting"}); if (d.question.kind !== "location") focusAnswer(); break;   // (a phone's keyboard would cover the Share button)
     case "answered": { const q = t.questions.get(d.question.id); if (q) { q.state = "answered"; q.answer = d.answer; } break; }
     case "question_timeout": { const q = t.questions.get(d.question.id); if (q) q.state = "timed out"; break; }
     case "cancel": {
@@ -1441,7 +1443,7 @@ function handle(e) {
       break;
     }
     case "aside": { const it = [...(t.said || [])].reverse().find((x) => x.outcome === "status" && !x.aside); if (it) { it.aside = d.answer; it.source = d.source; it.seconds = d.seconds; } break; }
-    case "say": (t.told = t.told || []).push({ts: e.ts, text: d.text, persona: d.persona, narration: !!d.narration}); break;
+    case "say": (t.told = t.told || []).push({ts: e.ts, text: d.text, persona: d.persona, narration: !!d.narration, files: d.files || []}); if ((d.files || []).length) refreshArtifacts(); break;
     case "resuming": t.activity.push({ts: e.ts, kind: "learn", text: `continuing the turn that was cut off at step ${d.step}: ${d.task}`}); break;
     case "steer": t.activity.push({ts: e.ts, kind: "learn", text: `${d.persona}: heard you at step ${d.step} - "${d.text}"`}); break;
     case "redirect": t.activity.push({ts: e.ts, kind: "warn", text: `${d.persona}: cut the model's reply at step ${d.step} to hear you (nothing in it ran)`}); break;
@@ -1509,7 +1511,7 @@ function renderQueue() {   // requests sent while a turn runs: they start by the
 function saidHtml(t) {   // what you said while it worked, what became of it, and what the assistant told you meanwhile (say())
   const told = (t.told || []).map((s) => ({...s, told: true}));
   return [...(t.said || []), ...told].sort((a, b) => (a.ts || 0) - (b.ts || 0)).map((s) => {
-    if (s.told) return `<div class="say told${s.narration ? " narr" : ""}"><span class="saywho">${esc(s.persona || "assistant")}</span> <div class="toldtext">${md(s.text)}</div></div>`;
+    if (s.told) return `<div class="say told${s.narration ? " narr" : ""}"><span class="saywho">${esc(s.persona || "assistant")}</span> <div class="toldtext">${md(s.text)}</div>${(s.files || []).length ? `<div class="toldfiles">${s.files.map((a) => `<a class="artlink" href="#" data-art="${esc(a)}">${ico("file")}${esc(baseName(a))}</a>`).join("")}</div>` : ""}</div>`;
     const tag = s.outcome === "corrected" && s.replaces ? "swapping the task" : {corrected: "added to the task", queued: "queued for after", status: "quick reply", stopped: "stopped"}[s.outcome] || s.outcome;
     const reply = s.outcome === "status" ? `<div class="sayrep">${esc(s.aside || s.answer)}${!s.aside && s.asking ? ' <span class="saywait">(the task\'s own answer is coming...)</span>' : ""}</div>` : "";
     const sent = splitAttach(s.text);
@@ -1867,7 +1869,19 @@ function workHtml(t, id, running, persona, waiting) {
 // ---- the conversation ----
 function tierOf(t, taskId) { const x = t.decisions.get(taskId); return x && x.tier ? x.tier.tier : null; }
 const clock = (ts) => new Date(ts * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+function shareLocation(id, btn) {   // only from a tap on Share: the browser asks too, the first time
+  const send = (answer) => api("/api/answer", {method: "POST", body: JSON.stringify({id, answer})}).catch((e) => alert(e.message));
+  if (!window.isSecureContext || !navigator.geolocation) return send("unavailable: the browser gives a location only on an https link, and this page isn't on one");
+  btn.disabled = true; btn.textContent = "Getting your location...";
+  navigator.geolocation.getCurrentPosition(
+    (p) => send(JSON.stringify({lat: p.coords.latitude, lon: p.coords.longitude, accuracy_m: p.coords.accuracy})),
+    (e) => send(`unavailable: ${e.code === 1 ? "the browser's location permission is off for this site" : e.message || "the device couldn't get a position"}`),
+    {enableHighAccuracy: true, timeout: 20000, maximumAge: 60000});
+}
 function askHtml(q) {
+  if (q.kind === "location") return `<div class="ask"><div class="q">${esc(q.persona)} asks: ${esc(q.question)}</div>
+    <div class="opts"><button data-loc="${esc(q.id)}">Share my location</button>${q.options.map((o) => `<button data-q="${esc(q.id)}" data-a="${esc(o)}">${esc(o)}</button>`).join("")}</div>
+    <div class="kv" style="margin-top:6px">Sent once, from this device, only if you tap Share. Or type a place below.</div></div>`;
   return `<div class="ask"><div class="q">${esc(q.persona)} asks: ${esc(q.question)}</div>
     ${q.options.length ? `<div class="opts">${q.options.map((o) => `<button data-q="${esc(q.id)}" data-a="${esc(o)}">${esc(o)}</button>`).join("")}</div>` : ""}
     <div class="kv" style="margin-top:6px">${q.secret ? "Type it below: it is hidden, and not kept in the conversation." : q.options.length ? "or type" : "Type"}${q.secret ? "" : " your answer below."}</div></div>`;
@@ -2197,7 +2211,7 @@ async function refreshArtifacts() {
 function renderArtifacts() {
   const el = $("p-artifacts");
   if (!S.arts.length) { el.innerHTML = `<div class="empty">Files the assistants produce in this session show up here, with live previews.</div>`; return; }
-  const sel = S.arts.find((a) => a.path === S.artSel) || S.arts[0];
+  const sel = S.arts.find((a) => a.path === S.artSel) || S.arts.find((a) => a.name === baseName(S.artSel || "")) || S.arts[0];
   S.artSel = sel.path;
   const list = S.arts.map((a) => `<div class="art ${a.path === sel.path ? "on" : ""}" data-path="${esc(a.path)}"><div class="n">${esc(a.name)}</div>
     <div class="m">${(a.bytes / 1024).toFixed(1)} KB | ${new Date(a.mtime * 1000).toLocaleTimeString()}</div></div>`).join("");
@@ -2208,6 +2222,7 @@ function renderArtifacts() {
   if (type === "text/html") pv.innerHTML = `<iframe sandbox="allow-scripts allow-forms" src="${url}"></iframe>`;
   else if (type.startsWith("image/")) pv.innerHTML = `<img src="${url}" alt="${esc(sel.name)}">`;
   else if (type.startsWith("video/")) pv.innerHTML = `<video src="${url}" controls></video>`;
+  else if (type.startsWith("audio/")) pv.innerHTML = `<audio src="${url}" controls preload="metadata"></audio>`;
   else if (textLike || !/\./.test(sel.name)) fetch(url).then((r) => r.text()).then((txt) => { pv.innerHTML = `<pre>${esc(txt.slice(0, 200000))}</pre>`; });
   else pv.innerHTML = `<div class="empty">No preview for ${esc(type)} - use "open in new tab".</div>`;
 }
@@ -3010,9 +3025,10 @@ function renderSettings() {
         hands off the rest.</small></span>
         <select data-set="jevMode"><option value="full" ${dr.jevMode === "full" ? "selected" : ""}>Full</option>
         <option value="light" ${dr.jevMode === "light" ? "selected" : ""}>Light (experimental)</option></select></div>
-      ${dr.jevMode === "light" ? `<div class="arow"><span>Its other checks<small>The answer, failure, progress, code-risk and
-        learning checks light Jev hands off. The task's model keeps them on but answers each as a quick question, which
-        is slower (and costs tokens on a hosted model); off skips them, as when Jev is down.</small></span>
+      ${dr.jevMode === "light" ? `<div class="arow"><span>Its other checks<small>The answer, failure, progress and code-risk
+        checks light Jev hands off. The task's model keeps them on but answers each as a quick question, which is slower
+        (and costs tokens on a hosted model); off skips them, as when Jev is down. Learning stays on either way: the task's
+        model saves facts as it goes and says when it finishes whether the work is worth a skill.</small></span>
         <select data-set="jevChecks"><option value="worker" ${dr.jevChecks === "worker" ? "selected" : ""}>Ask the task's model</option>
         <option value="off" ${dr.jevChecks === "off" ? "selected" : ""}>Off (fastest)</option></select></div>` : ""}
     </div>
@@ -3399,6 +3415,8 @@ $("log").addEventListener("click", async (ev) => {
   if (pick) { $("pin").value = pick.dataset.pick; $("pin").dispatchEvent(new Event("change")); return; }
   const res = ev.target.closest("button[data-resume]");
   if (res) { try { await api("/api/resume", {method: "POST", body: JSON.stringify({path: res.dataset.resume})}); } catch (e) { alert(e.message); } return; }
+  const loc = ev.target.closest("button[data-loc]");
+  if (loc) { shareLocation(loc.dataset.loc, loc); return; }
   const opt = ev.target.closest("button[data-q]");
   if (opt) { try { await api("/api/answer", {method: "POST", body: JSON.stringify({id: opt.dataset.q, answer: opt.dataset.a})}); } catch (e) { alert(e.message); } return; }
   const a = ev.target.closest("a[data-art]");

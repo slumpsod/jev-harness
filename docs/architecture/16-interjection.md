@@ -142,6 +142,10 @@ on. `STEER_NOTE` tells the worker to answer a question that way; the guide lists
 above still answers questions about progress by itself. Bench: `evals/bench/flagged.py --stage say` (whether an answer
 reaches the chat before the task ends, and how fast; a run with no question counts say() chatter).
 
+`say(text, files=[paths])` (notebook #19) also sends files into the chat while the task goes on: each goes into the
+session's artifact store as `final()`'s do, the `say` event carries their paths, the dashboard shows them under the message
+and refreshes the Artifacts panel, and the turn's notes name them. Bench: `evals/bench/notebook_fixes.py --stage say`.
+
 What the worker writes **beside** a tool call reaches the chat too (`limits.narrate`, on by default). Live (2026-10-24,
 `evals/bench/flags_12_15_17.py --stage narrate`, 3 repeats): no measurable gain yet, 10/12 both arms, because on these
 cases Qwen3.8 Flash Next mostly sent the steps with say() itself; no cost either (no narrated message on the tasks with

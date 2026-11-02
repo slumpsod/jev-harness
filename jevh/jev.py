@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import inspect
 import os
+import re
 from dataclasses import dataclass, field
 from typing import Any, Sequence
 
@@ -18,6 +19,9 @@ from .personas import Persona
 from .skills import Skill
 
 CHOICE_MAX = 16          # semif accepts 2-16 options per Choice (TypeSafe API: 255)
+# (tuned on evals/bench/notebook_fixes.py, Laya: a line naming the jobs a server does separates requests far better than a
+# sample of its tool names, on which "reverse engineer this exe" scored below "are you connected to my github")
+MCP_SERVER_Q = "Does the latest request need this kind of tool?"
 
 # Question wording lives here so evals/ can A/B phrasings against the same code path.
 # Skills (tuned on evals/skill_cases.py, semif): a relative Choice separates sibling skills,
@@ -385,9 +389,11 @@ class Jev:
         return self.choice_probs(step, state, question, final, final_extra)
 
     # -- 2b. which tools -------------------------------------------------------------
-    def pick_tools(self, request: str, tools: dict[str, str], mcp: dict[str, str] | None = None) -> ToolDecision:
+    def pick_tools(self, request: str, tools: dict[str, str], mcp: dict[str, str] | None = None,
+                   servers: dict[str, str] | None = None) -> ToolDecision:
         """`tools`: the persona's built-in tools (name -> description), one noul each in one
-        call. `mcp`: MCP catalog (key -> description): Choice ranks it, fits noul on the top."""
+        call. `mcp`: MCP catalog (key -> description): Choice ranks it, fits noul on the top. `servers`: what each MCP
+        server is for (McpHub.about), so a big catalog can ask about the server first."""
         state = {"latest_request": request}
         scores: dict[str, float] = {}
         if tools:
@@ -395,19 +401,40 @@ class Jev:
             scores = {n: r[f"t_{n}"].noul for n in tools}
         picked = [n for n in tools if scores.get(n, 0.0) >= self.cfg.t("tool")]
         dec = ToolDecision(picked, scores)
+        named: list[str] = []
+        if mcp and servers and self.cfg.lim("mcp_gate") and len(mcp) >= getattr(self, "choice_max", CHOICE_MAX):
+            mcp, named = self._mcp_servers(request, state, mcp, servers)
         if mcp:
             none_key, none_desc = MCP_NONE_OPTION
             probs = self.choice_probs("mcp_rank", state, MCP_CHOICE_Q, {k: _clip(d, 300) for k, d in mcp.items()},
                                       {none_key: none_desc})
             top = [k for k in sorted(probs, key=lambda k: -probs[k]) if k in mcp][:MCP_TOP_N]
-            if top and probs.get(none_key, 0.0) < self.cfg.t("skill_none_veto"):
+            if top and (named or probs.get(none_key, 0.0) < self.cfg.t("skill_none_veto")):
                 r = self._ask("mcp_fits", state, {f"m{i}": noul({"question": MCP_FITS_Q, "tool": f"{k}: {_clip(mcp[k], 400)}"})
                                                   for i, k in enumerate(top)})
                 fits = {k: r[f"m{i}"].noul for i, k in enumerate(top)}
                 dec.mcp = [k for k in top if fits[k] >= self.cfg.t("mcp_fits")][:self.cfg.lim("max_mcp_tools")]
+                if named and not dec.mcp:   # (they asked for it by name, and Laya turned every tool down: "using REA, mod...")
+                    dec.mcp = top[:self.cfg.lim("max_mcp_tools")]
                 dec.mcp_fits = fits
             dec.mcp_probs = probs
         return dec
+
+    def _mcp_servers(self, request: str, state: dict, mcp: dict[str, str],
+                     about: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+        """A catalog too big for one Choice, narrowed to the servers this request could use: one question each, in one
+        call. Ranking a big catalog takes a call per 15 tools, and most requests need none of them (live: REA's 229 tools
+        were 17 of the 32 calls before every turn's worker, notebook #18). A server the request names is kept without
+        asking, and so is one Jev can't judge (nothing says what it is for). -> (the tools left, the servers named)"""
+        servers = list(dict.fromkeys(key.partition(".")[0] for key in mcp))
+        named = [s for s in servers if re.search(rf"\b{re.escape(s)}\b", request, re.I)]
+        asked = [s for s in servers if s in about and s not in named]
+        keep = [s for s in servers if s not in asked]
+        if asked:
+            r = self._ask("mcp_server", state, {f"s{i}": noul({"question": MCP_SERVER_Q, "kind_of_tool": _clip(about[s], 300)})
+                                                for i, s in enumerate(asked)})
+            keep += [s for i, s in enumerate(asked) if r[f"s{i}"].noul >= self.cfg.t("mcp_server")]
+        return {k: d for k, d in mcp.items() if k.partition(".")[0] in keep}, named
 
     # -- 3. which memory -----------------------------------------------------------
     def gate_context(self, request: str, chunks: Sequence[str]) -> MemoryDecision:

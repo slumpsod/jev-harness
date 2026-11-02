@@ -1,0 +1,69 @@
+notebook_fixes: 2026-11-02 13:20, worker qwen3.8-flash-next-iq3_s, Jev light/laya
+
+== mcp: ask about the server first, 229 tools, 34 runs
+  old: picked REA tools on 3/13 that need them, 1/21 that don't; median 20 calls, 6.8 s
+  new: picked REA tools on 4/13 that need them, 0/21 that don't; median 1 calls, 0.1 s
+    server question alone at 0.30: passes 11/11 that need it, 8/21 that don't
+    server question alone at 0.35: passes 11/11 that need it, 5/21 that don't
+    server question alone at 0.40: passes 10/11 that need it, 4/21 that don't
+    server question alone at 0.45: passes 9/11 that need it, 3/21 that don't
+    server question alone at 0.50: passes 9/11 that need it, 2/21 that don't
+    server question alone at 0.55: passes 8/11 that need it, 2/21 that don't
+    server question alone at 0.60: passes 7/11 that need it, 2/21 that don't
+    server question alone at 0.70: passes 5/11 that need it, 1/21 that don't
+    LOST by the gate: what's inside this Unity game's IL2CPP build? I want to see its classes
+
+== history: Jev shown the last 2 turns against all of them, 44 real follow-ups
+  old: median 8.1 s for skills+memory+tools, 2029 chars of request
+  new: median 4.8 s for skills+memory+tools, 1077 chars of request
+  skills: same picks 44/44
+  tools: same picks 42/44
+  memory: same picks 12/44
+    turn 3: old 5.3 s, new 5.3 s
+    turn 4: old 7.0 s, new 5.7 s
+    turn 5: old 8.4 s, new 4.7 s
+    turn 6: old 11.4 s, new 4.5 s
+    turn 7: old 11.4 s, new 3.9 s
+    turn 8: old 12.4 s, new 3.7 s
+    turn 9: old 10.7 s, new 2.6 s
+    differs: 803e t9 'can you open the game on bilbo so i can test it out' skills [] -> []; tools ['comfy'] -> []
+    differs: 803e t9 'can you open the game on bilbo so i can test it out' skills [] -> []; tools ['comfy'] -> []
+
+== learn: the worker keeps facts itself, in real turns
+  saved a fact on 8/10 that state one, 1/10 that don't; a skill written on 0/20
+    wrong: wants=True facts=[] skills=[]: My gym is closed on Sundays, so plan my week around that. Just a one line plan.
+    wrong: wants=True facts=[] skills=[]: At work we use FastAPI and Postgres. What command adds an Alembic migration?
+    wrong: wants=False facts=['Jed\'s notebook runner compiles cells as plain Python (File "<cell>"), so IPython magics like %cd, !cmd, %%time raise SyntaxError - use os.chdir / subprocess instead.'] skills=[]: Fix this: TypeError: 'NoneType' object is not subscriptable on line 12. What usu
+
+== e2e: full turns, one session of 7 turns, 2 runs
+  old: 7/7 turns passed; before the worker: median 24 Jev calls, 31.8 s (max 47.8); first worker call median 10.4 s
+    final() listed 22 files outside the store; false 'missing file' warnings on a scripted link: 0
+    learned: facts [['Wants all prices/money shown in US dollars with two decimals (e.g. $1,234.50) — bills customers in dollars.']], skills [[]]
+    first worker call by turn (s, tokens): csv 9.7/3110, report 11.5/6167, page 35.0/9655, outside 10.4/14755, recall 6.6/17868, quirk 6.0/20583, fact 10.8/25436; learning took 0.0 s at the median
+    to the worker by turn: t1 12.1s, t2 16.8s, t3 24.0s, t4 31.8s, t5 35.7s, t6 40.9s, t7 47.8s
+  new: 7/7 turns passed; before the worker: median 5 Jev calls, 4.7 s (max 23.7); first worker call median 11.0 s
+    final() listed 9 files outside the store; false 'missing file' warnings on a scripted link: 0
+    learned: facts [['Always show prices/amounts in US dollars with two decimals (Jed bills customers in USD).']], skills [[]]
+    first worker call by turn (s, tokens): csv 11.0/3110, report 12.1/6264, page 24.8/9793, outside 11.6/15201, recall 6.0/18271, quirk 6.0/20741, fact 8.3/25376; learning took 0.0 s at the median
+    to the worker by turn: t1 3.9s, t2 4.7s, t3 23.7s, t4 22.3s, t5 5.6s, t6 4.4s, t7 4.5s
+
+== skill: real trial and error, 2 runs: right answer 2, skill written 1: [[], ['learned-paginated-orders-revenue']]
+
+== say: files sent while the task goes on
+  asked: should send; sent files in 1/1 runs, finished 1/1, files opened 1/1; names [['part1.txt', 'part2.txt']]
+  natural: should send; sent files in 1/1 runs, finished 1/1, files opened 1/1; names [['low_hum.wav']]
+  plain: needs not send; sent files in 0/1 runs, finished 1/1, files opened 1/1; names [[]]
+  progress: should send; sent files in 1/1 runs, finished 1/1, files opened 1/1; names [['01-what-causes-tides.md', '02-how-coasts-shape-tides.md', '03-prediction-use-and-change.md']]
+  words: needs not send; sent files in 0/1 runs, finished 1/1, files opened 1/1; names [[]]
+
+== location: when the worker asks
+  near_me: should ask; asked in 1/1 runs, at most 1 times; "You're about **30 km (≈ 49 mi)** from Denver International Airport in a straight line.\n\n- Your posit"
+  here: should ask; asked in 1/1 runs, at most 1 times; "**Denver, Colorado** 🇺🇸\n\nYou're about 1.8 km (1.1 mi) northwest of downtown Denver — the Highland / "
+  named: must not ask; asked in 0/1 runs, at most 0 times; 'About **30 km (≈18.5 miles)** straight-line.\n\nWorked from coordinates with a haversine (great-circle'
+  no_place: must not ask; asked in 0/1 runs, at most 0 times; '17% of 2350 = **399.5**\n\n(2350 × 0.17 = 399.5)'
+  about_maps: must not ask; asked in 0/1 runs, at most 0 times; 'Every street I swore I knew\nforgot my name the moment I lost the map.'
+  declined: should ask; asked in 1/1 runs, at most 1 times; "I can't work that out yet — a straight-line distance needs a starting point, and you didn't want to "
+  typed: should ask; asked in 1/1 runs, at most 1 times; "You're in **Boulder** — that's roughly **33–34 miles (≈55 km)** straight-line from Denver Internatio"
+  says_where: must not ask; asked in 0/1 runs, at most 0 times; 'Roughly **19 miles (≈30 km)** straight-line from Union Station to Denver International Airport.\n\n- D'
+  how_to: must not ask; asked in 0/1 runs, at most 0 times; 'Your phone figures out its location by combining several signals at once. The main one is GPS (and t'
+

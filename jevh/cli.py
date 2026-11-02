@@ -284,6 +284,8 @@ class Printer:
                 console.print("[yellow]  → stopping...[/]")
         elif kind == "say":
             console.print(f"[bold cyan]  {esc(data['persona'])}:[/] {esc(data['text'])}")
+            for f in data.get("files") or []:
+                console.print(f"[cyan]    file: {esc(f)}[/]")
         elif kind == "resuming":
             console.print(f"[cyan]  continuing the turn that was cut off at step {data.get('step')}:[/] "
                           f"{esc(data['task'][:120])}")

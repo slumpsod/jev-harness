@@ -484,12 +484,13 @@ def counting_harness(cfg, replies, cpt, **limits):
 
 
 def test_measure_waits_for_text_the_server_counts_as_cheap_and_acts_on_text_it_counts_as_dear(cfg):
-    # same conversation, compaction limit 6000 tokens: at 8 chars a token the estimate (3.2) is far too high, so
+    # same conversation, compaction limit 8000 tokens: at 8 chars a token the estimate (3.2) is far too high, so
     # without `measure` the worker condenses early; with it, it waits. At 1 char a token it is the other way round.
+    # (The limit has to clear the first prompt, about 4200 tokens by the estimate, or every step condenses both ways.)
     big = steps(10, big=True)
     def condensed(measure, cpt):
         with_context(cfg, measure=measure)
-        h, llm = counting_harness(cfg, list(big), cpt, compact_tokens=6000, keep_steps=1)
+        h, llm = counting_harness(cfg, list(big), cpt, compact_tokens=8000, keep_steps=1)
         h.turn("do a long job")
         return sum("[Progress so far" in s[1]["content"] for s in llm.seen)
     assert condensed(False, 8.0) > condensed(True, 8.0)
@@ -516,7 +517,9 @@ def test_the_shipped_context_settings_work_together(cfg):
     assert "[Progress so far" in log and "[#1] " in log and "history.md" in log and "TAIL0" in log
     assert next(cfg.workspace.rglob("history.md")).read_text(encoding="utf-8").count("## [#1]") == 1
     peak_estimate, _ = biggest({**shipped, "measure": False, "archive": False, "note_tail": False, "log_share": 0.0})
-    assert peak <= 16000 * 1.02 < 16000 * 1.3 < peak_estimate    # (measured here: 15,945 against 24,517)
+    # (24,517 with the estimate alone. The peak runs from 1.6% to 3.8% over the limit as the worker's guide grows by 1200 chars,
+    # a sawtooth with where a step ends, so a few hundred chars of guide must not fail this: measured 2026-11-02)
+    assert peak <= 16000 * 1.05 < 16000 * 1.3 < peak_estimate
 
 
 class _Killed(BaseException):

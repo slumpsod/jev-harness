@@ -507,8 +507,12 @@ class Verifier:
         if hits and ext != ".py":
             problems.append(f"{p.name} still contains placeholder text: {', '.join(hits[:5])}.")
         if ext in (".html", ".htm"):
-            missing = sorted({ref for ref in re.findall(r'(?:src|href)\s*=\s*["\']([^"\'#?]+)', text, re.I)
-                              if not re.match(r"^(?:[a-z]+:|//|/|#)", ref, re.I) and not (p.parent / ref).exists()})
+            # the page's own tags, not what its scripts build (live: href="${esc(m.url)}" in a template string was
+            # reported as a missing file, twice, on a page that worked)
+            markup = re.sub(r"(<script\b[^>]*>).*?(</script\s*>)", r"\1\2", text, flags=re.S | re.I)
+            missing = sorted({ref for ref in re.findall(r'(?:src|href)\s*=\s*["\']([^"\'#?]+)', markup, re.I)
+                              if not re.match(r"^(?:[a-z]+:|//|/|#)", ref, re.I) and "${" not in ref and "{{" not in ref
+                              and not (p.parent / ref).exists()})
             if missing:
                 problems.append(f"{p.name} links to files that don't exist next to it: {', '.join(missing[:6])}. "
                                 f"Save them as artifacts, or inline them.")

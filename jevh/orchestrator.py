@@ -22,6 +22,7 @@ from typing import Any, Callable
 
 from . import goal as goalmod
 from . import interject
+from . import light as lightmod
 from .bus import Board, LimitError, Task
 from .config import Config, load_config
 from . import light
@@ -181,6 +182,9 @@ class TurnResult:
     checkpoint: str | None = None     # the lead task's checkpoint, when the turn can be resumed
 
 
+LOCATION_NO = "Not now"   # the button beside Share on a location request
+
+
 @dataclass
 class PendingQuestion:
     """A worker waiting in ask_user() for the user's reply."""
@@ -192,11 +196,34 @@ class PendingQuestion:
     asked: float
     answer: str | None = None
     secret: bool = False     # a password or key: typed hidden, and never echoed into events
+    kind: str = "question"   # "location": the dashboard offers a Share button that sends this device's position
     event: threading.Event = field(default_factory=threading.Event, repr=False)
 
     def public(self) -> dict[str, Any]:
         return {"id": self.id, "task_id": self.task_id, "persona": self.persona, "question": self.question,
-                "options": self.options, "asked": self.asked, "secret": self.secret}
+                "options": self.options, "asked": self.asked, "secret": self.secret, "kind": self.kind}
+
+
+def parse_location(reply: str) -> dict[str, Any]:
+    """The reply to ask_location -> what the worker gets. The dashboard sends {"lat", "lon", "accuracy_m"} as JSON, or
+    "unavailable: why"; anything else the user typed is a place, and the Not now button or no reply means no."""
+    text = str(reply or "").strip()
+    if text == LOCATION_NO:
+        return {"shared": False, "why": "the user said not now"}
+    if not text or text.startswith("(no answer"):
+        return {"shared": False, "why": "the user did not answer"}
+    if text.startswith("unavailable:"):
+        return {"shared": False, "why": text.partition(":")[2].strip()}
+    try:
+        data = json.loads(text)
+        lat, lon = float(data["lat"]), float(data["lon"])
+    except (ValueError, TypeError, KeyError):
+        return {"shared": True, "place": text[:300]}
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return {"shared": False, "why": "the device sent an impossible position"}
+    accuracy = data.get("accuracy_m")
+    return {"shared": True, "lat": round(lat, 5), "lon": round(lon, 5),
+            "accuracy_m": round(float(accuracy)) if isinstance(accuracy, (int, float)) else None}
 
 
 class Harness:
@@ -283,9 +310,10 @@ class Harness:
             self.turn_no, self.current = self._where_it_stopped()
         self.turns_seen: dict[int, dict[str, Any]] = {}   # turn -> request, answer, lead task's folder (for flag())
         self._tl = threading.local()                 # which turn/task/persona this thread works for
-        # a Stop ends the turn's Jev calls in flight (only the turn's: learning, the quick reply and the History tab keep
-        # theirs). A thread that never said what it works for - the thinking watch's - is the turn's.
-        self.jev.cancel_for = lambda: self._cancel if self._running and getattr(self._tl, "kind", "llm") == "llm" else None
+        # a Stop ends the turn's Jev calls in flight (only the turn's: the quick reply and the History tab keep theirs). A
+        # thread that never said what it works for - the thinking watch's - is the turn's. Learning's are dropped when a
+        # new turn starts: in light mode they are questions to the task's model, and a server may have only the one slot
+        self.jev.cancel_for = self._jev_cancel
         self.jev.check_llm = self._check_llm   # light Jev mode: the model its handed-off decisions go to
         self.jev.on_call = lambda step, resp, n: self._record(
             kind="jev", model=resp.model, input_tokens=resp.input_tokens, seconds=resp.latency_s,
@@ -435,6 +463,7 @@ class Harness:
             route.follows = False
         if route.follows:  # the exchange this answers goes along as real context, not via the memory gate
             root.history = [(t.user, t.assistant, t.notes) for t in self._history_turns(route.persona)]
+            root.jev_turns = self.cfg.lim("jev_turns")
         result = self.run_task(root, goal=message, allow_collab=True, resume=resume)
         cancelled = root.status == "cancelled"
         if root.status == "done":  # a crashed turn's error text must not become "memory"
@@ -658,14 +687,16 @@ class Harness:
                 f'"{s[:300]}"' for s in self._narrated[-NARRATED_KEPT:]) + "]"
         return out
 
-    def _say(self, task: Task, persona: Persona, text: str) -> None:
+    def _say(self, task: Task, persona: Persona, text: str, files: list[str] | None = None) -> None:
         """A worker's say(): a message for the user's chat now, while its task goes on (live 2026-10-12: asked "are you
-        running it on bilbo or on the hub?" mid-task, the worker could answer only in its thinking and its last reply)."""
-        text = str(text or "").strip()[:4000]
-        if not text:
+        running it on bilbo or on the hub?" mid-task, the worker could answer only in its thinking and its last reply),
+        with any files it sends along (already in the artifact store: repl/server.py say)."""
+        text, files = str(text or "").strip()[:4000], [str(f) for f in files or []]
+        if not text and not files:
             return
-        self._told.append(text)
-        self.on_event("say", {"task": task, "persona": persona.name, "text": text})
+        names = ", ".join(Path(f).name for f in files)
+        self._told.append(text + (f" (sent: {names})" if names else ""))
+        self.on_event("say", {"task": task, "persona": persona.name, "text": text, "files": files})
 
     def interject(self, text: str, kind: str | None = None) -> dict[str, Any]:
         """A message the user sent while a turn runs. By default it is added to the running task's prompt, except a
@@ -796,14 +827,20 @@ class Harness:
         q.event.set()
         return True
 
+    def _ask_location(self, task: Task, persona: Persona, why: str) -> dict[str, Any]:
+        """A worker's ask_location(): a question whose answer is this device's position, sent only when the user taps
+        Share (the page's shareLocation). The position goes to the worker, not into the turn's events."""
+        return parse_location(self._ask_user(task, persona, f"Can I use your location? {str(why).strip()}".strip(),
+                                             [LOCATION_NO], kind="location"))
+
     def _ask_user(self, task: Task, persona: Persona, question: str, options: list | None,
-                  secret: bool = False) -> str:
+                  secret: bool = False, kind: str = "question") -> str:
         # a free-text question that asks for a password or key is asked hidden whatever the worker passed: the
         # answer would otherwise sit in the transcript, memory and logs (buttons: an approval, left alone)
         options = _option_list(options)
         secret = bool(secret) or (not options and asks_for_secret(str(question)))
         q = PendingQuestion(f"q{next(self._qids)}", task.id, persona.name, str(question).strip(),
-                            [] if secret else [str(o) for o in options][:8], time.time(), secret=bool(secret))
+                            [] if secret else [str(o) for o in options][:8], time.time(), secret=bool(secret), kind=kind)
         with self._qlock:
             self._questions[q.id] = q
         self.on_event("question", {"task": task, "question": q.public()})
@@ -822,7 +859,7 @@ class Harness:
             return (f"(no answer from the user within {self.cfg.lim('ask_timeout') // 60} minutes: continue with "
                     f"your best judgement, or finish and say what you need)")
         self.on_event("answered", {"task": task, "question": q.public(),
-                                   "answer": "(hidden)" if q.secret else q.answer})
+                                   "answer": "(hidden)" if q.secret else "(answered)" if kind == "location" else q.answer})
         return q.answer
 
     def set_project(self, path: str | None) -> str | None:
@@ -914,7 +951,8 @@ class Harness:
             out = None
             if learn:
                 out = self.learner.after_turn(persona, message, result.answer, result.transcript, result.steps,
-                                              used, result.llm, self.session)
+                                              used, result.llm, self.session,
+                                              result.worth_a_skill if lightmod.worker_learns(self.jev.light) else None)
                 if out.skill:  # a new or improved skill is picked up from the next turn on
                     self.roster = load_roster(self.cfg.skills_dirs, self.lesson_dirs)
             made = False
@@ -1058,7 +1096,8 @@ class Harness:
             "remember": lambda fact: self.learner.remember(str(fact), f"{self.session}/{persona.name}"),
             "ask_user": lambda question, options=None, secret=False: self._ask_user(task, persona, question,
                                                                                     options, secret),
-            "say": lambda text: self._say(task, persona, text),
+            "ask_location": lambda why="": self._ask_location(task, persona, why),
+            "say": lambda text, files=None: self._say(task, persona, text, files),
             "report_failure": lambda what, detail="": self.failure_watch.report(task, what, detail),
         }
         workdir = Path(resume["workdir"]) if resume and resume.get("workdir") else \
@@ -1235,7 +1274,8 @@ class Harness:
         if not own and not mcp:
             return ToolDecision([])
         fallback = ToolDecision(list(own))  # Jev down: all guides (capability beats a lean prompt)
-        return self._safe("tools", lambda: self.jev.pick_tools(task.jev_text, own, mcp), fallback)
+        servers = self.mcp.about() if mcp else None
+        return self._safe("tools", lambda: self.jev.pick_tools(task.jev_text, own, mcp, servers), fallback)
 
     def devices_online(self) -> list[str]:
         hub = self.devices
@@ -1416,6 +1456,13 @@ class Harness:
         # Jev down -> persona's own model: a slow right answer beats a fast wrong one
         return self._safe("tier", lambda: self.jev.pick_tier(task.jev_text, persona),
                           TierDecision("strong", None, "jev unavailable"))
+
+    def _jev_cancel(self) -> threading.Event | None:
+        """What ends the Jev call this thread is about to make (Jev.cancel_for)."""
+        kind = getattr(self._tl, "kind", "llm")
+        if kind == "learn":
+            return self.learner.cancel_flag()
+        return self._cancel if self._running and kind == "llm" else None
 
     def _check_llm(self) -> LLM:
         """The model that answers the decisions light Jev hands off (jevh/light.py): the quick model when there is one,

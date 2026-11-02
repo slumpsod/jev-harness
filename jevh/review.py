@@ -213,7 +213,8 @@ def session_tasks(workspace: Path, session: str) -> list[dict[str, Any]]:
                     # how it ended, when not normally (final() or a plain reply): step limit, stalled, crash...
                     "stopped": "" if cp.get("stopped") in NORMAL_ENDS else
                     cp.get("stopped") or ("" if cp.get("finished") else "interrupted"),
-                    "steps": cp.get("step"), "work_log": info["work_log"], "workdir": str(d)})
+                    "steps": cp.get("step"), "work_log": info["work_log"], "workdir": str(d),
+                    "artifacts": list(cp.get("artifacts") or [])})
     return sorted(out, key=lambda t: (t["turn"], t["task"]))
 
 

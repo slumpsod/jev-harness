@@ -183,6 +183,12 @@ class McpHub:
                 out[t.key] = t
         return out
 
+    def about(self) -> dict[str, str]:
+        """What each configured server is for: its `description`. One without is left out, so its tools are ranked as they
+        are. (Not what a server says of itself: on Laya, REA's own first sentence scored requests that need it no higher
+        than ones that don't, and a line naming the jobs it does separates them: evals/bench/notebook_fixes.py.)"""
+        return {name: str(spec.get("description")).strip() for name, spec in self.config.items() if spec.get("description")}
+
     def call(self, key: str, arguments: dict) -> str:
         server, _, tool = key.partition(".")
         if server not in self.config:

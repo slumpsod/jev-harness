@@ -249,9 +249,12 @@ class Learner:
         p = self.jev._ask("learn_skill", {"task": task[:1500], "work_log": log[-3500:]}, {"skill": noul(SKILL_Q)})["skill"].noul
         if p < self.t("learn_skill"):
             return None, None, p
+        return (*self._write_skill(task, log, used, llm), p)
+
+    def _write_skill(self, task: str, log: str, used: list[Skill], llm) -> tuple[str | None, str]:
         if used:
-            return self._lessons(task, log, used[0], llm), "lessons", p
-        return self._create(task, log, llm), "created", p
+            return self._lessons(task, log, used[0], llm), "lessons"
+        return self._create(task, log, llm), "created"
 
     def _create(self, task: str, log: str, llm) -> str | None:
         text = self._chat(llm, SKILL_PROMPT.format(task=task[:2000], log=log, direct=DIRECT))
@@ -296,9 +299,13 @@ class Learner:
             f.write(entry)
         return str(note)
 
+    def cancel_flag(self) -> threading.Event:
+        """The flag that ends this learning run: set when the user starts a new turn."""
+        return getattr(self._run, "cancel", self.cancel)
+
     def _chat(self, llm, prompt: str) -> str:
         """The learning model call; dropped (Cancelled) when the user starts a new turn."""
-        cancel = getattr(self._run, "cancel", self.cancel)
+        cancel = self.cancel_flag()
         if cancel.is_set():
             raise Cancelled("a new turn started")
         messages = [{"role": "user", "content": prompt}]
@@ -310,13 +317,18 @@ class Learner:
 
     # -- one turn ----------------------------------------------------------------
     def after_turn(self, persona: str, user: str, answer: str, transcript: list[dict[str, str]], steps: int,
-                   used: list[Skill], llm, session: str) -> Learned:
+                   used: list[Skill], llm, session: str, worth_a_skill: bool | None = None) -> Learned:
+        """`worth_a_skill`: what the worker said in its final() (light mode), so nobody is asked; None: Jev decides."""
         out = Learned()
         self._run.cancel = self.cancel
         try:
-            out.facts, out.retired, out.scores["fact"] = self.facts(user, answer, llm, source=f"{session}/{persona}")
-            if steps >= 3:
+            if worth_a_skill is None:
+                out.facts, out.retired, out.scores["fact"] = self.facts(user, answer, llm, source=f"{session}/{persona}")
+            if worth_a_skill is None and steps >= 3:
                 out.skill, out.skill_action, out.scores["skill"] = self.skill(user, transcript, used, llm)
+            elif worth_a_skill and steps >= 3 and (log := work_log(transcript)):
+                out.skill, out.skill_action = self._write_skill(user, log, used, llm)
+                out.scores["skill"] = 1.0
             if not out.skill:
                 out.skill_action = None
         except Cancelled:  # the user moved on: their turn gets the model, this learning is dropped

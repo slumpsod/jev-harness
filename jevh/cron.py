@@ -548,7 +548,9 @@ def run_job(job: dict, make_harness: Callable[[Callable[[str, dict], None]], Any
     def on_event(kind: str, data: dict) -> None:
         if kind == "question" and holder.get("h") is not None:   # nobody to ask: carry on
             try:
-                holder["h"].answer(data["question"]["id"], NOBODY)
+                # (a location request has its own "no": this text would read as a place the user typed)
+                holder["h"].answer(data["question"]["id"],
+                                   data["question"]["options"][0] if data["question"].get("kind") == "location" else NOBODY)
             except Exception:  # noqa: BLE001
                 pass
     try:
