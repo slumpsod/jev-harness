@@ -25,16 +25,20 @@ class Task:
     answer: str = ""
     artifacts: list[str] = field(default_factory=list)
     history: list[tuple] = field(default_factory=list)  # (user, assistant[, work notes]) turns this follows up on
+    jev_turns: int = 0           # how many of them Jev is shown (limits.jev_turns; 0: all)
     checkpoint: Any = None       # path of this task's worker checkpoint (resume)
     said: list[tuple[str, bool]] = field(default_factory=list)   # what the user said while it ran: (text, replaces it)
 
     @property
     def jev_text(self) -> str:
         """What Jev judges for skills/tools/tier/memory: the message, plus the exchange it follows
-        up on ("4 days, full gym" alone says nothing about workouts)."""
+        up on ("4 days, full gym" alone says nothing about workouts). Only the last jev_turns: a worker carries every turn
+        of its session, and Jev's prompts, each a call to a small model, grew with them (live: 11 s before the worker on
+        turn 1 of a session, 57 s on turn 8; notebook #18)."""
         if not self.history:
             return self.text
-        prior = "\n".join(f"User: {u[:400]}\nAssistant: {a[:400]}" for u, a, *_ in self.history)
+        shown = self.history[-self.jev_turns:] if self.jev_turns > 0 else self.history
+        prior = "\n".join(f"User: {u[:400]}\nAssistant: {a[:400]}" for u, a, *_ in shown)
         return f"Earlier in this conversation:\n{prior}\n\nLatest message: {self.text}"
 
     @property

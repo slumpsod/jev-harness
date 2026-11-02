@@ -252,11 +252,11 @@ OPEN_FENCE_RE = re.compile(r"```(?:python|py)[ \t]*\n")
 XML_CALL_RE = re.compile(r"<function=(\w+)>(.*?)(?:</function>|</tool_call>|\Z)", re.DOTALL)
 XML_PARAM_RE = re.compile(r"<parameter=(\w+)>\s*(.*?)\s*(?:</parameter>|(?=<parameter=)|\Z)", re.DOTALL)
 PRIMARY = {"web": "ask", "browser": "do", "project": "find", "comfy": "run"}   # a bare "question=" etc.
-REPL_CALLS = {"final", "ask_user", "say", "recall", "remember", "request", "save_artifact", "load_artifact", "peek",
+REPL_CALLS = {"final", "ask_user", "ask_location", "say", "recall", "remember", "request", "save_artifact", "load_artifact", "peek",
               "report_failure"}
 
 
-FINAL_KEYS = {"answer", "answer_var", "artifacts"}
+FINAL_KEYS = {"answer", "answer_var", "artifacts", "worth_a_skill"}
 
 
 def final_params(params: dict[str, Any]) -> dict[str, Any]:
@@ -425,7 +425,9 @@ FINAL_TOOL = {"type": "function", "function": {
     "parameters": {"type": "object", "properties": {
         "answer_var": {"type": "string", "description": "name of the REPL variable holding the answer"},
         "answer": {"type": "string", "description": "a short answer written out"},
-        "artifacts": {"type": "array", "items": {"type": "string"}, "description": "file paths to hand over"}}}}}
+        "artifacts": {"type": "array", "items": {"type": "string"}, "description": "file paths to hand over"},
+        "worth_a_skill": {"type": "boolean", "description": "true only if this work is worth a written guide (your guide "
+                                                            "says when); it is written after you finish"}}}}}
 
 WORKDIR_MARK = "<your working folder>"   # the worker fills in the real path
 PACKAGES = ["numpy", "pandas", "scipy", "PIL", "pymupdf", "matplotlib", "requests", "bs4", "sklearn", "networkx",
@@ -479,13 +481,20 @@ In the REPL:
   anything hard to undo, like an order, a payment, sending or deleting - or a change to this computer's
   setup: installing into the harness's Python, editing environment variables or the registry, removing
   Docker volumes).
-- say(text): tell the user something now and keep working - above all the answer to a question they
-  send while you work (they see nothing of your thinking or code until you finish).
+- ask_location(why) -> dict: ask for where the user is right now (they tap Share on their phone or browser), only when the
+  request depends on it ("near me", "here") and they haven't said where. Keep it to this task: don't remember() it.
+- say(text, files=None): tell the user something now and keep working - above all the answer to a question they
+  send while you work (they see nothing of your thinking or code until you finish). files=[paths] sends files into
+  the chat with it, for them to open now while you go on (a finished part, a draft they asked to see).
 - look_at(path, question=None, pages=None) -> str: your own model looks at an image or PDF file (a scan,
   a photo, a receipt, a form, a screenshot) and answers; with no question it transcribes the text (a PDF
   page with a text layer comes back as its text, no look). For documents, scans and photos use it - don't
   install OCR software (pytesseract, Tesseract, easyocr).
-- final(answer, artifacts=None): finish.
+- final(answer, artifacts=None, worth_a_skill=False): finish. worth_a_skill=True only if this work uncovered a procedure
+  worth writing down for a future, different request: a non-obvious fix, an undocumented setting, or a multi-step method
+  found by trial and error that you would otherwise have to work out again. Not for answering a question, giving an
+  opinion, checking status, reading, moving or copying files, looking something up, or one-off work only this request needs.
+- remember(fact): when the user states a lasting preference or fact about themselves or their work, save it, in one line.
 - Also there (help(name) shows how): start_job / job_status / job_wait (long commands in the
   background), recall / remember (past conversations; lasting facts about the user), llm_query
   (a sub-question to a model), jev (fast typed yes/no and choice decisions), report_failure(what,
@@ -521,6 +530,7 @@ class WorkerResult:
     transcript: list[dict[str, str]] = field(default_factory=list)
     skills: list[str] = field(default_factory=list)   # set by the orchestrator (for learning)
     llm: Any = None                                    # the model that ran it (learning reuses it)
+    worth_a_skill: bool = False                        # it said so in its final()
 
 
 def describe_ctx(ctx: dict[str, Any]) -> str:
@@ -638,6 +648,7 @@ class Worker:
         self.checkpoint = checkpoint    # json of the conversation after every step (for resume)
         self.carry_from: Path | None = None   # the previous turn's folder, when this turn follows up on it (_carry)
         self.continue_from: dict | None = None   # that turn's checkpoint: its conversation goes on (session_context)
+        self._handed: list[str] = []    # the files this task handed over, once it has ended
         self._turns: list[dict] = []    # the requests in this conversation: {start (message index), request, answer}
         self._earlier = ""              # earlier requests, condensed (_compact_earlier); it heads the task message
         self.narrate = False            # what a step says beside its code goes to the user's chat (limits.narrate)
@@ -1011,6 +1022,7 @@ class Worker:
                         continue
                     res.answer, res.artifacts, res.stopped = (self._with_unresolved(ex.final["answer"]),
                                                               artifacts, "final")
+                    res.worth_a_skill = bool(ex.final.get("worth_a_skill"))
                     break
                 messages += self._replies(call_ids, (ex.output or "(no output)") + note
                                           + self._stuck_note(ex.output, ex.error) + self._steps_left_note(step))
@@ -1040,6 +1052,7 @@ class Worker:
         # this request's part only (what learning, the failure log and the turn's notes read): an earlier request carried
         # in the same conversation is not this turn's work
         res.transcript = messages[:1] + messages[self._task_idx:] if 0 < self._task_idx < len(messages) else messages
+        self._handed = res.artifacts   # (kept in the checkpoint: a session opened again shows them under this turn)
         self._save(messages, res.steps, True, res.stopped)
         return res
 
@@ -1519,13 +1532,16 @@ class Worker:
                 # model server caches, stayed the same)
                 "system_sha": hashlib.sha1(str(messages[0].get("content", "")).encode()).hexdigest()[:12]
                 if messages and messages[0]["role"] == "system" else "",
-                "step": step, "finished": finished, "stopped": stopped,
+                "step": step, "finished": finished, "stopped": stopped, "artifacts": list(self._handed),
                 "workdir": str(self.workdir), "saved": time.time(),
                 "messages": [m for m in messages if m["role"] != "system"]}
         try:
             self.checkpoint.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.checkpoint.with_suffix(".tmp")
-            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(json.dumps(data, ensure_ascii=False))
+                f.flush()
+                os.fsync(f.fileno())   # (live, flag #20: a power cut right after a save left a checkpoint of only zero bytes)
             os.replace(tmp, self.checkpoint)
         except OSError:
             pass  # a checkpoint is a convenience; never fail the task over it

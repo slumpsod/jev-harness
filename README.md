@@ -80,6 +80,11 @@ python evals/bench/session_context.py  # a follow-up continuing the same assista
                                          #   Sonos session, an orders API, a topic switch, a script built up, a persona change):
                                          #   pass rate per turn, re-reads, time, tokens (--reps, -k, --holdout, --compact-at,
                                          #   --offline). 2026-10-24: all turns pass both ways; follow-ups -2% to -27% time
+python evals/bench/notebook_fixes.py   # the 2026-11-02 pass (flag #20, notebook #18/#19, location, learning), live on Strata + Laya + REA, old vs
+                                         #   new: the MCP server gate, Jev's history cap on real sessions, full turns (Jev calls and wait before
+                                         #   the worker, files reaching the store, what is learned), files sent mid-task, ask_location. --stage,
+                                         #   --holdout, --reps, --offline. 2026-11-02: wait before the worker 31.8 s -> 4.7 s (median, 7-turn session),
+                                         #   prompt cache kept; a question of its own to a one-slot server loses it, so learning lives in final()
 python evals/bench/flags_12_15_17.py   # fixes for the sessions flagged 2026-10-21/22, live, old vs new: ask_user options from a tool
                                          #   call written as text (on your own sessions), Jev's follow-up call on real hand-labelled turns vs
                                          #   carrying every turn, two-turn follow-ups and new topics end to end, and what the worker writes
@@ -351,6 +356,12 @@ tailnet-only (never `funnel`). Run `tailscale serve --bg --https=10000 http://12
 `?key=...`; open it once on the phone, which keeps a cookie. The page carries the API token, so the key is what
 stops other devices on your tailnet from fetching it. The key is new each launch, so keep the link private; opening a
 new launch's link replaces the cookie the phone kept from the last one.
+
+When a request depends on where you are ("how far am I from the airport"), the assistant can ask (`ask_location`): the chat
+shows **Share my location** and **Not now**, and you can type a place instead. Your phone's position is sent once, only when
+you tap Share, and it goes to that task's worker. It stays out of the live event stream, and the worker is told not to
+`remember()` it, but like the rest of a turn's work it can end up in that session's files and notes on this computer. Browsers
+give a position only on an https link, which the Tailscale link is; on a plain http link the assistant is told it isn't available.
 
 ### Session review
 

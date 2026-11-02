@@ -66,7 +66,7 @@ def test_a_handed_off_decision_is_answered_by_the_tasks_model_in_jevs_shape(cfg)
     assert r["level"].score == pytest.approx(0 * 0.2 + 1 * 0.2 + 2 * 0.6) and r.model == "worker:qwen-test"
     sent = talker.seen[0]
     assert "refund me" in sent["messages"][0]["content"] and "option billing: money" in sent["messages"][0]["content"]
-    assert sent["body_extra"] == {"max_tokens": light.MAX_TOKENS}   # a quick side question
+    assert sent["body_extra"] == {"max_tokens": light.MAX_TOKENS, "temperature": 0}   # a quick side question
     assert jev.trace[-1]["step"] == "verify" and jev.trace[-1]["model"] == "worker:qwen-test"
     jev._ask("skills", {"latest_request": "x"}, {"pick": choice("Which?", {"a": None, "b": None})})
     assert len(fake.calls) == 1                                 # a kept decision still goes to the small model
@@ -147,8 +147,8 @@ def test_the_quick_question_gets_its_budget_through_the_usage_wrapper_and_no_thi
         llm = Metered(inner, lambda **k: None, lambda: {}, "strong", "m")
         light.ask(llm, {"request": "x"}, {"claims": QS["claims"]}, light.settings({"mode": "light"}))
         seen[name] = inner.seen[0]["body_extra"]
-    assert seen["local"] == {"max_tokens": light.MAX_TOKENS, "chat_template_kwargs": {"enable_thinking": False}}
-    assert seen["hosted"] == {"max_tokens": light.MAX_TOKENS}
+    assert seen["local"] == {"max_tokens": light.MAX_TOKENS, "temperature": 0, "chat_template_kwargs": {"enable_thinking": False}}
+    assert seen["hosted"] == {"max_tokens": light.MAX_TOKENS, "temperature": 0}
 
 
 def test_light_mode_has_thresholds_of_its_own_and_full_mode_ignores_them(cfg):

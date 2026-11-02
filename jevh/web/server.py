@@ -59,6 +59,10 @@ from ..skills import load_roster
 from . import uploads
 
 STATIC = Path(__file__).with_name("static")
+# (not in every Python's table, and /api/file sends what it can't name as text, which no <audio> plays)
+for _ext, _type in ((".mp3", "audio/mpeg"), (".wav", "audio/wav"), (".ogg", "audio/ogg"), (".oga", "audio/ogg"),
+                    (".opus", "audio/ogg"), (".flac", "audio/flac"), (".m4a", "audio/mp4"), (".aac", "audio/aac")):
+    mimetypes.add_type(_type, _ext)
 MAX_EVENTS = 5000
 # Events waiting to be sent on one open stream. A stream that falls this far behind (a phone asleep with the page open:
 # the connection stays up, nothing is read) stops getting more; when it is read again it ends, and the page reconnects
@@ -314,8 +318,10 @@ class Hub:
             self.turns.clear()
             self.publish("reset", {"session": session, "loaded": True})
             for t in rec["turns"]:   # (published one by one: an event carries the id of the newest turn)
+                arts = [a for task in rec["tasks"] if task["turn"] == t["n"] and task["task"] == 1
+                        for a in task.get("artifacts") or [] if Path(a).is_file()]
                 turn = {"id": t["n"], "message": t["user"], "status": "done", "started": t["ts"], "persona": t["persona"],
-                        "answer": t["assistant"], "artifacts": [], "tasks": [], "restored": True}
+                        "answer": t["assistant"], "artifacts": arts, "tasks": [], "restored": True}
                 self.turns.append(turn)
                 self.publish("turn_done", {"turn": dict(turn)})
             if self.turns:
