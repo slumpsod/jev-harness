@@ -63,7 +63,7 @@ def test_a_goal_turn_gets_the_method_and_the_long_step_limit(cfg, monkeypatch):
     assert task.startswith("build me a todo app") and "Start With The End In Mind" in task
     assert "rough version of the whole deliverable" in task   # (v2, the default wording)
     assert FIRST_STEP_NUDGE not in task
-    assert limits == [200] and "goal" in events
+    assert limits == [goal.settings(cfg.raw)["max_steps"]] and "goal" in events
     # memory and the turn record keep the request, not the command
     assert h.memory.session_turns(h.session, 1)[-1].user == "build me a todo app"
     assert h.turns_seen[h.turn_no]["request"] == "build me a todo app" and r.answer
