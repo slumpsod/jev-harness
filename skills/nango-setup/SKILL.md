@@ -135,3 +135,39 @@ browser.goto(step["url"])
 - If `browser.html` does not expose the dropdown options, ask the user for the signed-in email once and pass that exact string to `browser.select`; do not try clicking the avatar to infer it.
 - After every Google Cloud “Next” click, verify the new step with `browser.read(...)` or `r["page"]` before issuing the next action, because the page can remain on the same screen if a required field is missing.
 - If a final “finish”/“create” click returns `stuck`, inspect the visible control with `browser.read` or `browser.look` and click the specific button/checkbox (for example “Agree and continue”) rather than retrying a generic “finish”.
+
+<!-- 2026-10-19: help me connect my gmail so you can use it -->
+- Check `nango.guide("google-mail")["callback_url"]` before creating the Google OAuth client, and enter exactly `http://localhost:3003/oauth/callback` in Google Cloud — not the 3009 sign-in URL.
+- In the Google Cloud “Create OAuth client” form, run `desktop.elements("URIs", window="Create OAuth client")` before filling; use the existing `text field 'URIs 1'` that appears above “+ Add URI”.
+- After the “OAuth client created” modal appears, keep the client secret out of the transcript and call `nango.setup("google-mail", access="write")` immediately; if it returns `created: True`, continue to `connect_and_wait`.
+- Run `nango.test("google-mail")` after the sign-in finishes and report the returned email address as confirmation, not just `connected: True`.
+
+<!-- 2026-10-21: help me connect my google calander -->
+- Check `nango.providers("calendar")` and `nango.guide("google-calendar")` before opening Google Console, then use the returned slug, callback URL, and scopes in `nango.setup(...)`.
+- When enabling the Calendar API in the browser, if `browser.do(...)` returns `stuck`, re-open the exact API library URL with the same `?project=...` and read for “API Enabled”/“Manage” before continuing.
+- Verify the Google Cloud project in the Console URL is the same project where the Calendar API was enabled and where the OAuth client will be created before calling `nango.connect_and_wait(...)`.
+- If `nango.setup(...)` may read credentials from the page, pass `page=browser.read()` only after the client list or client details are actually visible, not after a header-only read.
+
+<!-- 2026-10-21: lets connect you to github -->
+- Check whether the page needs the user’s own signed-in browser before using `browser.goto`; for GitHub OAuth app registration/sign-in, prefer `nango.open_page(url)` over the docked browser.
+- If the user says the docked browser is failing, immediately run `browser.close()` before falling back to `nango.open_page(...)`.
+- After the user asks for a normal Chrome tab, call `nango.open_page("https://github.com/settings/applications/new")` instead of continuing to inspect the browser module.
+- Before asking the user to reply “Done,” confirm the correct page actually opened in the normal browser.
+
+<!-- 2026-10-21: actaully can you do it for me -->
+- Check `nango.guide("github")["callback_url"]` before filling the GitHub OAuth form, and pass that exact value to `browser.do(values=...)` instead of assuming `http://localhost:3003/oauth/callback`.
+- Check `https://github.com/settings/developers` immediately after `browser.do("click Register application")`; if the new app name appears under OAuth Apps, proceed even if the click returned `stuck` or the page read shows Marketplace.
+- Check whether the app already exists in OAuth Apps before retrying the registration form, to avoid creating a duplicate after a stuck click.
+- Check the GitHub app settings page for a visible Client ID and Client Secret before calling `nango.setup("github", access="write", page=browser.read())`, and never print the page read because it may include the secret.
+
+<!-- 2026-10-21: alright lets keep going, lets connect my facebook -->
+- Check Meta’s `Enforce HTTPS` setting before telling the user to add `g["callback_url"]`; if it is `Yes`, set it to `No` for a private local app or use an HTTPS callback, because `http://127.0.0.1:3003/oauth/callback` will fail validation.
+- Verify the callback URI appears in the `Valid OAuth Redirect URIs` list after the user adds it; the `Check URI` button only validates and does not save it.
+- If `desktop.do()` stalls on Meta’s `Enforce HTTPS` toggle, inspect `desktop.elements()` and click the actual `No` control instead of retrying the same high-level action.
+- For Meta/Facebook, check whether `g["callback_url"]` uses `localhost` or `127.0.0.1` before the user starts the OAuth app registration, since Meta may require HTTPS for web OAuth.
+
+<!-- 2026-10-21: i cant switch it to no, theyve made it so that its on by default -->
+- Check provider portal constraints before choosing the callback URL; if Facebook/Meta forces “Enforce HTTPS” on, do not try to switch it off—plan a local HTTPS callback instead.
+- Before registering the callback, stand up or verify the TLS-terminating proxy (127.0.0.1:3004 → 127.0.0.1:3003) and use the exact URL `https://127.0.0.1:3004/oauth/callback`.
+- Before starting the proxy, check the proxy port is free and the backend port is actually Nango (in this run 3003 was already in use, 3004 was free).
+- Before using a generated self-signed certificate, re-encode the DER to PEM with `base64.encodebytes` and read it back; blank lines before `END`, CRLF, or extra whitespace can make OpenSSL reject the file.

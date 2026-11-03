@@ -7,6 +7,7 @@ evals/bench/runs/
 config.local.yaml
 *.egg-info/
 nango/.env
+nango/tls/
 # written by the learning step at runtime (jevh/learn.py, jevh/forge.py); reviewed in the dashboard, not committed
 skills/learned/
 personas/learned/
