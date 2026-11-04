@@ -17,6 +17,7 @@ from .decide import SystemOneClient, SystemOneError, choice, noul, score
 from .errors import Cancelled
 from .personas import Persona
 from .skills import Skill
+from .tiers import seats, shortlist
 
 CHOICE_MAX = 16          # semif accepts 2-16 options per Choice (TypeSafe API: 255)
 # (tuned on evals/bench/notebook_fixes.py, Laya: a line naming the jobs a server does separates requests far better than a
@@ -62,6 +63,11 @@ NO_FIT_NONE = ("none_of_these", "None of these assistants: the request needs exp
                                 "that none of them covers.")
 SKILL_HOME_Q = "Which assistant would use this skill guide, if any?"
 SKILL_HOME_NONE = ("none_of_these", "None of these assistants: the guide is about something they are not for.")
+# Where a skill lives (jevh/tiers.py, evals/skill_tier_cases.py, Laya): of four wordings this separated skills that fit no
+# persona from narrow skills that do best (AUC 0.98 against 0.97, 0.94, 0.97), and the guide's text must stay out of the state:
+# with it, "none" rose for everything. The persona with the highest score is the home unless "none" is clearly high.
+SKILL_FIT_Q = "A user asks for the task this skill guide describes. Which assistant should do it, if any?"
+SKILL_FIT_NONE = ("none_of_these", "None of these assistants: the task is in a specialist field none of them covers.")
 # Asking whether "one specialist assistant would be right for both" rated unrelated specialist requests as high as
 # 0.75 (a chess question against Japanese grammar), 11 of 220 cross-area pairs over 0.6; asking whether one *expert in
 # the subject* would be an expert in the other's separates 54 same-domain from 220 cross-area pairs perfectly (AUC 1.00).
@@ -161,6 +167,8 @@ class SkillDecision:
     none: float | None = None                              # P(no skill needed)
     probs: dict[str, float] = field(default_factory=dict)  # Choice over allowed skills
     fits: dict[str, float] = field(default_factory=dict)   # fits noul, Choice leaders only
+    tier: int = 1                                          # the tier the pick came from (jevh/tiers.py); 2 = the fallback
+    searched: list[str] = field(default_factory=list)      # the second-tier skills that went to Jev, if it got that far
 
 
 @dataclass
@@ -289,6 +297,14 @@ class Jev:
         return RouteDecision(default if default in personas else pick, conf, probs, cont,
                              f"low confidence for {pick}; default", rep, follows)
 
+    def route_tiered(self, request: str, first: dict[str, Persona], back: dict[str, Persona], current: str | None = None,
+                     recent: str = "", docs: dict[str, str] | None = None) -> RouteDecision:
+        """route_persona over the first tier (jevh/tiers.py), with the second-tier personas that share a word with the
+        request (`docs`: what each is for, its skills included) competing in the same Choice."""
+        room = max(3, getattr(self, "choice_max", CHOICE_MAX) - 1 - len(first))
+        near = shortlist(request, {k: (docs or {}).get(k) or p.description for k, p in back.items()}, room)
+        return self.route_persona(request, {**first, **{k: back[k] for k in near}}, current, recent)
+
     def pick_persona(self, request: str, personas: dict[str, Persona]) -> str:
         """The persona the routing Choice alone would pick (no follow-up or fallback rules)."""
         probs = self.choice_probs("route_probe", {"latest_request": request}, ROUTE_Q,
@@ -320,6 +336,13 @@ class Jev:
         best = max(named, key=named.get) if named else None
         return (None if none >= max(named.values(), default=0.0) else best), none, probs
 
+    def skill_fit(self, skill: Skill, personas: dict[str, Persona]) -> tuple[float, dict[str, float]]:
+        """(P(none of these personas), each persona's probability) for a skill, read by its name and what it says it is for."""
+        none_key, none_desc = SKILL_FIT_NONE
+        probs = self.choice_probs("skill_home", {"skill_guide": f"{skill.name}: {skill.description}"}, SKILL_FIT_Q,
+                                  {n: p.description for n, p in personas.items()}, {none_key: none_desc})
+        return probs.get(none_key, 0.0), {n: v for n, v in probs.items() if n in personas}
+
     def same_specialist(self, request: str, others: Sequence[str]) -> list[float]:
         """For each earlier request, P(one specialist assistant suits both it and `request`)."""
         if not others:
@@ -340,20 +363,34 @@ class Jev:
         return self._follows(cont, rep), cont, rep
 
     # -- 2. which skills -----------------------------------------------------------
-    def pick_skills(self, request: str, persona: Persona, roster: dict[str, Skill]) -> SkillDecision:
-        cands = [s for s in roster.values() if persona.offered_skill(s)]
+    def pick_skills(self, request: str, persona: Persona, roster: dict[str, Skill],
+                    shelves: tuple[list[str], list[str]] | None = None) -> SkillDecision:
+        """`shelves` (jevh/tiers.py): the persona's first and second tier. Jev reads one Choice's worth: the first tier, and
+        the second-tier skills that share a word with the request compete in that same Choice."""
+        if shelves is None:
+            return self._pick_from(request, persona, [s for s in roster.values() if persona.offered_skill(s)])
+        first, second = shelves
+        n = max(2, min(self.cfg.lim("tier_seats"), getattr(self, "choice_max", CHOICE_MAX) - 1))
+        names = seats(request, {k: roster[k].description for k in first if k in roster},
+                      {k: roster[k].description for k in second if k in roster}, n)
+        d = self._pick_from(request, persona, [roster[k] for k in names])
+        d.searched = [k for k in names if k in second]
+        d.tier = 2 if any(k in second for k in d.skills) else 1
+        return d
+
+    def _pick_from(self, request: str, persona: Persona, cands: Sequence[Skill], step: str = "skills") -> SkillDecision:
         if not cands:
             return SkillDecision([])
         by_name = {s.name: s for s in cands}
         state = {"latest_request": request, "assistant": f"{persona.name}: {persona.description}"}
         none_key, none_desc = SKILL_NONE_OPTION
-        probs = self.choice_probs("skills", state, SKILL_CHOICE_Q,
+        probs = self.choice_probs(step, state, SKILL_CHOICE_Q,
                                   {s.name: s.description for s in cands}, {none_key: none_desc})
         none = probs.get(none_key, 0.0)
         if none >= self.cfg.t("skill_none_veto"):
             return SkillDecision([], none, probs)
         top = [n for n in sorted(probs, key=lambda n: -probs[n]) if n in by_name][:SKILL_TOP_N]
-        r = self._ask("skills_fits", state, {f"f{i}": noul({
+        r = self._ask(f"{step}_fits", state, {f"f{i}": noul({
             "question": SKILL_FITS_Q,
             "skill": f"{n}: {by_name[n].description}\n{_clip(by_name[n].excerpt, 500)}"})
             for i, n in enumerate(top)})

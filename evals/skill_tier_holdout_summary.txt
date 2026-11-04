@@ -1,0 +1,69 @@
+thresholds: {'fits': 0.12, 'override': 0.9, 'veto': 0.8, 'k': 1, 'route': 0.45, 'misfit': 0.7}, share 0.3
+
+ASSIGN: where Jev says each skill lives
+  home right: 68/74 (92%); misfits spotted: 9/11; good skills called misfits: 2/74
+  mean homes per skill: 1.01
+    wrong home  learned-buff-game-vehicles: none (expected ['high_end_dev'])
+    wrong home  learned-fix-printer-share: ['daily_assistant'] (expected ['high_end_dev'])
+    wrong home  learned-home-show-scheduler-cli: ['daily_assistant'] (expected ['high_end_dev'])
+    wrong home  learned-inspect-recent-screenshots: ['comfyui_manager'] (expected ['daily_assistant', 'high_end_dev'])
+    wrong home  learned-marathon-taper: ['daily_assistant'] (expected ['fitness_coach'])
+    wrong home  learned-pixel-art-rpg-demo: none (expected ['front_end_designer', 'high_end_dev'])
+    not spotted learned-immigration-visa-forms
+    not spotted learned-wine-pairing
+  skills per persona: {'daily_assistant': 32, 'comfyui_manager': 6, 'high_end_dev': 28, 'fitness_coach': 2, 'front_end_designer': 7}
+
+PICKS after correct routing (38 runs). old reads everything; seq = the second tier only after the first fails; new = one Choice
+  seqstale and stale: the wanted skill has moved back a tier
+  arm           hit     silent  wrong needless |  calls  tokens   secs | tier 2
+  old      25/28 89%    9/10 90%      0        1 |   5.63    2702   1.19 |      0
+  seq      24/28 86%    9/10 90%      1        1 |   4.11    1780   0.78 |      5
+  new      22/28 79%    9/10 90%      2        1 |   1.82     913   0.39 |      0
+  seqstale   15/28 54%    0/0   0%      8        0 |   5.11    1965   0.88 |     19
+  stale    21/28 75%    0/0   0%      2        0 |   1.89     946   0.40 |      0
+  (28 wanted, 10 controls)
+  first tier size: mean 24.8, largest 32; Jev read at most 15 skills
+  wanted skill got a seat: 25/28; moved back: 24/28
+  what the change broke (old right, new not):
+    wrong    h-attach         [daily_assistant] want gmail-attachments; got ['document-tools']
+    miss     h-route          [daily_assistant] want maps; got nothing
+    wrong    h-l-paint        [front_end_designer] want learned-build-paint-ui-replica; got ['frontend-design']
+  what the change fixed (new right, old not):
+    nothing
+  moved-back misses (old right, stale not):
+    wrong    h-attach         [daily_assistant] want gmail-attachments; got ['document-tools']
+    miss     h-route          [daily_assistant] want maps; got nothing
+    miss     h-ui             [front_end_designer] want frontend-design; got nothing
+    wrong    h-l-gmail        [daily_assistant] want learned-check-recent-gmail-messages; got ['nango-setup']
+
+ROUTED: on the persona Jev actually chose, where it differs from the right one (4 runs)
+  arm           hit     silent  wrong needless |  calls  tokens   secs | tier 2
+  old       1/3  33%    1/1  100%      0        0 |   5.25    2446   1.08 |      0
+  new       1/3  33%    1/1  100%      0        0 |   1.75     855   0.40 |      0
+  (3 wanted, 1 controls)
+  what the change broke:
+    nothing
+
+PERSONAS: a specialist has moved back a tier
+  a moved-back persona's own requests reach it: old 7/8, new 5/8
+  others' requests it wrongly takes back: 0/24
+  calls per route: old 1.00, new 1.00
+    lost   [front_end_designer] 'Redo our homepage so it looks more premium.' -> daily_assistant
+    lost   [high_end_dev] 'Why does this Rust program segfault?' -> daily_assistant
+
+SCALE: 35 personas, 420 skills
+  found the skill: old 6/6, new 6/6
+  right persona: old 5/6, new 6/6
+  route + skills per turn: old 33.0 calls, 8790 tokens, 4.3 s; new 3.0 calls, 848 tokens, 0.4 s
+
+SWEEP of the new arm (top 8): fits override veto | hit silent needless stale-hit
+  0.08 1.01 1.01 | 24 8 2 23
+  0.08 1.01 0.90 | 24 8 2 23
+  0.08 0.90 1.01 | 24 8 2 23
+  0.08 0.90 0.90 | 24 8 2 23
+  0.08 0.80 1.01 | 24 8 2 23
+  0.08 0.80 0.90 | 24 8 2 23
+  0.08 1.01 0.80 | 24 8 2 22
+  0.08 0.90 0.80 | 24 8 2 22
+
+bench time 194 s; raw: evals/skill_tier_holdout_raw.json

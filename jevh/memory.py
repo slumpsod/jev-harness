@@ -143,6 +143,11 @@ class Memory:
         return self._turns("SELECT persona, session, ts, user, assistant FROM turns ORDER BY id DESC LIMIT ?",
                            (max(n, 0),))
 
+    def last_turns(self) -> dict[str, float]:
+        """Persona -> when it last had a turn, for each persona that has had one."""
+        with self._lock:
+            return {p: float(t) for p, t in self.db.execute("SELECT persona, MAX(ts) FROM turns GROUP BY persona") if p}
+
     def recent_text(self, session: str, n: int = 2) -> str:
         rows = self._turns("SELECT persona, session, ts, user, assistant FROM turns WHERE session=? "
                            "ORDER BY id DESC LIMIT ?", (session, n))

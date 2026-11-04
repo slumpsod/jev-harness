@@ -41,6 +41,7 @@ jevh --as fitness_coach -c "plan my week"   # one-shot, pinned persona
 python -m pytest -q                  # offline tests (fake Jev + scripted LLMs, a fake MCP server)
 python evals/routing_cases.py --sweep   # live routing/collab accuracy + threshold sweep
 python evals/skill_cases.py            # live skill-picking accuracy + sweep (--offline to re-sweep)
+python evals/skill_tier_cases.py       # tiers (jevh/tiers.py), old vs new on the same requests: home assignment, picks, moved-back skills and personas, 420 skills at once; --holdout, --offline, --stage real --real DIR (your own skills and requests), --stage e2e (full turns)
 python evals/memory_cases.py           # live memory-gating accuracy + sweep
 python evals/tier_cases.py             # live fast/strong tier accuracy + sweep
 python evals/tool_cases.py             # live tool-guide picking accuracy + sweep
@@ -944,6 +945,17 @@ Review in the dashboard's Memory tab (approve / switch on / delete, and "check l
 skills learned before) or the CLI (`/personas`, `/persona approve|activate|delete <name>`, `/forge`).
 Deleting a draft gives its skills back to the personas that were offered them. `persona_creation.enabled:
 false` turns it all off.
+
+## Tiers: what Jev reads first
+
+So that the number of skills and personas does not slow every turn (`jevh/tiers.py`, design in
+`docs/architecture/24-tiers.md`). Run `jevh assign` once (`--dry-run` first to see it): Jev gives each skill a home persona, and a
+persona is drafted for a skill that fits none. A persona then reads only its own skills that are in use. A skill or persona not used
+for a while (`tiers.skill_idle_days`, `persona_idle_days`) moves back a tier and comes forward when it is used again. Jev reads the
+second tier only where an entry shares a word with the request, and those entries compete in the same Choice as the first tier. Nothing
+is deleted, and a persona is never shown anything `skills_allowed` did not already allow. `/tiers` shows what each persona reads first.
+Measured live on Laya v6: on 40 real requests the skill step went from 3.6 calls to 1.5 and 37 got the same pick, and 35 personas with
+420 skills took 3 calls instead of 33. A moved-back persona is reached somewhat less often (5/8 against 7/8 held-out).
 
 **Live bench** (`python evals/bench/persona_creation.py`, 2026-10-02, semif Jev, Qwen 3.8 27B writing, 3 reps
 per case; last summary in `evals/bench/persona_creation_last_summary.txt`). The first run found that persona creation did
