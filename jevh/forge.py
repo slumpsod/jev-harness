@@ -74,6 +74,17 @@ class Created:
     skill: str | None = None
 
 
+@dataclass
+class Assignment:
+    skill: str
+    personas: list[str]                 # where it lives; [] = in every persona's second tier
+    by: str                             # who said so: jev, allowlist, owner, new persona
+    none: float | None = None           # P(none of these personas)
+    probs: dict[str, float] = field(default_factory=dict)
+    orphan: bool = False                # it fits none of them
+    created: str = ""                   # the persona drafted for it, if any
+
+
 class Forge:
     def __init__(self, cfg: Config, jev: Jev, memory: Memory, skills_home: Path,
                  chat: Callable[[Any, str], str], on_event: Callable[[str, dict], None] | None = None):
@@ -84,6 +95,7 @@ class Forge:
         self.pool_path = cfg.workspace / "persona_proposals.json"
         self._lock = threading.Lock()                     # the pool file
         self._note_lock = threading.Lock()                # one request at a time through note_no_fit (learning threads can overlap)
+        self.tiers: Any = None                            # jevh/tiers.py: where assign_skill records a skill's home
 
     # -- settings --------------------------------------------------------------------
     @property
@@ -207,8 +219,56 @@ class Forge:
     def _is_learned(self, skill: Skill) -> bool:
         return (self.skills_home / "learned").resolve() in Path(skill.path).resolve().parents
 
+    # -- homes: which persona(s) a skill lives with (jevh/tiers.py) ------------------------
+    def home_of(self, skill: Skill, personas: dict[str, Persona]) -> Assignment:
+        """Where a skill belongs. Jev chooses among the personas allowed it (a hand-written `skills_allowed` is a fence,
+        and only one persona being allowed it leaves nothing to ask); others it nearly as much suits share it, so a
+        skill several kinds of work use is not hidden from all but one of them."""
+        if skill.owner:
+            return Assignment(skill.name, [skill.owner] if skill.owner in personas else [], "owner")
+        allowed = {n: p for n, p in personas.items() if p.allows_skill(skill.name)}
+        if len(allowed) == 1:
+            return Assignment(skill.name, list(allowed), "allowlist")
+        if not allowed:
+            return Assignment(skill.name, [], "no persona is allowed it", orphan=True)
+        none, probs = self.jev.skill_fit(skill, allowed)
+        if none >= self.cfg.t("skill_misfit"):
+            # a persona that lists it by name wants it, whatever its description sounds like (live: harness-artifacts, 0.87)
+            named = [n for n, p in allowed.items() if skill.name in p.skills_allowed]
+            return (Assignment(skill.name, named, "allowlist", none, probs) if named
+                    else Assignment(skill.name, [], "jev", none, probs, orphan=True))
+        best = max(probs, key=probs.get)
+        share = float(self.tiers.settings["share"]) if self.tiers else 0.3
+        shared = sorted((n for n in allowed if n != best and probs.get(n, 0.0) >= share), key=lambda n: -probs[n])
+        return Assignment(skill.name, [best, *shared], "jev", none, probs)
+
+    def assign_skill(self, skill: Skill, llm: Any = None, create: bool = True) -> Assignment:
+        """Give a skill its home; one that fits none of the personas gets a new persona made for it. A draft that does
+        not go live (or no model to draft with) leaves it homeless: in every persona's second tier, so never lost."""
+        a = self.home_of(skill, load_personas(self.persona_dirs))
+        if a.orphan and create and llm is not None and self.enabled:
+            made = self._create([skill.description], skill, llm, "orphan_skill",
+                                f"skill {skill.name}: none of the personas fits it", claim=False)
+            a.created = made.name if made else ""
+            if made and made.active:
+                a.personas, a.by = [made.name], "new persona"
+        self.tiers.set_home(skill.name, a.personas, a.by)
+        return a
+
+    def assign_all(self, roster: dict[str, Skill], llm: Any = None, fresh: bool = False, create: bool = True,
+                   dry_run: bool = False) -> list[Assignment]:
+        """assign_skill for every skill that has not been looked at (`fresh`: all of them). `dry_run`: what Jev says,
+        with nothing written and no persona drafted."""
+        known = {} if fresh else self.tiers.homes()
+        todo = [s for s in roster.values() if s.name not in known]
+        if dry_run:
+            personas = load_personas(self.persona_dirs)
+            return [self.home_of(s, personas) for s in todo]
+        return [self.assign_skill(s, llm, create) for s in todo]
+
     # -- drafting ---------------------------------------------------------------------
-    def _create(self, requests: list[str], skill: Skill | None, llm: Any, trigger: str, source: str) -> Created | None:
+    def _create(self, requests: list[str], skill: Skill | None, llm: Any, trigger: str, source: str,
+                claim: bool = True) -> Created | None:
         cfg = self.settings
         existing = load_personas(self.persona_dirs, include_inactive=True)
         if sum(1 for p in load_learned(self.persona_dirs) if p.draft) >= int(cfg["max_live_drafts"]):
@@ -246,7 +306,7 @@ class Forge:
         if not gate.ok:
             persona.source += f" | not live: {gate.note}"
         path = self._write(persona)
-        if persona.active:
+        if persona.active and claim:   # (a skill given a home is not hidden from the others: they reach it in their second tier)
             self._claim(persona)
         made = Created(name, str(path), gate.ok, gate, trigger, skill.name if skill else None)
         self.on_event("persona_drafted", {"created": made, "persona": persona})
@@ -341,6 +401,8 @@ class Forge:
         if not path.is_file():
             return False
         path.unlink()
+        if self.tiers:
+            self.tiers.drop_persona(name)
         for f in (self.skills_home / "learned").glob("*/SKILL.md"):
             s = parse_skill(f)
             if s and s.owner == name:

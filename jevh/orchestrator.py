@@ -43,6 +43,7 @@ from .notebook import Notebook
 from . import newsroom
 from .review import TASK_DIR, Reviewer
 from .skills import load_roster, parse_skill
+from .tiers import Tiers
 from .tools import TOOLS, tool_problems
 from .tools import nango
 from .tools import web as websearch
@@ -323,6 +324,9 @@ class Harness:
         # a persona drafted when a request or a learned skill fits none of them (jevh/forge.py)
         self.forge = Forge(self.cfg, self.jev, self.memory, self.skills_home, self.learner._chat,
                            lambda kind, data: self.on_event(kind, data))
+        # what Jev reads first: each persona's own skills in use, and the personas in use (jevh/tiers.py)
+        self.tiers = Tiers(self.cfg.workspace / "tiers.db", self.cfg.raw.get("tiers"))
+        self.forge.tiers = self.tiers
         self._learn_threads: list[threading.Thread] = []
         self._threads_lock = threading.Lock()        # (task threads start spot checks while learning starts)
         self._cancel = threading.Event()             # set by cancel(); every worker of the turn checks it
@@ -448,9 +452,10 @@ class Harness:
                                                 (False, None, None))
                 route.follows, route.continues, route.replies = follows, cont, rep
         else:
-            route = self._safe("route", lambda: self.jev.route_persona(
-                message, self.personas, self.current, recent),
-                RouteDecision(self.current or self.cfg.default_persona, 0.0, {}, None, "jev unavailable"))
+            first, back = self._persona_shelves()
+            docs = self.tiers.persona_docs(back, self.roster) if back else None
+            route = self._safe("route", lambda: self.jev.route_tiered(message, first, back, self.current, recent, docs),
+                               RouteDecision(self.current or self.cfg.default_persona, 0.0, {}, None, "jev unavailable"))
         self.on_event("route", {"decision": route})
         root = self.board.open(None, "user", route.persona, message)
         if recent and self.cfg.lim("follow_always") and not route.follows:
@@ -959,7 +964,11 @@ class Harness:
             try:
                 if out and out.skill and out.skill_action == "created":
                     skill = parse_skill(Path(out.skill))
-                    made = bool(skill and self.forge.note_skill(skill, result.llm))
+                    if skill and self.tiers.enabled and self.tiers.started():   # it gets a home like every other skill
+                        made = bool(self.forge.assign_skill(skill, result.llm).created)
+                        self.roster = load_roster(self.cfg.skills_dirs, self.lesson_dirs)
+                    else:
+                        made = bool(skill and self.forge.note_skill(skill, result.llm))
                 if check_fit and self._unfit(message) and self.forge.note_no_fit(
                         message, result.llm, f"{self.session}/{persona}"):
                     made = True
@@ -991,6 +1000,45 @@ class Harness:
         finally:
             self.reload_personas()
 
+    def assign_skills(self, fresh: bool = False, create: bool = True, dry_run: bool = False) -> list:
+        """Jev gives every skill not yet looked at its home, and a new persona is drafted for one that fits none (CLI
+        /assign, `jevh assign`). `fresh`: look at all of them again. The first run also dates the personas from memory."""
+        persona = self.personas.get(self.cfg.default_persona) or next(iter(self.personas.values()))
+        self.learner.cancel = threading.Event()
+        self._tl.turn, self._tl.persona, self._tl.task, self._tl.kind = self.turn_no, persona.name, None, "learn"
+        if not dry_run and not self.tiers.started():
+            self.tiers.seed("persona", self.memory.last_turns())
+        try:
+            return self.forge.assign_all(self.roster, None if dry_run else self._llm(persona), fresh, create, dry_run)
+        finally:
+            self.reload_personas()
+
+    def _persona_shelves(self, *also: str) -> tuple[dict[str, Persona], dict[str, Persona]]:
+        """(first tier, second tier) of personas; a broken tiers.db must not cost a turn: then every persona is read."""
+        try:
+            return self.tiers.persona_shelves(self.personas, (self.cfg.default_persona, self.current or "", *also))
+        except Exception as e:  # noqa: BLE001
+            self.on_event("tiers_error", {"error": f"{type(e).__name__}: {e}"[:300]})
+            return self.personas, {}
+
+    def _skill_shelves(self, persona: Persona, roster: dict) -> tuple[list[str], list[str]] | None:
+        try:
+            return self.tiers.skill_shelves(persona, roster)
+        except Exception as e:  # noqa: BLE001
+            self.on_event("tiers_error", {"error": f"{type(e).__name__}: {e}"[:300]})
+            return None
+
+    def _note_use(self, persona: Persona, skills: SkillDecision) -> None:
+        """What this task used moves to the first tier; a skill it found in its second tier is its own from now on."""
+        try:
+            self.tiers.touch("persona", persona.name)
+            for name in skills.skills:
+                self.tiers.touch("skill", name)
+                if skills.tier == 2:
+                    self.tiers.add_home(name, persona.name)
+        except Exception as e:  # noqa: BLE001 - bookkeeping must never cost a task
+            self.on_event("tiers_error", {"error": f"{type(e).__name__}: {e}"[:300]})
+
     def reload_personas(self) -> None:
         """Pick up personas the forge created, approved or deleted (the hand-written ones are untouched,
         so changes made to them in memory stay), and the ownership it gave learned skills."""
@@ -1014,9 +1062,11 @@ class Harness:
         # one roster for the whole task: learning (another thread) swaps self.roster for a fresh one when it writes a
         # skill, and a skill picked from the old roster but deleted meanwhile raised a KeyError that ended the turn
         roster = self.roster
-        skills = self._safe("skills", lambda: self.jev.pick_skills(task.jev_text, persona, roster),
+        shelves = self._skill_shelves(persona, roster)
+        skills = self._safe("skills", lambda: self.jev.pick_skills(task.jev_text, persona, roster, shelves),
                             SkillDecision([]))
         self.on_event("skills", {"task": task, "decision": skills})
+        self._note_use(persona, skills)
         candidates = self.memory.candidates(persona.name, self.cfg.lim("memory_candidates_own"),
                                             self.cfg.lim("memory_candidates_shared"), task.jev_text,
                                             self.cfg.lim("memory_search"),
@@ -1029,7 +1079,7 @@ class Harness:
         self.on_event("memory", {"task": task, "decision": mem, "candidates": len(candidates)})
         collab = CollabDecision([], {})
         if allow_collab and persona.code:
-            collab = self._safe("collab", lambda: self.jev.collab(task.jev_text, persona, self.personas), collab)
+            collab = self._safe("collab", lambda: self.jev.collab(task.jev_text, persona, self._persona_shelves(persona.name)[0]), collab)
             self.on_event("collab", {"task": task, "decision": collab})
         requestable = {n: p.description for n, p in self.personas.items()
                        if persona.may_request(n) or n in collab.suggested}

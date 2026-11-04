@@ -17,7 +17,15 @@ jev:
                                   #   costs the next turn the cache of its whole prompt (evals/bench/notebook_fixes.py)
     backend: laya                 # the request's model in light mode (openjev/systemone.py sends it to the Laya bridge)
     health: http://127.0.0.1:33004/health   # the Laya bridge, shown in Settings > Status in light mode
-    thresholds: {}                # the small model's own thresholds for the decisions it keeps (names as in `thresholds:`)
+    thresholds:                   # the small model's own thresholds for the decisions it keeps (names as in `thresholds:`)
+      skill_none_veto: 0.80       # (Laya v6, evals/skill_tier_cases.py: 0.05 finds more on the cases but loads wrong skills on real requests)
+      skill_fits: 0.12
+      memory: 0.25                # (these from evals/*_cases.py on v6, dev then held-out where there is one; docs/architecture/24-tiers.md)
+      tier_strong: 0.35
+      tool: 0.70
+      interject_status: 0.50
+      newsroom_about: 0.30
+      skill_misfit: 0.70
     # worker: [...] / off: [...]  # which decisions go where (defaults: jevh/light.py WORKER and OFF)
     # max_tokens: 1500            # the quick question's reply budget
     # extra: {chat_template_kwargs: {enable_thinking: false}}   # laid over that request: llama.cpp / vLLM, no thinking
@@ -56,6 +64,7 @@ thresholds:
   no_fit: 0.60         # persona creation (evals/persona_cases.py): P("no assistant has the expertise") for a request the catch-all persona handled (specialist 41/42 flagged, ordinary 6/60)
   owned: 0.30          #   ...below this an assistant clearly has it: the gate counts taking it as a theft (requests the personas own: 36/37 below, median 0.00; domain requests: 36/36 above)
   orphan: 0.50         #   ...P("none of these assistants") for a learned skill guide
+  skill_misfit: 0.60    #   ...P("none of these") at or above which a skill fits no persona and one is made for it (Laya, evals/skill_tier_cases.py)
   same_specialist: 0.60  # ...two unhandled requests: "one expert in the subject of each" (28/29 same-subject pairs, 0 of 244 different ones)
   failure_gave_up: 0.85  # failure log's Jev check: "the answer says it couldn't (fully) do it" (not tuned yet:
   failure_missed: 0.85   # evals/failure_cases.py) ... "the answer doesn't deliver what was asked"
@@ -75,6 +84,7 @@ thresholds:
 
 limits:
   max_skills: 1                 # evals: every extra skill was mostly noise
+  tier_seats: 15                # skills Jev reads per Choice once tiers are on: one call, however many there are (jevh/tiers.py)
   max_memory_chunks: 4          # after gating
   memory_candidates_own: 20     # recent turns from the persona's own log
   memory_candidates_shared: 6   # recent turns from other personas (Jev decides if they leak in)
@@ -169,6 +179,16 @@ cron:
   max_jobs: 40
 
 learning: true                  # remember facts and learn skills after successful turns (jevh/learn.py)
+
+# What Jev reads first (jevh/tiers.py, evals/skill_tier_cases.py). Nothing is tiered until `jevh assign` has run once.
+# A persona reads its own skills that are in use; the rest of what it may be offered waits behind them.
+tiers:
+  enabled: true
+  skill_idle_days: 30            # a skill not used for this long moves back a tier (a guess, see the bench)
+  skill_keep: 5                  # ...but a persona always keeps its 5 most recently used in the first tier
+  persona_idle_days: 60          # a persona not used for this long moves back a tier (a guess)
+  persona_keep: 8                # ...but the 8 most recently used stay (a Choice this small costs one call anyway)
+  share: 0.30                    # a persona this likely to use a skill shares it with the one Jev picked as its home
 
 persona_creation:                # jevh/forge.py: a persona drafted when a request or a learned skill fits none
   enabled: true

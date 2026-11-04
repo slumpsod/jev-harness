@@ -34,6 +34,7 @@ and says whether it failed), /verdict failure|not_failure [why] (your own verdic
 /idea <text>, /problem <text>, /jot <text> (write it in the notebook), /notebook [ideas|problems|notes|done|all|words]
 (list it; /notebook done|reopen|pin|unpin|rm|show <id>),
 /personas, /persona approve|activate|delete <name> (personas the harness created), /forge,
+/assign [dry] [fresh] (Jev gives each skill a home persona; jevh/tiers.py), /tiers (what Jev reads first),
 /skills, /trace, /verbose, /jev (health), /update [check|test|undo|channel [name]] (update the harness from GitHub),
 /reset, /quit
 """
@@ -348,8 +349,47 @@ def notebook_chat(h, cmd: str, arg: str) -> None:
                   if c["all"] else "the notebook is empty (/idea, /problem or /jot to start it)")
 
 
+def assignment_lines(done: list) -> list[str]:
+    """What /assign did, one line per skill; the skills that fit no persona last."""
+    if not done:
+        return ["every skill already has a home (/assign fresh looks at them all again)"]
+    out = [f"{a.skill} -> {', '.join(a.personas)} ({a.by})" for a in done if a.personas]
+    for a in done:
+        if not a.personas:
+            what = (f"drafted {a.created}, which did not go live" if a.created else "would get a new persona" if a.orphan
+                    else "no clear home")
+            out.append(f"{a.skill} -> second tier for everyone: {what}" + (f" (none {a.none:.2f})" if a.none is not None else ""))
+    return out
+
+
+def tier_lines(h) -> list[str]:
+    """What Jev reads first, for each persona, and what waits behind it."""
+    first, back = h._persona_shelves()
+    out = [f"personas read first: {', '.join(first)}", f"personas behind them: {', '.join(back) or 'none'}"]
+    if not h.tiers.started():
+        return out + ["skills: not assigned yet, every persona reads all it is allowed (run /assign)"]
+    for name, p in h.personas.items():
+        shelves = h.tiers.skill_shelves(p, h.roster) or ([], [])
+        out.append(f"{name}: reads {len(shelves[0])} skills first ({', '.join(shelves[0]) or 'none'}); {len(shelves[1])} behind them")
+    return out
+
+
+def assign_main(argv: list[str]) -> int:
+    """`jevh assign [--dry-run] [--fresh] [--no-create]`: give every skill its home persona."""
+    ap = argparse.ArgumentParser(prog="jevh assign", description=assign_main.__doc__)
+    ap.add_argument("--dry-run", action="store_true", help="say where each would go; write nothing and draft no persona")
+    ap.add_argument("--fresh", action="store_true", help="look at every skill again, not just the new ones")
+    ap.add_argument("--no-create", action="store_true", help="leave a skill that fits nothing in the second tier, no new persona")
+    a = ap.parse_args(argv)
+    h = Harness()
+    print("\n".join(assignment_lines(h.assign_skills(a.fresh, not a.no_create, a.dry_run))))
+    return 0
+
+
 def subcommand(name: str):
     """`jevh <name> ...` -> that module's main(argv), imported only when used (the dashboard needs fastapi)."""
+    if name == "assign":
+        return assign_main
     if name in ("dashboard", "web"):
         from .web.__main__ import main
     elif name == "update":
@@ -625,6 +665,14 @@ def main(argv: list[str] | None = None) -> int | None:
                 with console.status("checking learned skills for one no persona wants..."):
                     made = h.forge_sweep()
                 console.print(", ".join(f"created {m.name}" for m in made) or "no learned skill needed a new persona")
+            elif cmd == "assign":
+                with console.status("asking Jev where each skill belongs..."):
+                    done = h.assign_skills(fresh="fresh" in arg, dry_run="dry" in arg)
+                for line in assignment_lines(done):
+                    console.print(esc(line))
+            elif cmd == "tiers":
+                for line in tier_lines(h):
+                    console.print(esc(line))
             elif cmd == "skills":
                 for s in h.roster.values():
                     tag = " [yellow](draft: learned, not reviewed)[/]" if s.draft else ""
