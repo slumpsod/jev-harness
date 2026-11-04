@@ -88,6 +88,7 @@ choices with the same leader; latency is one request at a time on an RTX 3090.
 | semif 4-bit (`SEMIF_QUANT=4bit`) | **3.2 GB** | 0.39 s | 93% / 88% | routing 94.6%, failure check 4/7, learning gate 8/12 |
 | Laya-large, fine-tuned (`laya_bridge.py`) | **~2 GB, or CPU** | **0.03 s** (CPU 0.65 s) | 89% / 77% | routing 91.9%, failure check 3/7, learning gate 4/12 |
 | **Laya-multilingual v2** (the CPU checkpoint, 2026-10-22) | ~2 GB, or CPU (~3.4 GB RAM) | 0.035 s (CPU 0.24 s) | 88% / 73% | routing 89.2%, collaborators 91.9% (semif 86.5%), memory recall 84%; strict gates handed off in light mode |
+| **Laya-multilingual v6** (2026-11-04, [release `laya-v6`](https://github.com/slumpsod/jev-harness/releases/tag/laya-v6)) | ~2 GB, or CPU (~3.4 GB RAM) | 0.016 s (on the 4080) | 87% / 75% | routing 91.9%, collaborators 91.9%; the desktop tool alone on held-out mock apps: 101/150 finished (semif 69, v4 43), 6 false "done" (semif 15, v4 16). Semif is still clearly ahead on finished real windows (20/22 vs 13/22) and interjections |
 | SemIf on Qwen3.5-2B / 0.8B | 3.5 / 1.4 GB | 0.11 / 0.17 s | 71% / 63%, 45% / 47% | not run |
 
 - **Faster, same answers:** install the linear-attention kernels into the bridge's environment (Windows:
@@ -122,6 +123,10 @@ checks: 40-80%).
 jev-harness ──► systemone.py (:33001) ──"model": "laya"──► laya_bridge.py (:33004) ──► the Laya checkpoint (GPU or CPU)
                                        └─"model": "semif"─► semif_bridge.py (:33003)
 ```
+
+The weights are not in git (647 MB). The latest, v6, is a release: `gh release download laya-v6 -R slumpsod/jev-harness`, check it
+against the `.sha256` beside it, and unzip it so `model.safetensors` sits directly in the checkpoint folder. It is experimental,
+trained further with two rounds of DAgger on the desktop tool; its `README.md` says how, what was measured and its limits.
 
 Use it: put the checkpoint folder in `openjev/models/laya-harness` (or set `LAYA_CHECKPOINT`), `pip install laya==0.4.13`,
 start `start_laya.bat` (CPU: `set LAYA_DEVICE=cpu` first) and the adapter as usual, and in `config.local.yaml`:
