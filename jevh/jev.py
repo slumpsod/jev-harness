@@ -235,6 +235,7 @@ class Jev:
         # () -> the model that answers the decisions light mode hands to the worker (the harness sets it: the running
         # task's own), or None: those decisions are then skipped
         self.check_llm: light.LLMSource | None = None
+        self.on_decision = None   # (step, "jev" | "worker", state, questions, response): training data (jevh/training.py)
         try:
             self._client_cancels = "cancel" in inspect.signature(self.client.ask).parameters
         except (TypeError, ValueError):
@@ -264,6 +265,8 @@ class Jev:
                 self.on_call(step, resp, len(questions))
         self.trace.append({"step": step, "model": resp.model, "latency_s": round(resp.latency_s, 3),
                            "answers": {k: a.raw for k, a in resp.answers.items()}})
+        if self.on_decision is not None:
+            self.on_decision(step, where, state, questions, resp)
         return resp
 
     # -- 1. which persona ----------------------------------------------------------

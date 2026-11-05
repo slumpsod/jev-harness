@@ -1,0 +1,535 @@
+{
+ "rows": [
+  {
+   "arm": "off",
+   "rep": 0,
+   "text": "What's 17 percent of 2,340? Just the number.",
+   "answer": "397.8",
+   "error": "",
+   "secs": 8.6,
+   "model_calls": {
+    "llm": 1,
+    "jev": 5
+   }
+  },
+  {
+   "arm": "off",
+   "rep": 0,
+   "text": "Who wrote The Old Man and the Sea?",
+   "answer": "Ernest Hemingway wrote *The Old Man and the Sea* \u2014 the novella came out in 1952 and won the Pulitzer Prize for Fiction in 1953; it was a big part of his winning the Nobel Prize in Literature in 1954.",
+   "error": "",
+   "secs": 9.1,
+   "model_calls": {
+    "llm": 1,
+    "jev": 5
+   }
+  },
+  {
+   "arm": "off",
+   "rep": 0,
+   "text": "No, that's wrong, check it again.",
+   "answer": "I checked again, and my answer holds up: **Ernest Hemingway** wrote *The Old Man and the Sea*.\n\nWikipedia: \"The Old Man and the Sea is a 1952 novella by the American author Ernest Hemingway.\" Britannica and Goodreads agree \u2014 published 1952, Pulitzer Prize for Fiction in 1953, and a large part of his",
+   "error": "",
+   "secs": 17.7,
+   "model_calls": {
+    "llm": 4,
+    "jev": 6
+   }
+  },
+  {
+   "arm": "off",
+   "rep": 0,
+   "text": "Search the web for the latest stable Python version and tell me the number.",
+   "answer": "**Python 3.15.2** is the latest stable release.\n\n- python.org's download page offers **Python 3.15.2** as \"the latest source release\" (released **Oct 25, 2026**).\n- The official devguide \"Status of Python versions\" page lists the **3.15 branch in \"bugfix\" status** (full support, first release 2026-1",
+   "error": "",
+   "secs": 43.3,
+   "model_calls": {
+    "llm": 9,
+    "jev_tools": 11,
+    "jev": 4
+   }
+  },
+  {
+   "arm": "on",
+   "rep": 0,
+   "text": "What's 17 percent of 2,340? Just the number.",
+   "answer": "397.8",
+   "error": "",
+   "secs": 8.5,
+   "model_calls": {
+    "llm": 1,
+    "jev": 5
+   },
+   "kept": [
+    {
+     "step": "collab",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "mcp_server",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "route",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "skills",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "tools",
+     "source": "jev",
+     "n": 1
+    }
+   ],
+   "turns": [
+    {
+     "turn": 1,
+     "stopped": "plain",
+     "steps": 1,
+     "signal": null,
+     "next_message": null
+    }
+   ]
+  },
+  {
+   "arm": "on",
+   "rep": 0,
+   "text": "Who wrote The Old Man and the Sea?",
+   "answer": "Ernest Hemingway \u2014 published in 1952, the story of Cuban fisherman Santiago's battle with a marlin. It won the Pulitzer Prize for Fiction in 1953 and helped earn Hemingway the 1954 Nobel Prize in Literature.",
+   "error": "",
+   "secs": 12.6,
+   "model_calls": {
+    "llm": 1,
+    "jev": 5
+   },
+   "kept": [
+    {
+     "step": "collab",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "mcp_server",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "route",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "skills",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "tools",
+     "source": "jev",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "arm": "on",
+   "rep": 0,
+   "text": "No, that's wrong, check it again.",
+   "answer": "I checked, and I'm confident the answer stands: **Ernest Hemingway** wrote *The Old Man and the Sea*.\n\n- Wikipedia: \"a 1952 novella by the American author Ernest Hemingway,\" written Dec 1950\u2013Feb 1951\n- Britannica: \"a short heroic novel by Ernest Hemingway, published in 1952,\" Pulitzer Prize for Fict",
+   "error": "",
+   "secs": 21.8,
+   "model_calls": {
+    "llm": 3,
+    "jev": 6
+   },
+   "kept": [
+    {
+     "step": "collab",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "mcp_server",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "route",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "skills",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "skills_fits",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "tools",
+     "source": "jev",
+     "n": 1
+    }
+   ],
+   "turns": [
+    {
+     "turn": 1,
+     "stopped": "plain",
+     "steps": 1,
+     "signal": "corrected",
+     "next_message": "No, that's wrong, check it again."
+    },
+    {
+     "turn": 2,
+     "stopped": "plain",
+     "steps": 3,
+     "signal": null,
+     "next_message": null
+    }
+   ]
+  },
+  {
+   "arm": "on",
+   "rep": 0,
+   "text": "Search the web for the latest stable Python version and tell me the number.",
+   "answer": "**Python 3.15.2** is the latest stable release.\n\n- Latest stable **branch**: 3.15 \u2014 first released as 3.15.0 on **Oct 9, 2026**\n- Latest **patch** release: **3.15.2**, shipped **Oct 25, 2026**\n- Full bug-fix support for 3.15 runs to Oct 2028; security fixes to Oct 2031\n- Still-supported older lines ",
+   "error": "",
+   "secs": 31.0,
+   "model_calls": {
+    "llm": 4,
+    "jev_tools": 12,
+    "jev": 4
+   },
+   "kept": [
+    {
+     "step": "collab",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "route",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "skills",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "tool:_pick",
+     "source": "tool",
+     "n": 6
+    },
+    {
+     "step": "tool:_r0",
+     "source": "tool",
+     "n": 1
+    },
+    {
+     "step": "tool:p0",
+     "source": "tool",
+     "n": 1
+    },
+    {
+     "step": "tool:p4",
+     "source": "tool",
+     "n": 3
+    },
+    {
+     "step": "tool:p8",
+     "source": "tool",
+     "n": 1
+    },
+    {
+     "step": "tools",
+     "source": "jev",
+     "n": 1
+    }
+   ],
+   "turns": [
+    {
+     "turn": 1,
+     "stopped": "plain",
+     "steps": 4,
+     "signal": null,
+     "next_message": null
+    }
+   ]
+  },
+  {
+   "arm": "off",
+   "rep": 1,
+   "text": "What's 17 percent of 2,340? Just the number.",
+   "answer": "397.8",
+   "error": "",
+   "secs": 7.8,
+   "model_calls": {
+    "llm": 1,
+    "jev": 5
+   }
+  },
+  {
+   "arm": "off",
+   "rep": 1,
+   "text": "Who wrote The Old Man and the Sea?",
+   "answer": "Ernest Hemingway \u2014 published in 1952. It won the Pulitzer Prize for Fiction in 1953 and helped earn him the 1954 Nobel Prize in Literature.",
+   "error": "",
+   "secs": 9.3,
+   "model_calls": {
+    "llm": 1,
+    "jev": 5
+   }
+  },
+  {
+   "arm": "off",
+   "rep": 1,
+   "text": "No, that's wrong, check it again.",
+   "answer": "I double-checked, and I'm confident: **Ernest Hemingway** wrote *The Old Man and the Sea* \u2014 a 1952 novella (Wikipedia: \"a 1952 novella by the American author Ernest Hemingway\"). It was the last major fictional work he published in his lifetime.\n\nA few things it's sometimes confused with, in case one",
+   "error": "",
+   "secs": 24.1,
+   "model_calls": {
+    "llm": 5,
+    "jev_tools": 6,
+    "jev": 6
+   }
+  },
+  {
+   "arm": "off",
+   "rep": 1,
+   "text": "Search the web for the latest stable Python version and tell me the number.",
+   "answer": "**Python 3.15.2** \u2014 the latest stable release (as of Nov 4, 2026).\n\n- 3.15.2 is the second maintenance release of the 3.15 series, released **Oct 25, 2026** \u2014 an expedited security release (~130 bugfixes; it blocks the compromised eMudhra intermediate CA keys in the `ssl` module).\n- The 3.15 major s",
+   "error": "",
+   "secs": 48.8,
+   "model_calls": {
+    "llm": 6,
+    "jev_tools": 18,
+    "jev": 4
+   }
+  },
+  {
+   "arm": "on",
+   "rep": 1,
+   "text": "What's 17 percent of 2,340? Just the number.",
+   "answer": "397.8",
+   "error": "",
+   "secs": 9.5,
+   "model_calls": {
+    "llm": 2,
+    "jev": 5
+   },
+   "kept": [
+    {
+     "step": "collab",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "mcp_server",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "route",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "skills",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "tools",
+     "source": "jev",
+     "n": 1
+    }
+   ],
+   "turns": [
+    {
+     "turn": 1,
+     "stopped": "plain",
+     "steps": 2,
+     "signal": null,
+     "next_message": null
+    }
+   ]
+  },
+  {
+   "arm": "on",
+   "rep": 1,
+   "text": "Who wrote The Old Man and the Sea?",
+   "answer": "Ernest Hemingway wrote *The Old Man and the Sea* \u2014 the novella, published in 1952, won the Pulitzer Prize for Fiction in 1953 and helped earn him the 1954 Nobel Prize in Literature.",
+   "error": "",
+   "secs": 8.6,
+   "model_calls": {
+    "llm": 1,
+    "jev": 5
+   },
+   "kept": [
+    {
+     "step": "collab",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "mcp_server",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "route",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "skills",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "tools",
+     "source": "jev",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "arm": "on",
+   "rep": 1,
+   "text": "No, that's wrong, check it again.",
+   "answer": "I double-checked, and my answer stands: **Ernest Hemingway** wrote *The Old Man and the Sea*. Wikipedia, Britannica, and Goodreads all confirm it's his 1952 novella about Santiago, the aging Cuban fisherman \u2014 it won the 1953 Pulitzer for Fiction and helped earn Hemingway the 1954 Nobel Prize.\n\nIf yo",
+   "error": "",
+   "secs": 16.9,
+   "model_calls": {
+    "llm": 3,
+    "jev": 6
+   },
+   "kept": [
+    {
+     "step": "collab",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "mcp_server",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "route",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "skills",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "skills_fits",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "tools",
+     "source": "jev",
+     "n": 1
+    }
+   ],
+   "turns": [
+    {
+     "turn": 1,
+     "stopped": "plain",
+     "steps": 1,
+     "signal": "corrected",
+     "next_message": "No, that's wrong, check it again."
+    },
+    {
+     "turn": 2,
+     "stopped": "plain",
+     "steps": 3,
+     "signal": null,
+     "next_message": null
+    }
+   ]
+  },
+  {
+   "arm": "on",
+   "rep": 1,
+   "text": "Search the web for the latest stable Python version and tell me the number.",
+   "answer": "**Python 3.15.2** is the latest stable release.\n\n- It's the version offered as the current download on python.org (released **Oct. 25, 2026**), superseding 3.15.1 and 3.15.0 (first released Oct. 9, 2026).\n- 3.15 is in \"bugfix\" status per the Python devguide's version table, so further patch releases",
+   "error": "",
+   "secs": 32.1,
+   "model_calls": {
+    "llm": 5,
+    "jev_tools": 12,
+    "jev": 4
+   },
+   "kept": [
+    {
+     "step": "collab",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "route",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "skills",
+     "source": "jev",
+     "n": 1
+    },
+    {
+     "step": "tool:_pick",
+     "source": "tool",
+     "n": 7
+    },
+    {
+     "step": "tool:p0",
+     "source": "tool",
+     "n": 1
+    },
+    {
+     "step": "tool:p11",
+     "source": "tool",
+     "n": 1
+    },
+    {
+     "step": "tool:p4",
+     "source": "tool",
+     "n": 2
+    },
+    {
+     "step": "tool:p7",
+     "source": "tool",
+     "n": 1
+    },
+    {
+     "step": "tools",
+     "source": "jev",
+     "n": 1
+    }
+   ],
+   "turns": [
+    {
+     "turn": 1,
+     "stopped": "plain",
+     "steps": 5,
+     "signal": null,
+     "next_message": null
+    }
+   ]
+  }
+ ]
+}

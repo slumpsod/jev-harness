@@ -40,6 +40,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from .. import context as ctxwin
 from .. import cron
 from .. import settings as usersettings
+from .. import training
 from .. import newsroom as nr
 from .. import restart as restarter
 from .. import update as updater
@@ -520,7 +521,10 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
                 hub.newsroom_summaries.start()
         if hub.cron_cfg["enabled"]:
             hub.cron_runner.start()
+        nightly = training.Nightly(hub.harness.cfg)   # judging what the small model decided (training.judge.auto)
+        nightly.start()
         yield
+        nightly.stop.set()
         hub.newsroom_runner.stop()
         hub.newsroom_summaries.stop()
         hub.cron_runner.stop()

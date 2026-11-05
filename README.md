@@ -42,6 +42,7 @@ python -m pytest -q                  # offline tests (fake Jev + scripted LLMs, 
 python evals/routing_cases.py --sweep   # live routing/collab accuracy + threshold sweep
 python evals/skill_cases.py            # live skill-picking accuracy + sweep (--offline to re-sweep)
 python evals/skill_tier_cases.py       # tiers (jevh/tiers.py), old vs new on the same requests: home assignment, picks, moved-back skills and personas, 420 skills at once; --holdout, --offline, --stage real --real DIR (your own skills and requests), --stage e2e (full turns)
+python evals/bench/training_capture.py # training data (jevh/training.py), capture off vs on: masking, cost, whether answers change, small vs strong labels; --stage e2e for full turns, --holdout, --offline
 python evals/memory_cases.py           # live memory-gating accuracy + sweep
 python evals/tier_cases.py             # live fast/strong tier accuracy + sweep
 python evals/tool_cases.py             # live tool-guide picking accuracy + sweep
@@ -956,6 +957,18 @@ second tier only where an entry shares a word with the request, and those entrie
 is deleted, and a persona is never shown anything `skills_allowed` did not already allow. `/tiers` shows what each persona reads first.
 Measured live on Laya v6: on 40 real requests the skill step went from 3.6 calls to 1.5 and 37 got the same pick, and 35 personas with
 420 skills took 3 calls instead of 33. A moved-back persona is reached somewhat less often (5/8 against 7/8 held-out).
+
+## Training data: real decisions for the next small Jev
+
+Off by default, and nothing leaves your computer (`jevh/training.py`, design in `docs/architecture/25-training.md`). With
+`training.enabled` on, each decision is kept with who answered it and how the turn went. When the computer is idle, the strong model
+answers what the small one decided, and `jevh training export out.jsonl` writes the result in the shape the training code reads.
+It keeps your requests word for word: keys and passwords are masked when written, and personal details when exported, but patterns
+can't find every name, so treat an export as private.
+
+Measured live on Laya v6 and Strata: answers differed in 0 of 316 runs with it on, a write takes about 0.2 ms, and a judgement about 2 s.
+The strong model fixed 11 skill picks and taught none wrong, but on routing it fixed 4 and would have taught 3 wrong, so each label
+keeps its source. **Unverified:** no checkpoint has been trained on this data, so it isn't known yet whether it makes a better Jev.
 
 **Live bench** (`python evals/bench/persona_creation.py`, 2026-10-02, semif Jev, Qwen 3.8 27B writing, 3 reps
 per case; last summary in `evals/bench/persona_creation_last_summary.txt`). The first run found that persona creation did
