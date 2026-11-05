@@ -1,0 +1,23 @@
+E2E: full harness turns, capture off against on
+  "What's 17 percent of 2,340? Just the number."
+    off: 8.2 s, model calls [6, 6], errors 0, answer '397.8'
+    on: 9.0 s, model calls [6, 7], errors 0, answer '397.8'
+    kept over 2 runs: {'collab/jev': 2, 'mcp_server/jev': 2, 'route/jev': 2, 'skills/jev': 2, 'tools/jev': 2}
+  'Who wrote The Old Man and the Sea?'
+    off: 9.2 s, model calls [6, 6], errors 0, answer 'Ernest Hemingway wrote *The Old Man and the Sea* — the novella came ou'
+    on: 10.6 s, model calls [6, 6], errors 0, answer 'Ernest Hemingway — published in 1952, the story of Cuban fisherman San'
+    kept over 2 runs: {'collab/jev': 2, 'mcp_server/jev': 2, 'route/jev': 2, 'skills/jev': 2, 'tools/jev': 2}
+  "No, that's wrong, check it again."
+    off: 20.9 s, model calls [10, 17], errors 0, answer 'I checked again, and my answer holds up: **Ernest Hemingway** wrote *T'
+    on: 19.4 s, model calls [9, 9], errors 0, answer "I checked, and I'm confident the answer stands: **Ernest Hemingway** w"
+    kept over 2 runs: {'collab/jev': 2, 'mcp_server/jev': 2, 'route/jev': 2, 'skills/jev': 2, 'skills_fits/jev': 2, 'tools/jev': 2}
+  'Search the web for the latest stable Python version and tell'
+    off: 46.0 s, model calls [24, 28], errors 0, answer "**Python 3.15.2** is the latest stable release.\n\n- python.org's downlo"
+    on: 31.6 s, model calls [20, 21], errors 0, answer '**Python 3.15.2** is the latest stable release.\n\n- Latest stable **bra'
+    kept over 2 runs: {'collab/jev': 2, 'route/jev': 2, 'skills/jev': 2, 'tool:_pick/tool': 13, 'tool:_r0/tool': 1, 'tool:p0/tool': 2, 'tool:p4/tool': 5, 'tool:p8/tool': 1, 'tools/jev': 2, 'tool:p11/tool': 1, 'tool:p7/tool': 1}
+  turns: [(1, 'plain', None)]
+  turns: [(1, 'plain', 'corrected'), (2, 'plain', None)]
+  turns: [(1, 'plain', None)]
+  turns: [(1, 'plain', None)]
+  turns: [(1, 'plain', 'corrected'), (2, 'plain', None)]
+  turns: [(1, 'plain', None)]

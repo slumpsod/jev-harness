@@ -396,6 +396,8 @@ def subcommand(name: str):
         main = update.main
     elif name == "failures":
         from .failures import main
+    elif name == "training":
+        from .training import main
     elif name == "review":
         from .review import main
     elif name == "notebook":

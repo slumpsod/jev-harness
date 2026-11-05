@@ -44,6 +44,7 @@ from . import newsroom
 from .review import TASK_DIR, Reviewer
 from .skills import load_roster, parse_skill
 from .tiers import Tiers
+from . import training
 from .tools import TOOLS, tool_problems
 from .tools import nango
 from .tools import web as websearch
@@ -299,6 +300,7 @@ class Harness:
                     self.on_event("swap", {"unloaded": dropped, "loaded": model, "seconds": secs}),
                     self._record(kind="swap", model=model, seconds=secs, calls=1))
         self.context_settings = ctxwin.configure(self.cfg)   # context.detect: do the LM Studio gates ask the windows
+        self.training = self._open_training()
         self.tool_env = self._tool_env()
         self.verifier = Verifier(self.jev, self.cfg)
         self.usage = Usage(self.cfg.workspace / "usage.db", self.cfg.raw.get("prices"))
@@ -366,6 +368,7 @@ class Harness:
                 env[name] = str(value)
         env["JEVH_NANGO_DIR"] = str(self.cfg.workspace / "nango")   # the key/URL nango.start() keeps
         env.update(newsroom.worker_env(self.cfg))   # where the Newsroom board lives (jevh/newsroom.py)
+        env.update(training.worker_env(self.training, self.session))   # its tools' decisions are kept too
         env.update(websearch.search_env(self.cfg.raw.get("search")))   # the web search engine chosen in Settings (always set:
         return env                                                      # a stale JEVH_SEARCH_PROVIDER must not outvote the tab)
 
@@ -418,6 +421,8 @@ class Harness:
         self.learner.cancel.set()               # background learning yields the model to this turn
         self.turn_no += 1
         self._tl.turn, self._tl.persona, self._tl.task, self._tl.kind = self.turn_no, "", None, "llm"
+        if self.training is not None:
+            self.training.turn_start(self.session, self.turn_no, message)
         self._cancel = threading.Event()
         with self._ilock:
             self._phase, self._lead, self._lead_task, self._early, self._said = "preparing", None, None, [], []
@@ -482,6 +487,9 @@ class Harness:
         elif cancelled:  # kept, so a redirect ("no, just the USPS part") has the request as context
             self._remember(route.persona, message, STOPPED_NOTE, self._said_notes().strip())
         self.current = route.persona
+        if self.training is not None:
+            self.training.turn_end(self.session, self.turn_no, route.persona, result.answer,
+                                   "cancelled" if cancelled else str(result.stopped), int(result.steps or 0))
         self.turns_seen[self.turn_no] = {   # what flag() needs to log this turn as wrong later
             "request": message, "answer": result.answer, "persona": route.persona, "task": root.id,
             "artifacts": list(result.artifacts), "workdir": str(root.checkpoint.parent) if root.checkpoint else "",
@@ -1100,6 +1108,8 @@ class Harness:
         ctx = {"request": task.text, "memory": mem.kept, "inputs": task.inputs,
                "skills": {s.name: s.body for s in picked}}
         env = dict(self.tool_env)   # (the REPL gets these; the process environment is left alone)
+        if self.training is not None:
+            env[training.ENV_TURN] = str(self._where()["turn"])
         if "browser" in persona.tools:
             env["JEVH_BROWSER_HEADED"] = "1" if self.watch_browser else "0"
             # bot checks stop it on every site only when config tools.browser_bot_check is on; off (the default) stops it
@@ -1280,6 +1290,26 @@ class Harness:
         return fut
 
     # -- helpers ---------------------------------------------------------------------
+    def _open_training(self) -> training.TrainingLog | None:
+        """Training data (jevh/training.py), when config `training` asks for it. It never gets in a turn's way."""
+        s = training.settings(self.cfg.raw)
+        if not s["enabled"]:
+            return None
+        try:
+            log = training.TrainingLog(self.cfg.workspace / "training.db", s)
+        except Exception as e:  # noqa: BLE001
+            print(f"training data: {type(e).__name__}: {e}", file=sys.stderr)
+            return None
+
+        def note(step: str, where: str, state: Any, questions: dict, resp: Any) -> None:
+            w = self._where()
+            try:
+                log.decision(step, where, state, questions, resp, self.session, w["turn"], w["persona"])
+            except Exception as e:  # noqa: BLE001
+                print(f"training data: {type(e).__name__}: {e}", file=sys.stderr)
+        self.jev.on_decision = note
+        return log
+
     def _where(self) -> dict[str, Any]:
         return {"turn": getattr(self._tl, "turn", self.turn_no), "persona": getattr(self._tl, "persona", ""),
                 "task": getattr(self._tl, "task", None), "kind": getattr(self._tl, "kind", "llm")}

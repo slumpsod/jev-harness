@@ -31,6 +31,7 @@ name.
 | [22 Devices and sign-in](22-devices.md) | The user's other computers (files, shell, screen, browser and desktop tools) connected to the dashboard by one outgoing WebSocket each; accounts that sign in from other devices; `jevh app` (window, tray, device agent) (offline tests; live: `evals/devices_cases.py`, `evals/bench/devices.py`) |
 | [23 Cron jobs](23-cron.md) | The dashboard's Cron page: requests the assistant carries out on a schedule, each in a session of its own; the schedule, the timer (waits while you work, missed runs, two dashboards), one run with nobody to answer (unverified; bench: `evals/bench/cron.py`) |
 | [24 Tiers](24-tiers.md) | What Jev reads first: each skill's home persona, skills and personas moving back a tier when unused and forward when used, the fallback, `jevh assign` |
+| [25 Training data](25-training.md) | Keeping real decisions for the next small Jev: who answered each one, what happened after, the strong model judging when idle, masking, and the export. Off by default. |
 | [18 Session history](18-session-history.md) | The dashboard's History tab: past sessions, each put by Jev in the category of the assistant whose field it is about (asked once per session in the background; live check: `evals/bench/history.py`, eval: `evals/session_category_cases.py`) |
 
 Keeping them current: [tools/](tools/README.md) re-anchors every `file:line` after the code moves, checks

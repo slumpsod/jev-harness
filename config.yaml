@@ -180,6 +180,22 @@ cron:
 
 learning: true                  # remember facts and learn skills after successful turns (jevh/learn.py)
 
+# Training data for the next small Jev (jevh/training.py, docs/architecture/25-training.md): every decision, who answered it
+# and how the turn ended, in <workspace>/training.db. Stays on this computer. Off until you turn it on, because it keeps what
+# you ask for, word for word. `jevh training stats`, `judge`, `export`.
+training:
+  enabled: false
+  max_mb: 2048                   # past this the oldest rows go
+  max_state_chars: 40000         # a bigger state isn't kept
+  scrub_words: []                # names `export` should mask (emails, phones, addresses and keys it finds itself)
+  judge:                         # the strong model's opinion of what the small model decided
+    auto: false                  # the dashboard runs it inside `hours`; else run `jevh training judge`
+    hours: [1, 6]                # local time, first hour to the hour it stops
+    idle_minutes: 20             # judging replaces a one-slot server's prompt: only after this long with nothing going on
+    per_night: 1500
+    max_prompt_chars: 16000
+    # model: {provider: strata, model: ...}   # default: models.strong
+
 # What Jev reads first (jevh/tiers.py, evals/skill_tier_cases.py). Nothing is tiered until `jevh assign` has run once.
 # A persona reads its own skills that are in use; the rest of what it may be offered waits behind them.
 tiers:

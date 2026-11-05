@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
 import threading
 import time
 import urllib.error
@@ -145,6 +146,9 @@ class SystemOneClient:
             TOTALS["calls"] += 1
             TOTALS["seconds"] += resp.latency_s
             TOTALS["tokens"] += resp.input_tokens
+        if "JEVH_TRAINING_DB" in os.environ:   # a worker's REPL, with training data on (jevh/training.py)
+            from . import training
+            training.note_tool(state, questions, resp)
         return resp
 
     def health(self) -> dict[str, Any]:
