@@ -5,6 +5,7 @@ Hand-offs run in parallel: each approved sub-task gets its own thread (and its o
 process); request() is request_async() + wait()."""
 from __future__ import annotations
 
+import contextlib
 import itertools
 import json
 import os
@@ -22,6 +23,7 @@ from typing import Any, Callable
 
 from . import goal as goalmod
 from . import interject
+from . import show_work
 from . import light as lightmod
 from .bus import Board, LimitError, Task
 from .config import Config, load_config
@@ -345,6 +347,10 @@ class Harness:
         self._early: list[tuple[str, bool]] = []     # corrections (text, replaces) sent before the lead worker exists
         self._queue: list[str] = []                  # requests sent while a turn ran: they run after it
         self._said: list[str] = []                   # this turn's corrections (kept with the turn in memory)
+        self._shown: dict[str, tuple[float, int]] = {}   # files an update has shown this turn, as they were (show_work.py)
+        self._updates_sent = 0                        # numbers the session's updates/ folders
+        self._update_waits: list[threading.Event] = []   # updates waiting for a worker's say()
+        self.live_picture = None                      # () -> {"jpeg", "url", ...} of the browser being worked in, if a surface can see it
         self._told: list[str] = []                   # what workers told the user with say() this turn (likewise)
         self._narrated: list[str] = []               # what they wrote beside their code, shown in the chat (likewise)
         self._goal = ""                               # the running turn's message (what a correction is judged against)
@@ -427,6 +433,7 @@ class Harness:
         with self._ilock:
             self._phase, self._lead, self._lead_task, self._early, self._said = "preparing", None, None, [], []
             self._told, self._narrated = [], []
+            self._shown, self._update_waits = {}, []
             self._goal = message
         self._swteim = swteim
         if swteim:
@@ -709,7 +716,75 @@ class Harness:
             return
         names = ", ".join(Path(f).name for f in files)
         self._told.append(text + (f" (sent: {names})" if names else ""))
+        for f in files:   # (it has seen this one: an update doesn't send it again unless it changes)
+            self._mark_shown(Path(f))
         self.on_event("say", {"task": task, "persona": persona.name, "text": text, "files": files})
+        self._update_heard()
+
+    def _mark_shown(self, p: Path) -> None:
+        with contextlib.suppress(OSError):
+            st = p.stat()
+            with self._ilock:
+                self._shown[str(p.resolve())] = (st.st_mtime, st.st_size)
+                self._shown[f"{p.name}|{st.st_size}"] = (0.0, 0)   # (its twin in the worker's folder is the same file)
+
+    def _update_heard(self) -> None:
+        """A worker told the user something: whoever waits for its answer to "how's it going?" needs no quick reply."""
+        with self._ilock:
+            waits, self._update_waits = self._update_waits, []
+        for ev in waits:
+            ev.set()
+
+    def _show_work(self, limit: int) -> list[str]:
+        """What the running task has made so far, as files the chat can show (jevh/show_work.py). No model is involved."""
+        with self._ilock:
+            workers, shown = list(self._workers), dict(self._shown)
+            self._updates_sent += 1
+            folder = self.session_dir / "updates" / f"u{self.turn_no}-{self._updates_sent}"
+        if not workers:
+            return []
+        since = min(w.started for w in workers)
+        named = [p for w in workers for p in show_work.named_in(w.named_files(), Path(w.workdir))]
+        found = show_work.gather([Path(self.artifacts), *(Path(w.workdir) for w in workers)], named, since, shown, limit,
+                                 store=Path(self.artifacts))
+        files = show_work.take(found, folder, Path(self.session_dir), Path(self.artifacts))
+        for p in found:
+            self._mark_shown(p)
+        for w in workers:   # (the worker's note is written when it next calls the model: live, it sent these again)
+            w.just_shown = [p.name for p in files]
+        picture = self._browser_picture(workers, folder)
+        return ([picture] if picture else []) + [str(p) for p in files]
+
+    def _browser_picture(self, workers: list[Worker], folder: Path) -> str | None:
+        """The page a working worker has open, if a surface can see that browser (the dashboard's dock). Only for a worker
+        whose code used the browser: a session keeps its browser open between turns, on what an earlier task left there."""
+        take = self.live_picture
+        if take is None or not any("browser." in text for w in workers for text in w.named_files()):
+            return None
+        try:
+            frame = take()
+            if not frame or not frame.get("jpeg") or str(frame.get("url") or "").startswith("about:"):
+                return None
+            folder.mkdir(parents=True, exist_ok=True)
+            dest = folder / "browser-now.jpg"
+            dest.write_bytes(frame["jpeg"])
+            return str(dest)
+        except Exception:  # noqa: BLE001 - mid-navigation, or the browser just closed: the files still go
+            return None
+
+    def _ask_workers(self, question: str) -> threading.Event | None:
+        """Tell the workers that can act on it that the user asked for an update: not one waiting on a hand-off (it can't hear
+        until that ends, when the news is old). None: nobody can answer."""
+        with self._ilock:
+            workers = list(self._workers)
+        waiting = {w.parent_id for w in workers}
+        asked = [w.ask_update(question) for w in workers if w.task_id not in waiting]
+        if not any(asked):
+            return None
+        ev = threading.Event()
+        with self._ilock:
+            self._update_waits.append(ev)
+        return ev
 
     def interject(self, text: str, kind: str | None = None) -> dict[str, Any]:
         """A message the user sent while a turn runs. By default it is added to the running task's prompt, except a
@@ -718,8 +793,9 @@ class Harness:
         stop: queueing and stopping are the /queue and /stop commands. Returns {"outcome": ..., "kind": ...}:
           idle       nothing is running: send it as an ordinary message
           corrected  the lead worker hears it: a model reply in progress is cut and asked for again with it
-          status     a question about progress: "answer" is the instant line; the task's model answers too, a
-                     little later, as an "aside" event
+          status     a question about progress: "answer" is the instant line. A "work" event then brings the files made so
+                     far, the worker sends its work with its next step (a "say" event), and if it can't within
+                     interject.worker_wait the task's model answers as an "aside" event (source "worker": it did)
           queued     (/queue, or a message that arrived after the task was done) another request: it runs as the
                      next turn
           stopped    (/stop) the turn was stopped
@@ -755,7 +831,7 @@ class Harness:
                 out.update(outcome="queued", queue=list(self._queue))
         elif kind == "status":
             out.update(outcome="status", answer=interject.status_line(st, len(self.queued())),
-                       aside=bool(cfg["aside_model"]))   # (the task's own answer follows as an "aside" event)
+                       aside=bool(cfg["aside_model"] or cfg["ask_worker"]))   # (the task's own answer follows)
         else:
             # a clear swap ("check my calendar instead") replaces the request; anything else adds to it
             replaces = bool(probs) and probs.get("replace", 0.0) >= self.cfg.t("interject_replace")
@@ -764,8 +840,8 @@ class Harness:
             out["queue"] = self.queued()
         out["turn"] = self.turn_no
         self.on_event("interject", dict(out))
-        if kind == "status" and cfg["aside_model"]:
-            self._aside_async(text or "What is going on right now?")
+        if kind == "status":
+            self._update_async(text or "What is going on right now?", cfg)
         return out
 
     def _correct(self, text: str, redirect: bool, replaces: bool = False) -> str:
@@ -815,7 +891,10 @@ class Harness:
         return {"answer": answer, "source": "model", "seconds": round(time.time() - started, 1), "context": mode,
                 "input_tokens": out.input_tokens, "output_tokens": out.output_tokens}
 
-    def _aside_async(self, question: str) -> None:
+    def _update_async(self, question: str, cfg: dict[str, Any]) -> None:
+        """Answer "how's it going?" with the work: the files so far at once, then the worker's own say() with its next step.
+        The quick reply is what's left for when the worker can't answer in time: on a server with one slot (Strata) any side
+        call costs the task its prompt cache, and a worker's own step costs only the new tokens."""
         turn_no = self.turn_no
         with self._ilock:
             lead, task = self._lead, self._lead_task
@@ -823,9 +902,38 @@ class Harness:
         def run() -> None:
             self._tl.turn, self._tl.persona, self._tl.task, self._tl.kind = (
                 turn_no, lead.persona.name if lead else "", task.id if task else None, "aside")
-            res = self.aside(question)
-            self.on_event("aside", {"question": question, "turn": turn_no, **res})
-        threading.Thread(target=run, name="aside", daemon=True).start()
+            waiter = self._ask_workers(question) if cfg["ask_worker"] else None   # (first: the picture can take seconds)
+            if cfg["show_work"]:
+                try:
+                    files = self._show_work(int(cfg["show_files"]))
+                except Exception as e:  # noqa: BLE001 - an answer without files is still an answer
+                    files = []
+                    self.on_event("work", {"turn": turn_no, "files": [], "error": f"{type(e).__name__}: {e}"[:200]})
+                if files:
+                    self.on_event("work", {"turn": turn_no, "question": question, "files": files})
+            if waiter is not None and self._worker_answers(waiter, turn_no, float(cfg["worker_wait"])):
+                self.on_event("aside", {"question": question, "turn": turn_no, "answer": "", "source": "worker"})
+            elif cfg["aside_model"]:
+                res = self.aside(question)
+                self.on_event("aside", {"question": question, "turn": turn_no, **res})
+            elif waiter is not None:   # (nothing else will answer: the dashboard stops saying one is coming)
+                self.on_event("aside", {"question": question, "turn": turn_no, "answer": "", "source": "none"})
+        threading.Thread(target=run, name="update", daemon=True).start()
+
+    def _worker_answers(self, heard: threading.Event, turn_no: int, wait: float) -> bool:
+        """Wait for a worker's answer to the update note. The turn ending counts: its answer is on the way."""
+        end = time.time() + max(wait, 0.0)
+        while not heard.wait(0.2):
+            with self._ilock:
+                phase = self._phase
+            if self.turn_no != turn_no or not self._running or self._cancel.is_set() or phase in ("idle", "finishing"):
+                return True
+            if time.time() >= end:
+                with self._ilock:
+                    if heard in self._update_waits:
+                        self._update_waits.remove(heard)
+                return False
+        return True
 
     def pending_questions(self) -> list[dict[str, Any]]:
         with self._qlock:
@@ -1181,6 +1289,7 @@ class Harness:
         worker.measure, worker.archive = bool(cs.get("measure")), bool(cs.get("archive"))
         worker.log_share, worker.note_tail = float(cs.get("log_share") or 0), bool(cs.get("note_tail"))
         worker.retry_delay = float(interject.settings(self.cfg.raw)["retry_delay"])
+        worker.task_id, worker.parent_id = task.id, (task.parent.id if task.parent else None)
         if swteim:
             worker.method = goalmod.method(int(swteim["max_steps"]), bool(swteim["clarify"]), str(swteim["method"]))
             if swteim["remind"]:   # the order the method asks for, checked by the harness (GOAL.md, then the deliverable)
@@ -1335,6 +1444,8 @@ class Harness:
             self._narrated.append(data["text"])
             self.on_event("say", {"task": task, "persona": data.get("persona", task.to), "text": data["text"],
                                   "narration": True})
+            if data.get("update"):   # (the worker's answer to an update, with no code beside it)
+                self._update_heard()
             return
         self.on_event(kind, {**data, "task_id": task.id})
 

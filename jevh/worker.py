@@ -131,7 +131,21 @@ CHARS_PER_TOKEN = 3.2      # conservative for code-heavy transcripts (context-si
 STEER_NOTE = ('[Message from the user, sent while you were working: "{text}"\n'
               "Take it into account from here on: if it changes what they want, follow it instead of the earlier "
               "request. If it asks you something, answer it now with say(\"...\") - they are waiting and see nothing "
-              "of your thinking - then carry on. Your REPL variables and files are as you left them.]")
+              "of your thinking - and if it asks to see the work, send it: say(\"...\", files=[paths]). Then carry on. "
+              "Your REPL variables and files are as you left them.]")
+# A question about progress (jevh/interject.py). Not a change to the request: it never joins the text the final() gate
+# judges, and it cuts nothing.
+UPDATE_NOTE = ('[The user asked for an update while you work: "{text}"\n'
+               "They want to see the work, not read about it. In your next step call say(\"where it stands, in a sentence "
+               "or two\", files=[paths]) with what you have right now: the file as it is (a draft is fine), a screenshot "
+               "of what you are working on (browser.screenshot() and desktop.screenshot() return a path), or, if there "
+               "is no file yet, the partial results themselves in the text. Answer anything specific they asked. Send "
+               "what exists: don't make a file just for this. Do it in the same step as your next piece of work if you "
+               "can, then carry on with the task. This changes nothing about what they asked for: don't start again, "
+               "and don't call final() until the task is really done.]")
+UPDATE_SHOWN = ("\n[Already in their chat, as they are now: {names}. Send what is newer or different, if anything; if nothing is, "
+                "just say where it stands.]")
+UPDATE_SENT = "[That went to the user as your update. Carry on with the task; call final() when it is really done.]"
 STEER_REPLACE = ('[Message from the user, sent while you were working: "{text}"\n'
                  "This replaces the request you were given: drop what you were doing for it, do this instead, and "
                  "hand over only what this asks for. Your REPL variables and files are as you left them.]")
@@ -485,7 +499,10 @@ In the REPL:
   request depends on it ("near me", "here") and they haven't said where. Keep it to this task: don't remember() it.
 - say(text, files=None): tell the user something now and keep working - above all the answer to a question they
   send while you work (they see nothing of your thinking or code until you finish). files=[paths] sends files into
-  the chat with it, for them to open now while you go on (a finished part, a draft they asked to see).
+  the chat with it, for them to open now while you go on (a finished part, a draft, a screenshot: browser.screenshot()
+  and desktop.screenshot() return a path). Writing "chart1.png done" beside your code does not send the file. On work of
+  more than a few steps, when you finish the first thing they could look at (a first draft, a render, a page that loads),
+  put say("...", files=[path]) in that step's code without being asked. Not on a task of one or two steps.
 - look_at(path, question=None, pages=None) -> str: your own model looks at an image or PDF file (a scan,
   a photo, a receipt, a form, a screenshot) and answers; with no question it transcribes the text (a PDF
   page with a text layer comes back as its text, no look). For documents, scans and photos use it - don't
@@ -693,6 +710,11 @@ class Worker:
         self.retry_delay = 0.0                # seconds to wait before asking again after a cut reply (interject.retry_delay)
         self._live: list[dict] | None = None  # the conversation the model is given (snapshot() copies it)
         self._doing = ("getting started", time.time())
+        self.started = time.time()        # (files changed since then are this task's work: jevh/show_work.py)
+        self.task_id, self.parent_id = 0, None   # (who it works for: a worker waiting on a hand-off can't hear yet)
+        self._updates: list[str] = []     # "how's it going?" not yet heard (ask_update)
+        self._update_open = False         # the next reply answers the update note
+        self.just_shown: list[str] = []   # files the harness has just put in the chat: the note says so, or it sends them again
         self._use(llm)
 
     def _assistant(self, out) -> dict:
@@ -736,6 +758,25 @@ class Worker:
                 self.interrupt.set()
         return True
 
+    def ask_update(self, text: str) -> bool:
+        """The user asked how it is going: the worker hears it before its next model call and sends its work. Unlike
+        steer() this cuts nothing, a reply in flight is still acted on, and the request stays as it was. Safe from any thread."""
+        if not self.persona.code:   # (no REPL, so no say(): the quick reply answers for it)
+            return False
+        with self._steer_lock:
+            self._updates.append((text or "").strip() or "How is it going?")
+        return True
+
+    def named_files(self, last: int = 60) -> list[str]:
+        """The code the worker ran lately and what came back, for the paths in it (jevh/show_work.py)."""
+        out: list[str] = []
+        for m in self.snapshot()[-last:]:
+            if m.get("role") == "system":
+                continue
+            out.append(str(m.get("content") or ""))
+            out += [str((c.get("function") or {}).get("arguments") or "") for c in m.get("tool_calls") or []]
+        return out
+
     def _steers_pending(self) -> bool:
         with self._steer_lock:
             return bool(self._steers)
@@ -759,6 +800,23 @@ class Worker:
                 self._task_text += "\n\n" + UPDATED.format(text=text)
             self.on_step("steer", {"persona": self.persona.name, "step": self._step, "text": text,
                                    "replaces": replaces})
+        with self._steer_lock:
+            asked, self._updates = self._updates, []
+        if asked:   # (asked twice before it could hear: one note, the latest words; the step it costs is not charged)
+            shown, self.just_shown = self.just_shown, []
+            messages.append({"role": "user", "content": UPDATE_NOTE.format(text=asked[-1]) + (
+                UPDATE_SHOWN.format(names=", ".join(shown)) if shown else "")})
+            self._free += 1
+            self._update_open = True
+            self.on_step("update_asked", {"persona": self.persona.name, "step": self._step, "text": asked[-1]})
+
+    def _update_reply(self, text: str, messages: list[dict], step: int) -> None:
+        """A reply to the update note with no code in it. A reply with no code ends a task, and this one is not the task's
+        answer: it goes to the chat, and the work goes on."""
+        self.on_step("narrate", {"persona": self.persona.name, "step": step, "text": spoken(text, self.native)[:4000],
+                                 "update": True})
+        messages.append({"role": "user", "content": UPDATE_SENT})
+        self._free += 1
 
     def _redirect(self, messages: list[dict], out, step: int) -> None:
         """A model reply the user's message cut off, or crossed: what it had written stays as context, but
@@ -899,6 +957,7 @@ class Worker:
                     self._after_cut()
                     continue
                 messages.append(self._assistant(out))
+                update_open, self._update_open = self._update_open, False
                 # (a stream stopped inside a runaway tool call still carries the call: it is acted on below)
                 if getattr(out, "interrupted", False) and not getattr(out, "tool_calls", None):
                     # the thinking watch paused a long think: hand-work code does exactly, or theory after theory.
@@ -986,6 +1045,9 @@ class Worker:
                             f"Your last reply was empty (only thinking, no text). Continue from where your "
                             f"reasoning got to: {self._act}, or call final() if you are done."
                             + self._steps_left_note(step))})
+                        continue
+                    if not blocks and update_open:
+                        self._update_reply(out.text, messages, step)
                         continue
                     if not blocks:
                         if self._bounce(out.text, [], [], messages, step, "(no code was run)\n\n"):

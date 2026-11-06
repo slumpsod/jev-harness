@@ -9,9 +9,12 @@ A running task used to have one control: Stop. Now a message sent meanwhile is s
 
 Two things are told apart first (jev.interject_kind: one Choice call, ~0.4 s) unless a command says what it is:
 
-  a question          "how's it going?" asks for nothing new. Answered at once from what the worker is doing, then in
-  /btw, /status       the task's own voice by its model, on a copy of what it knows, while the task carries on (the
-                      quick reply). Added to the prompt instead, a question could end the task with a status report.
+  a question          "how's it going?" asks for nothing new. Answered at once from what the worker is doing, with the
+  /btw, /status       files it has made so far and a picture of its browser page (jevh/show_work.py). The worker is told
+                      too, as a note that interrupts nothing and is not part of the request: its next step sends its
+                      work with say(). If it has not answered within `worker_wait` seconds (its code is still running),
+                      the task's model answers on a copy of what it knows (the quick reply). Added to the prompt as an
+                      ordinary message, a question could end the task with a status report.
   a swap              "check my calendar instead" replaces the request, not adds to it: the message is added to the
                       prompt all the same, but it stands alone as the request the final() gate judges.
 
@@ -32,6 +35,10 @@ Settings (config.yaml `interject:`):
       classify: true         # Jev tells a question and a swap of the request; false: every message without a command is
                              # just added to the prompt
       redirect: true         # a correction cuts the model's reply in flight; false: it waits for the next step
+      show_work: true        # a status question is answered with the files made so far and a picture of the browser page
+      show_files: 4          # at most this many per answer
+      ask_worker: true       # the worker also hears a status question, and sends its work with its next step
+      worker_wait: 45        # seconds it gets before the quick reply below answers instead
       aside_model: true      # a status question is also answered by the task's model; false: the instant line only
       aside_context: digest  # what the quick reply is given: digest (the task and its last steps, ~1k tokens) or
                              # full (the worker's whole conversation: for servers that share a prompt cache, vLLM)
@@ -46,7 +53,8 @@ import re
 from typing import Any
 
 DEFAULTS = {"enabled": True, "classify": True, "redirect": True, "aside_model": True,
-            "aside_context": "digest", "aside_max_tokens": 1500, "retry_delay": 0.5}
+            "aside_context": "digest", "aside_max_tokens": 1500, "retry_delay": 0.5,
+            "show_work": True, "show_files": 4, "ask_worker": True, "worker_wait": 45}
 KINDS = ("correction", "status", "separate", "stop")
 COMMANDS = {"steer": "correction", "queue": "separate", "btw": "status", "status": "status", "stop": "stop"}
 _COMMAND = re.compile(r"^/(steer|queue|btw|status|stop)\b\s*(.*)$", re.DOTALL | re.IGNORECASE)

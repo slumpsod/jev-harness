@@ -294,6 +294,7 @@ def test_a_said_file_goes_out_as_an_event_and_into_what_the_turn_remembers(tmp_p
     h = Harness.__new__(Harness)
     events = []
     h._told, h.on_event = [], lambda k, d: events.append((k, d))
+    h._ilock, h._shown, h._update_waits = threading.Lock(), {}, []
     h._say(Task(1, None, "user", "p", "t"), type("P", (), {"name": "p"})(), "here", [str(tmp_path / "a.mp3")])
     assert events[0][1]["files"] == [str(tmp_path / "a.mp3")] and "a.mp3" in h._told[0]
     h._say(Task(1, None, "user", "p", "t"), type("P", (), {"name": "p"})(), "", [])

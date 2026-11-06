@@ -168,7 +168,10 @@ function listen() {
   es.onmessage = (m) => {
     const e = JSON.parse(m.data); lastSeq = Math.max(lastSeq, e.seq);
     // what the assistant tells you while a task runs (a worker's say()): the bubble shows it (jevh/orb_chat.py)
-    if (e.kind === "say") { told = {seq: e.seq, text: (e.data || {}).text || "", persona: (e.data || {}).persona || ""}; report(); }
+    if (e.kind === "say") {
+      const d = e.data || {}, sent = (d.files || []).map((f) => String(f).split(/[\\/]/).pop()).join(", ");   // (a bubble can't draw a file: it says which)
+      told = {seq: e.seq, text: [d.text || "", sent ? `Sent: ${sent}` : ""].filter(Boolean).join("\n"), persona: d.persona || ""}; report();
+    }
     if (WATCH.has(e.kind)) refresh();
   };
   es.onerror = () => { es.close(); setTimeout(() => { refresh(); listen(); }, 3000); };
