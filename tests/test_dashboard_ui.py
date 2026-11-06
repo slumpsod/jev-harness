@@ -735,3 +735,41 @@ def _attach(page, url, tmp_path):
     page.wait_for_selector(".turn .attach .achip", timeout=10000)
     assert "scan.pdf" in page.inner_text(".turn .attach") and page.locator(".turn .msg.user").count() == 0
     assert not page.errors
+
+
+# (a 2x2 PNG: the chat should draw it, not link to it)
+TINY_PNG = ("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8DAwMDAAAAMBAEAxGPGLQAAAABJRU5ErkJggg==")
+
+
+def test_an_update_shows_the_work_in_the_chat(cfg, browse):
+    """"How's it going?" while a task runs: the picture so far is drawn in the reply, the worker's own say() is drawn too, and a
+    click opens it in the Artifacts panel, marked as a draft (jevh/show_work.py)."""
+    from test_interject import interject_rules
+
+    draw = py(f"import base64, time\nopen('chart.png', 'wb').write(base64.b64decode('{TINY_PNG}'))\nopen('notes.md', 'w').write('# Notes')\n"
+              "time.sleep(5)\nprint('drawn')")
+    replies = [draw, py(f"import base64, time\nopen('second.png', 'wb').write(base64.b64decode('{TINY_PNG}'))\n"
+                        "say('First draft.', files=['second.png'])\ntime.sleep(4)"), py("final('All done.')")]
+    for url in serve(cfg, replies, jev_rules=interject_rules({"how is it going?": "status"})):
+        browse(lambda page: _update_shows_work(page, url))
+
+
+def _update_shows_work(page, dashboard):
+    page.goto(dashboard)
+    page.wait_for_selector(".hello")
+    page.fill("#input", "make me a chart")
+    page.keyboard.press("Enter")
+    page.wait_for_selector(".say, .thinking, .turn", timeout=30000)
+    page.wait_for_function("document.querySelector('#app') && document.body.innerText.includes('make me a chart')", timeout=30000)
+    time.sleep(2.5)   # (the scripted step has written its files and is sleeping)
+    page.fill("#input", "how is it going?")
+    page.keyboard.press("Enter")
+    page.wait_for_selector(".sayrep .toldfiles img", timeout=20000)
+    page.wait_for_function("[...document.querySelectorAll('.sayrep .toldfiles img')].every((i) => i.complete && i.naturalWidth > 0)")
+    assert "notes.md" in page.inner_text(".sayrep .toldfiles")
+    page.wait_for_function("document.querySelector('.say.told .toldfiles img')?.naturalWidth > 0", timeout=30000)   # the worker's say(files)
+    assert "First draft." in page.inner_text(".say.told")
+    assert page.query_selector(".saywait") is None                                  # no quick reply is still "coming": it answered
+    page.click(".sayrep .toldfiles a.athumb")
+    page.wait_for_selector("#p-artifacts .art.on", timeout=10000)
+    assert "chart.png" in page.inner_text("#p-artifacts .art.on") and "draft" in page.inner_text("#p-artifacts .art.on")

@@ -49,7 +49,7 @@ the task a step.
 | You send | What happens |
 |---|---|
 | a plain message (or `/steer <text>`, which skips Jev's check) | added to the prompt: the lead worker gets it as a user message |
-| a **question about progress** (`/btw <question>`, `/status`) | an instant line from the worker's state, then the task's own model answers on a copy of what it knows; the task is untouched |
+| a **question about progress** (`/btw <question>`, `/status`) | an instant line from the worker's state with the files so far, then the worker sends its work with its next step; if it can't in time, the task's own model answers on a copy of what it knows (see "Showing the work") |
 | `/queue <text>` | queued; runs as its own turn when this one ends, by itself |
 | `/stop` | like the Stop button |
 
@@ -131,6 +131,49 @@ Neither mode made the task's next call cost more than the control when the task 
 the `full` prompt goes to the other slot with nothing cached (all 2,029 tokens read; with a 20k-token conversation
 that is ~30 s at this machine's 700 tokens/s), so **digest is the default on LM Studio**; a server that shares prefix
 blocks between running requests (vLLM) makes `full` nearly free.
+
+## Showing the work
+
+**Status: the worker side has run live once (below); the full bench `evals/bench/show_work.py` has not. Treat this as
+unverified until it has.** Asked 2026-11-04: "when I ask for an update it's not just a brief description but some actual work".
+The quick reply above could only describe: it is a separate model call on a digest, which never saw a file, and the worker never
+heard the question. Now a question about progress gets, in order:
+
+1. **The instant line**, as before.
+2. **The files so far** (`jevh/show_work.py`, a `work` event, no model call): what changed since the task began, in the artifact
+   store, in the workers' folders, and outside them where its code named the file (a named folder counts only for file names also
+   named, never for the folder's other files). Pictures first, at most `interject.show_files` (4). Plus a picture of the browser
+   page when the dashboard's dock can see that browser and this task's code used it. So it works while code runs for ten minutes.
+   What was shown is not shown again until it changes. A worker's scratch files are left out: a real ComfyUI session's folder held
+   `d1.txt`, `diag1.txt`, `gen16.txt`, so more than three loose `.txt`/`.json`/`.log` files in a worker's folder count as its notes.
+3. **The worker's own answer** (`Worker.ask_update`, `UPDATE_NOTE`): it hears the question before its next model call and sends
+   its work with `say(text, files=[...])`. Unlike a correction this cuts nothing, a reply in flight still runs, the request (`Task.current`)
+   is unchanged, and the step isn't charged. A reply with no code would end a task, so one that answers the note goes to the chat
+   as a `say` and the task goes on (`UPDATE_SENT`). A worker waiting on a hand-off is not asked: the one doing the work is.
+4. **The quick reply, only if the worker hasn't answered in `interject.worker_wait` seconds** (45: its code is still running). It
+   used to run on every question; on a server with one slot (Strata) any side call costs the task its prompt cache, while the
+   worker's own step costs only the new tokens.
+
+The worker's guide also tells it that writing "chart1.png done" beside its code does not send the file, and to send the first thing
+worth looking at on work of more than a few steps without being asked, and not on a task of one or two steps.
+
+**Why the copies are in `<session>/updates/` and not the artifact store.** A copy under the store's own names would be handed over
+by a later `final(artifacts=["page.html"])` in place of the finished file (`_resolve_artifact` looks in the store first), and a link
+there makes the worker's later `save_artifact` raise `SameFileError`. The Artifacts panel lists `updates/` too, marked "draft".
+
+The chat draws pictures (a worker's `say(files=...)` used to be a link to click), and the rest open in the Artifacts panel; the CLI
+prints the paths and the orb's bubble names the files.
+
+The one live run so far (2026-11-04, Qwen3.8 Flash Next on Strata, Laya; killed before it finished because it was slowing a real task
+down): asked "any update? show me what you've got" after two of three charts, the worker's next step was `say("Two of the three are
+done ...", files=[p1, p2])`, both in the store, and it went on to the third chart without starting again. That run also found the
+harness's own search missing files whose path the code built from a variable (fixed: `named_in`). Jev on Laya filed 13 of 13 messages
+correctly (`--stage classify`): messages asking to see the work are `status` or a correction, and either way the worker sends it.
+
+Limits: the desktop tool has no harness-side picture, on purpose (a picture of the whole desktop may hold anything): the worker's own
+`desktop.screenshot()` is the way. The browser picture needs the dock (watch mode on the dashboard); otherwise the worker's own
+`browser.screenshot()`. The note lists what the chat already shows (live, the worker sent those again), but a question it hears before the
+search ends can still bring the same picture twice.
 
 ## The worker answers: say()
 

@@ -90,6 +90,10 @@ python evals/bench/session_context.py  # a follow-up continuing the same assista
 python evals/bench/artifact_preview.py # can every kind of artifact be seen on a phone? The real dashboard in a browser at phone size, real files: pictures,
                                          #   video, audio, PDF, Word, Excel, PowerPoint, TIFF, CSV, Markdown, text, zip, pages with neighbours, unknown files
                                          #   (--browser webkit, --offline). No model needed. 2026-11-02: 17/29 -> 29/29 on Chromium; not yet on a real iPhone
+python evals/bench/show_work.py        # does "how's it going?" come back with the work? Live on Strata + Laya, old vs new vs no question: real files or
+                                         #   results in the chat while the task runs, tasks still finished, corrections showing nothing, short tasks
+                                         #   sending nothing unasked, the cost in time and tokens. --holdout, --reps, --arms, --cases, --stage classify |
+                                         #   dash (real dashboard, computer and phone size), --offline. Waits for other work on the model (--quiet).
 python evals/bench/notebook_fixes.py   # the 2026-11-02 pass (flag #20, notebook #18/#19, location, learning), live on Strata + Laya + REA, old vs
                                          #   new: the MCP server gate, Jev's history cap on real sessions, full turns (Jev calls and wait before
                                          #   the worker, files reaching the store, what is learned), files sent mid-task, ask_location. --stage,

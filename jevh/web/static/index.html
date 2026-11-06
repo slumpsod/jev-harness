@@ -419,7 +419,7 @@ button.stline:hover:not(:disabled) { color: var(--text); background: none !impor
 .tfoot .artlink, .toldfiles .artlink { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border: 1px solid var(--line2); border-radius: var(--pill); color: var(--text); text-decoration: none; font-size: 12px; background: var(--surface); }
 .tfoot .artlink:hover, .toldfiles .artlink:hover { border-color: var(--accent); color: var(--accent); }
 .tfoot .artlink svg, .toldfiles .artlink svg { width: 13px; height: 13px; color: var(--accent); }
-.toldfiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.toldfiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; margin-top: 6px; }
 .tfoot button { height: 26px; padding: 0 11px; font-size: 12px; border-radius: var(--pill); background: transparent; }
 
 .hello { margin: auto; text-align: center; padding: 8vh 12px 4vh; max-width: 560px; }
@@ -1316,6 +1316,12 @@ function attachHtml(files, cls = "") {
     ? `<a class="athumb" href="${esc(fileUrl(p))}" target="_blank" rel="noopener" title="${esc(attachName(p))}"><img src="${esc(fileUrl(p))}" alt="${esc(attachName(p))}" loading="lazy"></a>`
     : `<a class="achip" href="${esc(fileUrl(p))}" target="_blank" rel="noopener" title="${esc(attachName(p))}">${ico("file")}<span>${esc(attachName(p))}</span></a>`).join("")}</div>`;
 }
+function sentFiles(files) {   // files the task sent into the chat while it works: a picture is shown, the rest open in the Artifacts panel
+  if (!(files || []).length) return "";   // (href: where the panel doesn't list it, a click opens the file itself)
+  return `<div class="toldfiles">${files.map((p) => SHOWN_IMG.test(p)
+    ? `<a class="athumb" href="${esc(fileUrl(p))}" target="_blank" rel="noopener" data-art="${esc(p)}" title="${esc(baseName(p))}"><img src="${esc(fileUrl(p))}" alt="${esc(baseName(p))}" loading="lazy"></a>`
+    : `<a class="artlink" href="${esc(fileUrl(p))}" target="_blank" rel="noopener" data-art="${esc(p)}">${ico("file")}${esc(baseName(p))}</a>`).join("")}</div>`;
+}
 function plainAttach(text) {   // one line for small places (the queue, a question's answer): the text, then "+ 2 files"
   const a = splitAttach(text);
   return a.text.trim() + (a.files.length ? `${a.text.trim() ? " " : ""}+ ${a.files.length} file${a.files.length > 1 ? "s" : ""}` : "");
@@ -1460,7 +1466,8 @@ function handle(e) {
       if (d.outcome === "queued") S.queued = d.queue || S.queued;
       break;
     }
-    case "aside": { const it = [...(t.said || [])].reverse().find((x) => x.outcome === "status" && !x.aside); if (it) { it.aside = d.answer; it.source = d.source; it.seconds = d.seconds; } break; }
+    case "aside": { const it = [...(t.said || [])].reverse().find((x) => x.outcome === "status" && !x.aside && x.asking); if (it) { it.aside = d.answer; it.source = d.source; it.seconds = d.seconds; it.asking = false; } break; }
+    case "work": { const it = [...(t.said || [])].reverse().find((x) => x.outcome === "status"); if (it) { it.files = [...(it.files || []), ...(d.files || [])]; } refreshArtifacts(); break; }   // what the task has made so far (jevh/show_work.py)
     case "say": (t.told = t.told || []).push({ts: e.ts, text: d.text, persona: d.persona, narration: !!d.narration, files: d.files || []}); if ((d.files || []).length) refreshArtifacts(); break;
     case "resuming": t.activity.push({ts: e.ts, kind: "learn", text: `continuing the turn that was cut off at step ${d.step}: ${d.task}`}); break;
     case "steer": t.activity.push({ts: e.ts, kind: "learn", text: `${d.persona}: heard you at step ${d.step} - "${d.text}"`}); break;
@@ -1529,9 +1536,9 @@ function renderQueue() {   // requests sent while a turn runs: they start by the
 function saidHtml(t) {   // what you said while it worked, what became of it, and what the assistant told you meanwhile (say())
   const told = (t.told || []).map((s) => ({...s, told: true}));
   return [...(t.said || []), ...told].sort((a, b) => (a.ts || 0) - (b.ts || 0)).map((s) => {
-    if (s.told) return `<div class="say told${s.narration ? " narr" : ""}"><span class="saywho">${esc(s.persona || "assistant")}</span> <div class="toldtext">${md(s.text)}</div>${(s.files || []).length ? `<div class="toldfiles">${s.files.map((a) => `<a class="artlink" href="#" data-art="${esc(a)}">${ico("file")}${esc(baseName(a))}</a>`).join("")}</div>` : ""}</div>`;
+    if (s.told) return `<div class="say told${s.narration ? " narr" : ""}"><span class="saywho">${esc(s.persona || "assistant")}</span> ${s.text ? `<div class="toldtext">${md(s.text)}</div>` : ""}${sentFiles(s.files)}</div>`;
     const tag = s.outcome === "corrected" && s.replaces ? "swapping the task" : {corrected: "added to the task", queued: "queued for after", status: "quick reply", stopped: "stopped"}[s.outcome] || s.outcome;
-    const reply = s.outcome === "status" ? `<div class="sayrep">${esc(s.aside || s.answer)}${!s.aside && s.asking ? ' <span class="saywait">(the task\'s own answer is coming...)</span>' : ""}</div>` : "";
+    const reply = s.outcome === "status" ? `<div class="sayrep">${esc(s.aside || s.answer)}${s.asking ? ' <span class="saywait">(the task\'s own answer is coming...)</span>' : ""}${sentFiles(s.files)}</div>` : "";
     const sent = splitAttach(s.text);
     return `<div class="say"><span class="saywho">You</span> ${esc(sent.text)}${attachHtml(sent.files, "insay")} <span class="saytag ${esc(s.outcome)}">${esc(tag)}</span>${reply}</div>`;
   }).join("");
@@ -2227,7 +2234,7 @@ async function refreshArtifacts() {
   if (S.tab === "artifacts") renderArtifacts();
 }
 function artListHtml(sel) {
-  return S.arts.map((a) => `<div class="art ${a.path === sel.path ? "on" : ""}" data-path="${esc(a.path)}"><div class="n">${esc(a.name)}</div>
+  return S.arts.map((a) => `<div class="art ${a.path === sel.path ? "on" : ""}" data-path="${esc(a.path)}"><div class="n">${esc(a.name)}${a.draft ? ' <span class="kv">draft</span>' : ""}</div>
     <div class="m">${sizeOf(a.bytes)} | ${new Date(a.mtime * 1000).toLocaleTimeString()}</div></div>`).join("");
 }
 const sizeOf = (n) => n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : n < 1024 ** 3 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`;
@@ -3517,7 +3524,10 @@ $("log").addEventListener("click", async (ev) => {
   const opt = ev.target.closest("button[data-q]");
   if (opt) { try { await api("/api/answer", {method: "POST", body: JSON.stringify({id: opt.dataset.q, answer: opt.dataset.a})}); } catch (e) { alert(e.message); } return; }
   const a = ev.target.closest("a[data-art]");
-  if (a) { ev.preventDefault(); S.artSel = a.dataset.art; openPanel("artifacts"); return; }
+  if (a) {
+    if (a.target && !(S.arts || []).some((x) => x.path === a.dataset.art || x.name === baseName(a.dataset.art))) return;   // (not listed: the link opens it)
+    ev.preventDefault(); S.artSel = a.dataset.art; openPanel("artifacts"); return;
+  }
   const fl = ev.target.closest("button[data-flagturn]");
   if (fl) { openFlag(Number(fl.dataset.flagturn)); return; }
   const m = ev.target.closest(".msg.assistant");

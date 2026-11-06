@@ -238,6 +238,10 @@ interject:
   enabled: true
   classify: true         # Jev tells a question and a swap; false: every message without a command is just added to the prompt
   redirect: true         # a correction cuts the model's reply in flight; false: it waits for the next step
+  show_work: true        # a question about progress is answered with the files made so far and a picture of the browser page
+  show_files: 4          # at most this many per answer
+  ask_worker: true       # the worker hears the question too (it interrupts nothing) and sends its work with its next step
+  worker_wait: 45        # seconds it gets before the task's model answers on the side instead (below)
   aside_model: true      # a question about progress is also answered by the task's own model
   aside_context: digest  # what that quick reply is given: digest (the task and its last steps) | full (the worker's whole
                          # conversation: only worth it on a server that shares one prompt cache between requests, vLLM)

@@ -161,6 +161,7 @@ class Hub:
     def _adopt(self, harness) -> None:
         harness.browser_dock = True   # a watched browser shows in the Browser panel, not a window
         harness.devices = self.devices
+        harness.live_picture = lambda: self.dock.frame()   # "how's it going?" answered with the page it is on (jevh/show_work.py)
 
     def _device_env(self) -> dict:
         """What a device's browser and desktop tools need to know of this hub's settings (never a key: a device's Jev
@@ -1662,13 +1663,13 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
     @app.get("/api/artifacts")
     def artifacts() -> list[dict]:
         d = hub.harness.artifacts
-        if not d.exists():
-            return []
-        files = sorted((p for p in d.iterdir() if p.is_file() and not p.name.startswith(".")),
+        # (what an update showed while the task ran is a snapshot, kept apart from the store: jevh/show_work.py)
+        drafts = [p for p in (Path(hub.harness.session_dir) / "updates").glob("*/*") if p.is_file()]
+        files = sorted([*(p for p in d.iterdir() if p.is_file() and not p.name.startswith(".")), *drafts] if d.exists() else drafts,
                        key=lambda p: p.stat().st_mtime, reverse=True)
         sessions = hub.harness.cfg.workspace / "sessions"
         return [{"path": str(p), "name": p.name, "bytes": p.stat().st_size, "mtime": p.stat().st_mtime,
-                 "type": mimetypes.guess_type(p.name)[0] or "application/octet-stream",
+                 "type": mimetypes.guess_type(p.name)[0] or "application/octet-stream", "draft": p.parent != d,
                  **preview.describe(token, sessions, p)} for p in files]
 
     @app.get("/api/file")

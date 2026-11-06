@@ -378,7 +378,7 @@ def test_a_correction_reaches_the_running_task_and_becomes_part_of_its_request(c
 
 
 def test_a_status_question_is_answered_without_touching_the_task(cfg):
-    cfg.raw = {**cfg.raw, "interject": {"aside_model": False}}
+    cfg.raw = {**cfg.raw, "interject": {"aside_model": False, "ask_worker": False}}
     events = []
     h, llm, _ = harness(cfg, [SLEEPY, py("final('done')")], {"how is it going?": "status"}, events=events)
     t, out = run_turn(h)
@@ -393,6 +393,7 @@ def test_a_status_question_is_answered_without_touching_the_task(cfg):
 
 
 def test_the_quick_reply_comes_from_the_tasks_model_on_a_digest(cfg):
+    cfg.raw = {**cfg.raw, "interject": {"ask_worker": False}}
     events = []
     h, llm, _ = harness(cfg, [SLEEPY, py("final('done')")], {"how is it going?": "status"}, model=Smart,
                         events=events)
@@ -413,7 +414,7 @@ def test_the_quick_reply_comes_from_the_tasks_model_on_a_digest(cfg):
 
 
 def test_the_full_quick_reply_shares_the_workers_own_prompt(cfg):
-    cfg.raw = {**cfg.raw, "interject": {"aside_context": "full"}}
+    cfg.raw = {**cfg.raw, "interject": {"aside_context": "full", "ask_worker": False}}
     events = []
     h, llm, _ = harness(cfg, [SLEEPY, py("final('done')")], {"how is it going?": "status"}, model=Smart,
                         events=events)
