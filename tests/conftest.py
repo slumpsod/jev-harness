@@ -13,6 +13,9 @@ os.environ["JEVH_NO_LOCAL_CONFIG"] = "1"
 # ...and offline: a real Nango key must not reach a server (without config.local.yaml, the cloud) from a test
 for _var in ("NANGO_SECRET_KEY", "JEVH_NANGO_URL", "JEVH_NANGO_WRITES", "JEVH_HOME"):
     os.environ.pop(_var, None)
+# ...and without the user's home folder (~/.jevh: their config.yaml, personas, skills): a home of no one's, which does not
+# exist, so it is not used (an existing ~/.jevh with jev.mode: light failed test_local_config_is_laid_over_the_shared_one)
+os.environ["JEVH_HOME"] = os.path.join(tempfile.mkdtemp(prefix="jevh-home-test-"), "none")
 # ...and the key/URL nango.start() saves go to a folder of their own, never the real workspace's
 os.environ["JEVH_NANGO_DIR"] = tempfile.mkdtemp(prefix="jevh-nango-test-")
 

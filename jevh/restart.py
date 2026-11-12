@@ -100,6 +100,13 @@ def _alive(pid: int) -> bool:
                 return False
     except (OSError, IndexError):
         pass
+    if sys.platform == "darwin":   # (macOS) no /proc: ps names a zombie's state Z (an exited pid prints nothing)
+        try:
+            st = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5).stdout
+            if st.strip().startswith("Z"):
+                return False
+        except (OSError, subprocess.SubprocessError):
+            pass
     try:
         os.kill(pid, 0)
     except ProcessLookupError:

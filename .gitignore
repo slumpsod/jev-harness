@@ -17,3 +17,6 @@ evals/desktop_fixture/jevlab.exe
 
 # the Laya checkpoint for openjev/laya_bridge.py (~850 MB; see openjev/README.md "A smaller Jev")
 openjev/models/
+
+# the light Jev launchers' logs (openjev/start_light.sh, mac/install_autostart.sh)
+openjev/logs/

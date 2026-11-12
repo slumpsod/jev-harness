@@ -258,8 +258,8 @@ def test_a_resumed_task_that_stops_again_can_be_resumed_from_where_it_got_to(cfg
 
 def test_background_jobs(tmp_path):
     with Repl(tmp_path / "wd", tmp_path / "arts") as r:
-        out = r.run("import sys\n"
-                    "j = start_job(f'{sys.executable} -c \"import time; print(41 + 1); time.sleep(0.5)\"')\n"
+        out = r.run("import subprocess, sys\n"   # (quoted: a Python under a path with spaces, e.g. ~/Library/Application Support)
+                    "j = start_job(f'{subprocess.list2cmdline([sys.executable])} -c \"import time; print(41 + 1); time.sleep(0.5)\"')\n"
                     "print(job_status(j)['running'])\n"
                     "res = job_wait(j, timeout=20)\n"
                     "print(res['running'], res['code'], res['out'].strip())")

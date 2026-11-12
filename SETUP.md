@@ -65,6 +65,26 @@ jevh dashboard                      # the dashboard: http://127.0.0.1:8740/
 Browser check: `jevh -c "open news.ycombinator.com in the browser and tell me the top story"`.
 To watch the browser work, type `/watch` in the CLI chat (or tick "Watch browser" in the dashboard).
 
+## On a Mac: Strata, always on, Telegram, the desktop tool (`mac/`)
+
+Scripts for a Mac that serves its own worker model and stays on. Each says at its top what it does; none is needed for the
+basic setup above.
+
+| Script | What it does |
+|---|---|
+| `mac/setup_strata_mlx.sh` | [strata-mlx](https://github.com/yibie/strata-mlx) (Qwen3.8-Flash-Next on MLX) driven by Strata's own server: downloads the model (checked against Strata's pinned SHA-256), the draft head and the tokenizer, writes the server's config. Default model: the ISTA-DASLab Coder (58 GB; fits a 64 GB Mac whole). |
+| `mac/start_strata.sh` | starts it: the OpenAI API on `http://127.0.0.1:8083/v1` (a `strata` provider in your config, as on the PC) |
+| `mac/bench_strata.py`, `mac/long_context.py` | decode and prefill speeds through the API; how long a prompt it takes, with a recall check and memory/swap watched |
+| `openjev/start_light.sh` | light Jev (the Laya bridge on the CPU and the adapter): `start_laya.bat` + `start_systemone.bat` for a Mac or Linux |
+| `mac/install_autostart.sh` | LaunchAgents: Strata, light Jev, the dashboard, a keep-awake (`caffeinate`), a watchdog that restarts what stops answering, and the Telegram bridge when it is configured. Run again after moving the folder; `--remove` takes them away. |
+| `mac/connect_phone.sh` | the dashboard on your tailnet (`tailscale serve`) and a one-time sign-up link for your phone |
+| `mac/telegram_bridge.py` | chat with the assistant from Telegram (the dashboard's API: same conversation, questions as buttons, files), only from the chats you allow; sends the results of cron jobs and fixed-text reminders (`~/.jevh/reminders.json`). Settings: `~/.jevh/telegram.env` (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_CHATS`). |
+| `mac/run_as_agent.sh` | runs a command as a one-off LaunchAgent, so macOS applies the Python's own permissions (the desktop tool's bench) |
+
+The desktop tool on a Mac needs **Accessibility** permission for the Python that runs the harness (and **Screen
+Recording** for `desktop.look()`): System Settings > Privacy & Security, add the file the tool names when it stops, then
+restart the dashboard. See [docs/architecture/19-desktop.md](docs/architecture/19-desktop.md#on-macos).
+
 ## Connected accounts (Nango)
 
 The `nango` tool lets the assistants use your own accounts (email, calendar, Drive, GitHub, Slack, Notion,
