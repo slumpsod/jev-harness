@@ -51,6 +51,7 @@ python evals/bench/browser_dock_e2e.py   # full turns, live models: the bench si
 python evals/bench/look_at.py          # look_at(): full turns, live models, about a scanned form, an image-only PDF, a receipt photo, a screenshot, and lookalikes that must not use vision (text PDF, CSV); old (no look_at) vs new, each in a throwaway venv that blocks installs; counts OCR tries and install attempts (--holdout, --part direct, --offline)
 python evals/bench/look_at_dashboard.py   # files from the chat end to end: the real dashboard on a free port, headless Chromium clicks the attach button (desktop and 390 px), the live worker answers from the picture; screenshots saved
 python evals/bench/desktop_tasks.py --arm both --repeat 2   # desktop tool, 18 tasks on real Windows apps, old harness vs this one (drives the mouse and keyboard: don't use the machine)
+mac/run_as_agent.sh .venv/bin/python evals/bench/desktop_mac.py   # desktop tool on macOS: TextEdit and Calculator, tool calls and full turns, 3 repeats (drives the mouse and keyboard)
 python evals/desktop_cases.py          # Jev's choice of control / done / gate on saved windows (--capture first; --holdout, --offline)
 python evals/newsroom_cases.py         # Newsroom (run 2026-10-09, below target on the tool pick and routing): Jev offers the tool for "keep an eye on..." and not for one-off lookups; routing old vs new; the `about` alert (--holdout, --offline, --runs, --export/--labelled)
 python evals/bench/newsroom.py         # Newsroom end to end (run 2026-10-09): real feeds, full turns old vs new, the dashboard path (--stage sources|turns|dashboard, --arm auto|both, --reps; no desktop tool in its workers; run with Nango off)
@@ -774,7 +775,7 @@ missed pick costs one `help(name)`, not the capability. The Inspector shows the 
     `NANGO_SECRET_KEY` (or `workspace/nango/secret_key`), like any other key the harness runs with.
   - Tool pick (`tool_cases.py`, live on semif): all 10 account requests scored >= 0.99 (a draft email 0.87),
     everything else <= 0.25 except "how do I use the Gmail API from Python" (1.00, a needless guide).
-- **desktop** (Windows): the browser's design for the apps on the user's own computer, through UI Automation
+- **desktop** (Windows, and macOS: [On macOS](docs/architecture/19-desktop.md#on-macos)): the browser's design for the apps on the user's own computer, through UI Automation
   (`jevh/tools/desktop.py`, `_winui.py`; architecture: [docs/architecture/19-desktop.md](docs/architecture/19-desktop.md)).
   Built after session `20261008-093548-5045`, where a worker with no desktop tool spent 37 steps writing raw `comtypes` code to
   list the open windows, 17 to press Ctrl+N, redid the setup every turn, and Jev took no part. Now the worker says

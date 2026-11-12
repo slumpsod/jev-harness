@@ -59,7 +59,8 @@ PSEUDO = {"scroll": "scroll down in the window to reveal more controls"}
 PATTERN_FIRST = {"tab", "list item", "radio", "checkbox", "tree item", "dropdown"}   # acted on through UIA, not the mouse
 NAV_KINDS = ("tab", "menu item", "tree item", "list item", "link", "button")
 DONE_AFTER_ACTING = 0.7   # Jev's "fully achieved" after at least one action
-BROWSERS = {"chrome", "msedge", "brave", "firefox", "vivaldi", "opera", "arc"}
+BROWSERS = {"chrome", "msedge", "brave", "firefox", "vivaldi", "opera", "arc",
+            "google chrome", "microsoft edge", "brave browser", "safari", "chromium"}   # (the second line: macOS app names)
 HELPERS = {"TextInputHost", "cua-driver", "NVIDIA Overlay", "SearchHost", "ShellExperienceHost", "StartMenuExperienceHost"}
 POPUP_CLASSES = ("#32768", "ComboLBox", "Chrome_WidgetWin", "Xaml_WindowedPopupClass", "DropDown")
 
@@ -67,12 +68,20 @@ POPUP_CLASSES = ("#32768", "ComboLBox", "Chrome_WidgetWin", "Xaml_WindowedPopupC
 IRREVERSIBLE = re.compile(r"\b(send|post|publish|delete|remove|erase|wipe|format|uninstall|empty (the )?recycle|shut ?down|"
                           r"restart|sign out|log ?out|don'?t save|discard|overwrite|replace all|purchase|buy|pay|transfer|"
                           r"donate|subscribe|submit order|place order|close all|quit)\b", re.I)
-RISKY_KEYS = {"alt+f4", "ctrl+w", "ctrl+q", "ctrl+shift+delete", "shift+delete", "win+l", "ctrl+alt+delete"}
+RISKY_KEYS = {"alt+f4", "ctrl+w", "ctrl+q", "ctrl+shift+delete", "shift+delete", "win+l", "ctrl+alt+delete",
+              # (macOS: Cmd closes and quits; Cmd+Delete moves to the Trash; Control+Cmd+Q locks the screen)
+              "cmd+w", "cmd+q", "cmd+option+w", "cmd+alt+w", "cmd+delete", "cmd+backspace", "cmd+shift+delete",
+              "cmd+option+esc", "cmd+alt+esc", "cmd+option+escape", "control+cmd+q", "ctrl+cmd+q"}
 KEY_NAMES = r"enter|return|escape|esc|tab|backspace|delete|space|f\d{1,2}"
 KEY_GOAL = re.compile(r"^\s*(?:press|hit|use)\s+(?:the\s+)?(?:keys?\s+|keyboard shortcut\s+|shortcut\s+)?"
                       r"((?:(?:ctrl|control|shift|alt|win|cmd)\s*\+\s*)+[\w\[\]/,.;'\`=-]+|"
                       r"(?:" + KEY_NAMES + r")(?!\s*(?:button|link|menu|item|tab\b)))\s*(?:key\b)?", re.I)
 OPEN_GOAL = re.compile(r"^\s*(?:open|launch|start|run)\s+(?:the\s+)?(?:windows\s+)?(.{2,40}?)(?:\s+(?:app|application|program))?\s*\.?$", re.I)
+MAC_APPS = {"notepad": "TextEdit", "text editor": "TextEdit", "calculator": "Calculator", "calc": "Calculator",
+            "paint": "Preview", "file explorer": "Finder", "explorer": "Finder", "files": "Finder",
+            "settings": "System Settings", "system preferences": "System Settings", "task manager": "Activity Monitor",
+            "command prompt": "Terminal", "cmd": "Terminal", "powershell": "Terminal", "terminal": "Terminal",
+            "chrome": "Google Chrome", "edge": "Microsoft Edge", "mail": "Mail", "calendar": "Calendar", "notes": "Notes"}
 KNOWN_APPS = {"notepad": "notepad", "calculator": "calc", "calc": "calc", "paint": "mspaint", "file explorer": "explorer",
               "explorer": "explorer", "settings": "ms-settings:", "task manager": "taskmgr", "command prompt": "cmd",
               "cmd": "cmd", "powershell": "powershell", "wordpad": "write", "snipping tool": "snippingtool",
@@ -156,6 +165,9 @@ Q_MATCH = "Which window or browser tab best matches `question`?"
 def _backend(ui):
     if ui is not None:
         return ui
+    if sys.platform == "darwin":   # the same methods over the macOS Accessibility API (jevh/tools/_macui.py)
+        from jevh.tools._macui import MacUI
+        return MacUI()
     from jevh.tools._winui import WinUI
     return WinUI()
 
@@ -468,12 +480,15 @@ class Session:
             return {"status": "no_window", "note": f"no window matches {window!r}", "windows": [window_line(x) for x in self.windows()]}
         ok = self.ui.focus(w["id"])
         return {"status": "done" if ok else "needs_user", "window": window_line({**w, "foreground": ok}),
-                "note": "" if ok else "Windows would not bring it to the front (another program holds the focus)"}
+                "note": "" if ok else "the system would not bring it to the front (another program holds the focus)"}
 
     def open(self, app: str, wait: float = 10.0) -> dict:
         """Start an app by name ('notepad', 'calculator', a path, 'ms-settings:') and wait for its new window."""
         before = {w["id"] for w in self.windows()}
-        target = KNOWN_APPS.get(app.strip().lower()) or (app if os.path.exists(app) or ":" in app else shutil.which(app) or app)
+        if sys.platform == "darwin":   # an app name for `open -a` (Windows names map to the Mac's own apps)
+            target = MAC_APPS.get(app.strip().lower(), app)
+        else:
+            target = KNOWN_APPS.get(app.strip().lower()) or (app if os.path.exists(app) or ":" in app else shutil.which(app) or app)
         try:
             self.ui.open(target)
         except OSError as e:

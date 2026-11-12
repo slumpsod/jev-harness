@@ -1,6 +1,7 @@
 # 19 · The desktop tool
 
-`desktop` lets a worker operate apps on the user's own Windows computer: list what is open, start an app, click,
+`desktop` lets a worker operate apps on the user's own computer (Windows, and macOS since 2026-11-12: see
+[On macOS](#on-macos)): list what is open, start an app, click,
 type, press shortcuts, handle dialogs, read what a window shows. It is the `browser` tool's design (the worker states one
 outcome, Jev picks every control) moved from Playwright to UI Automation, so it reaches native apps, Electron apps (the
 Claude app, Telegram, LM Studio) and browser windows from outside.
@@ -114,10 +115,37 @@ python evals/bench/desktop_tasks.py --arm both --repeat 3    # full turns, befor
 
 The bench drives the mouse and keyboard while it runs.
 
+## On macOS
+
+`jevh/tools/_macui.py` is the same dozen methods over the Accessibility API (AXUIElement), Quartz events and AppKit;
+`desktop._backend` picks it on a Mac, and nothing in `desktop.py`'s decisions changed. It hands the tool the shapes it knows:
+
+- a window's id is its CGWindowID; `exe` is the app's name, `cls` the window's AX subrole; a dialog window (AXDialog) is owned
+  by the app's main window. Sheets are children of their window, so they are read with it; an open menu (a pop-up's list, a
+  context menu) belongs to the app and is read with the front window; the menu bar's top items (File, Edit, Format...) are
+  offered as menu items, and a click opens the real menu, which the next look reads.
+- each element carries the UI Automation control type of its nearest Windows equivalent (`ROLE_CT`, `role_ct`): AXButton is
+  Button, AXTextField Edit, AXTextArea Document, AXPopUpButton ComboBox, a radio button in a tab group TabItem, a switch a
+  CheckBox. So `kind_of`, `build_elements` and Jev's questions see a Mac window as they see a Windows one.
+- "patterns" are AX actions: invoke and toggle are AXPress, select is AXSelected (AXPress for tabs and radios), expand is
+  AXShowMenu or AXPress on a pop-up, a value is a settable AXValue. Keys and the mouse are Quartz events at the HID level.
+- `ctrl` in a combo is Command (`ctrl+a` selects all, as the tool's own read-back expects); `control` is the Control key,
+  `alt`/`option` is Option. `ctrl+end`/`ctrl+home` are Cmd+Down/Up. Cmd+Q, Cmd+W and Cmd+Delete are in `RISKY_KEYS`.
+- `open("notepad")` starts TextEdit (`MAC_APPS` maps the Windows names to the Mac's apps); anything else goes to `open -a`.
+- Chromium and Electron build their tree when asked: the backend sets AXManualAccessibility / AXEnhancedUserInterface on
+  the app once, and reads again if the first look is nearly empty.
+- **Permissions.** The Python that runs the worker needs Accessibility (System Settings > Privacy & Security), and Screen
+  Recording for `look()`. Without Accessibility the tool raises `ToolUnavailable` naming the exact file to add. macOS gives a
+  program started from an app (Terminal, an IDE) that app's permission; the dashboard started by launchd
+  (`mac/install_autostart.sh`) has the Python's own, and `mac/run_as_agent.sh` runs a bench the same way.
+
+Measured: `python evals/bench/desktop_mac.py` (TextEdit and Calculator, tool calls and full turns, truth read through
+AppleScript and the AX tree). Offline: `tests/test_macui.py` (key combos, the role map, the kinds a Mac element gets).
+UNVERIFIED until that bench has been run on a Mac with the permission given; see the commit that added it.
+
 ## Limits (known, not fixed)
 
-- Windows only (UI Automation). `jevh/tools/_winui.py` is the only Windows-specific file; macOS (AX API) and Linux (AT-SPI)
-  backends would implement the same dozen methods.
+- Windows (UI Automation) and macOS (Accessibility). A Linux backend (AT-SPI) would implement the same dozen methods.
 - Apps that expose no accessibility tree (games, some canvas apps) show no controls; `look()` (the worker's own model on a
   screenshot) and `key()` are what is left. Chromium and Electron build their tree when the first client asks, so the first
   read of such a window is retried.

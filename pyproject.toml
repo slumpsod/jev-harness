@@ -9,7 +9,9 @@ dependencies = ["pyyaml", "rich"]
 claude = ["anthropic"]
 web = ["fastapi", "uvicorn", "websockets", "pymupdf", "pillow"]   # (websockets: devices connect to the dashboard; pymupdf, pillow: look_at() shows a PDF's pages or a photo to the model)
 browser = ["playwright"]   # then: python -m playwright install chromium
-desktop = ["comtypes; sys_platform == 'win32'", "pillow"]   # the desktop tool (Windows UI Automation)
+desktop = ["comtypes; sys_platform == 'win32'", "pillow",   # the desktop tool: Windows UI Automation,
+           "pyobjc-framework-ApplicationServices; sys_platform == 'darwin'",   # and the macOS Accessibility API
+           "pyobjc-framework-Quartz; sys_platform == 'darwin'", "pyobjc-framework-Cocoa; sys_platform == 'darwin'"]
 device = ["websockets", "pillow"]   # let a hub's assistant use this computer: jevh device (docs/devices.md)
 app = ["fastapi", "uvicorn", "websockets", "pymupdf", "pywebview", "pystray", "pillow", "numpy"]   # jevh app: the window, tray icon and orb
 dev = ["pytest", "httpx", "numpy", "pillow"]   # (numpy, pillow: the orb's pictures, tests/test_orb.py)

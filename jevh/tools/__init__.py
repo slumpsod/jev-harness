@@ -75,7 +75,7 @@ imported: use it, don't start Playwright/Selenium yourself.
         "Calculator, File Explorer, Windows Settings, an installer, or any program the user names, even an unfamiliar one - "
         "click its buttons, type in it, send a message in it, press its keyboard shortcuts (Ctrl+N), close its dialogs, "
         "list which apps are open",
-        """desktop (Windows apps through UI Automation; you state outcomes, Jev picks the window and each control in
+        """desktop (apps on this computer: Windows through UI Automation, macOS through Accessibility; you state outcomes, Jev picks the window and each control in
 ~1s). It is already imported: use it, don't write ctypes/comtypes/pyautogui code and don't desktop.look() first.
 - Start with what you need: desktop.windows() (what is open, front first; tabs=True adds browser tabs;
   `parked` = off-screen) or desktop.where("the claude code tab") (Jev picks the window/tab); desktop.open("notepad")
@@ -209,8 +209,10 @@ comfy.seed(); paths = comfy.run(wf) -> saved artifacts. comfy.workflows() lists 
 # missing with the command that fixes it; a tool that is called anyway says so (ToolUnavailable).
 NEEDS: dict[str, list[tuple[str, str]]] = {   # tool -> [(module, pip package)]
     "browser": [("playwright", "playwright")],
-    "desktop": [("comtypes", "comtypes"), ("PIL", "pillow")],   # (Windows only: on other systems it says so itself)
+    "desktop": [("comtypes", "comtypes"), ("PIL", "pillow")],   # (Windows; macOS: NEEDS_MAC; elsewhere it says so itself)
 }
+NEEDS_MAC = {"desktop": [("ApplicationServices", "pyobjc-framework-ApplicationServices"), ("Quartz", "pyobjc-framework-Quartz"),
+                         ("AppKit", "pyobjc-framework-Cocoa"), ("PIL", "pillow")]}
 
 
 class ToolUnavailable(RuntimeError):
@@ -221,10 +223,10 @@ def missing(tool: str) -> list[str]:
     """The pip packages `tool` needs that this interpreter can't import."""
     import importlib.util
     import sys
-    if tool == "desktop" and sys.platform != "win32":
+    if tool == "desktop" and sys.platform not in ("win32", "darwin"):
         return []
     out = []
-    for module, package in NEEDS.get(tool, []):
+    for module, package in (NEEDS_MAC.get(tool) if sys.platform == "darwin" and tool in NEEDS_MAC else NEEDS.get(tool, [])):
         try:
             found = importlib.util.find_spec(module) is not None
         except (ImportError, ValueError):
