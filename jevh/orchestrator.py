@@ -45,7 +45,7 @@ from .notebook import Notebook
 from . import newsroom
 from .review import TASK_DIR, Reviewer
 from .skills import load_roster, parse_skill
-from .tiers import Tiers
+from .tiers import Tiers, seats, shortlist
 from . import training
 from .tools import TOOLS, tool_problems
 from .tools import nango
@@ -463,6 +463,11 @@ class Harness:
                 follows, cont, rep = self._safe("follow_up", lambda: self.jev.follow_up(message, recent),
                                                 (False, None, None))
                 route.follows, route.continues, route.replies = follows, cont, rep
+        elif lightmod.no_jev(self.jev.light) and recent and self.current in self.personas:
+            # no Jev: the task's model would answer this as a call beside its own conversation, and on a one-slot server
+            # (Strata) that costs the follow-up the cache of everything said so far. The session's assistant carries on
+            route = RouteDecision(self.current, 1.0, {}, None, "no Jev: a follow-up stays with the session's assistant")
+            route.follows = True
         else:
             first, back = self._persona_shelves()
             docs = self.tiers.persona_docs(back, self.roster) if back else None
@@ -1155,6 +1160,22 @@ class Harness:
         except Exception as e:  # noqa: BLE001 - bookkeeping must never cost a task
             self.on_event("tiers_error", {"error": f"{type(e).__name__}: {e}"[:300]})
 
+    def _skill_index(self, task: Task, persona: Persona, roster: dict, shelves) -> list:
+        """No Jev: the skills listed in the worker's prompt for it to choose from - the ones Jev would have read (the first
+        tier and the second-tier ones sharing a word with the request), at most limits.tier_seats. A chat persona has no
+        REPL to read one with: none."""
+        if not persona.code:
+            return []
+        n = self.cfg.lim("tier_seats")
+        if shelves is None:
+            offered = {s.name: s.description for s in roster.values() if persona.offered_skill(s)}
+            names = seats(task.jev_text, offered, {}, n)
+        else:
+            first, second = shelves
+            names = seats(task.jev_text, {k: roster[k].description for k in first if k in roster},
+                          {k: roster[k].description for k in second if k in roster}, n)
+        return [roster[k] for k in names if k in roster]
+
     def reload_personas(self) -> None:
         """Pick up personas the forge created, approved or deleted (the hand-written ones are untouched,
         so changes made to them in memory stay), and the ownership it gave learned skills."""
@@ -1179,8 +1200,13 @@ class Harness:
         # skill, and a skill picked from the old roster but deleted meanwhile raised a KeyError that ended the turn
         roster = self.roster
         shelves = self._skill_shelves(persona, roster)
-        skills = self._safe("skills", lambda: self.jev.pick_skills(task.jev_text, persona, roster, shelves),
-                            SkillDecision([]))
+        no_jev = lightmod.no_jev(self.jev.light)
+        index: list = []   # no Jev: the skills the worker may read, listed in its prompt (it picks one itself)
+        if no_jev:
+            skills, index = SkillDecision([]), self._skill_index(task, persona, roster, shelves)
+        else:
+            skills = self._safe("skills", lambda: self.jev.pick_skills(task.jev_text, persona, roster, shelves),
+                                SkillDecision([]))
         self.on_event("skills", {"task": task, "decision": skills})
         self._note_use(persona, skills)
         candidates = self.memory.candidates(persona.name, self.cfg.lim("memory_candidates_own"),
@@ -1190,11 +1216,15 @@ class Harness:
         if task.history:  # those turns are already in the conversation itself
             said = [f"User: {h[0]}\n" for h in task.history]
             candidates = [c for c in candidates if not any(s in c for s in said)]
-        mem = self._safe("memory", lambda: self.jev.gate_context(task.jev_text, candidates),
-                         MemoryDecision([], []))
+        if no_jev:   # the snippets sharing the most words with the request; recall() finds the rest
+            near = shortlist(task.jev_text, {str(i): c for i, c in enumerate(candidates)}, self.cfg.lim("max_memory_chunks"))
+            mem = MemoryDecision([candidates[int(i)] for i in near], [])
+        else:
+            mem = self._safe("memory", lambda: self.jev.gate_context(task.jev_text, candidates),
+                             MemoryDecision([], []))
         self.on_event("memory", {"task": task, "decision": mem, "candidates": len(candidates)})
         collab = CollabDecision([], {})
-        if allow_collab and persona.code:
+        if allow_collab and persona.code and self.cfg.lim("collab_suggest") and not no_jev:
             collab = self._safe("collab", lambda: self.jev.collab(task.jev_text, persona, self._persona_shelves(persona.name)[0]), collab)
             self.on_event("collab", {"task": task, "decision": collab})
         requestable = {n: p.description for n, p in self.personas.items()
@@ -1211,11 +1241,15 @@ class Harness:
         if "devices" in persona.tools:   # (said with the guide or, when Jev did not pick it, with its pointer line)
             notes["devices"] = self._devices_note()
         where = self._where_note("devices" in persona.tools)
+        servers = self._mcp_servers_for(persona)
         system = build_system(persona, picked, requestable, collab.suggested, tools.tools,
-                              [catalog[k] for k in tools.mcp if k in catalog], tool_notes=notes, where=where)
+                              [catalog[k] for k in tools.mcp if k in catalog], tool_notes=notes, where=where,
+                              skill_index=index, mcp_servers=servers)
         ctx = {"request": task.text, "memory": mem.kept, "inputs": task.inputs,
-               "skills": {s.name: s.body for s in picked}}
+               "skills": {s.name: s.body for s in [*picked, *index]}}
         env = dict(self.tool_env)   # (the REPL gets these; the process environment is left alone)
+        if no_jev and "JEVH_TOOLS_JEV" not in os.environ and not self.cfg.tools.get("tools_jev"):
+            env["JEVH_TOOLS_JEV"] = "worker"   # the REPL tools' picks go to the task's model (tools/_pick.py HostJev)
         if self.training is not None:
             env[training.ENV_TURN] = str(self._where()["turn"])
         if "browser" in persona.tools:
@@ -1248,7 +1282,7 @@ class Harness:
         if getattr(llm, "native_tools", False):   # acting is a `python` tool call, not a fenced block
             system = build_system(persona, picked, requestable, collab.suggested, tools.tools,
                                   [catalog[k] for k in tools.mcp if k in catalog], native=True, tool_notes=notes,
-                                  where=where)
+                                  where=where, skill_index=index, mcp_servers=servers)
         handles = Handles(self._start_request, task, goal, requestable)
         handlers = {
             "llm_query": lambda prompt, data=None: llm.chat([{"role": "user", "content": (
@@ -1260,6 +1294,7 @@ class Harness:
             "request_async": lambda to, text, inputs=None: handles.start(to, text, inputs),
             "wait": lambda h, timeout=None: handles.wait(h, timeout),
             "mcp": lambda key, arguments: self._mcp_call(persona, key, arguments),
+            "mcp_find": lambda query, server=None, n=8: self._mcp_find(persona, query, server, n),
             "recall": lambda query, k=5: self._recall(query, k),
             "remember": lambda fact: self.learner.remember(str(fact), f"{self.session}/{persona.name}"),
             "ask_user": lambda question, options=None, secret=False: self._ask_user(task, persona, question,
@@ -1465,6 +1500,12 @@ class Harness:
         if not own and not mcp:
             return ToolDecision([])
         fallback = ToolDecision(list(own))  # Jev down: all guides (capability beats a lean prompt)
+        if lightmod.no_jev(self.jev.light):   # every guide, and the MCP tools of a server the request names, by words
+            named = [srv for srv in dict.fromkeys(k.partition(".")[0] for k in mcp)
+                     if re.search(rf"\b{re.escape(srv)}\b", task.jev_text, re.I)]
+            near = shortlist(task.jev_text, {k: f"{k} {d}" for k, d in mcp.items() if k.partition(".")[0] in named},
+                             self.cfg.lim("max_mcp_tools"))
+            return ToolDecision(list(own), mcp=near)
         servers = self.mcp.about() if mcp else None
         return self._safe("tools", lambda: self.jev.pick_tools(task.jev_text, own, mcp, servers), fallback)
 
@@ -1622,6 +1663,23 @@ class Harness:
                                        backups=backups, review=review,
                                        files_from=last if DELIVERABLE.search(last) else None)
         return check
+
+    def _mcp_servers_for(self, persona: Persona) -> list[str]:
+        """The MCP servers this persona may call tools of (mcp_find() lists their tools)."""
+        if not (persona.code and persona.mcp and self.mcp):
+            return []
+        keys = [k for k in self.mcp.catalog() if persona.allows_mcp(k)]   # (started already: _pick_tools read it)
+        return list(dict.fromkeys(k.partition(".")[0] for k in keys))
+
+    def _mcp_find(self, persona: Persona, query: str, server: str | None = None, n: int = 8) -> list[str]:
+        """mcp_find() in the REPL: the MCP tools this persona may call that share the most words with `query`, as
+        signatures with their descriptions (one server's only, when `server` is given)."""
+        cat = {k: t for k, t in self.mcp.catalog().items() if persona.allows_mcp(k)
+               and (not server or k.partition(".")[0] == server)}
+        near = shortlist(str(query), {k: f"{k.replace('.', ' ')} {t.description}" for k, t in cat.items()}, int(n))
+        if not near and server:   # nothing shares a word: the server's first tools, so the worker sees what is there
+            near = list(cat)[:int(n)]
+        return [f"{cat[k].signature()}: {cat[k].description[:300]}" for k in near]
 
     def _mcp_call(self, persona: Persona, key: str, arguments: dict) -> str:
         if not persona.allows_mcp(key):

@@ -71,7 +71,7 @@ def view(cfg: Config) -> dict[str, Any]:
 
 
 def jev_view(cfg: Config) -> dict[str, str]:
-    """{mode: full|light, checks: worker|off}: light Jev and where its handed-off decisions go (jevh/light.py)."""
+    """{mode: full|light|none, checks: worker|off}: light Jev or none and where its handed-off decisions go (jevh/light.py)."""
     s = light.settings(cfg.jev)
     return {"mode": s["mode"], "checks": s["checks"]}
 
@@ -187,8 +187,8 @@ def _clean_jev(current: dict[str, Any], given: dict[str, Any]) -> dict[str, Any]
     out = {k: v for k, v in current.items() if k in ("mode", "light")}
     if "mode" in given:
         mode = str(given["mode"] or "").strip().lower()
-        if mode not in ("full", "light"):
-            raise SettingsError("Jev: choose full or light")
+        if mode not in ("full", "light", "none"):
+            raise SettingsError("Jev: choose full, light or none")
         out["mode"] = mode
     if "checks" in given:
         checks = str(given["checks"] or "").strip().lower()

@@ -417,11 +417,19 @@ class Jev:
         size = -(-len(names) // groups)                         # balanced round sizes
         keep = max(1, (cap - len(final_extra or {})) // groups)
         finalists: list[str] = []
-        for start in range(0, len(names), size):
-            chunk = names[start:start + size]
-            if len(chunk) == 1:
-                finalists += chunk
-                continue
+        chunks = [names[start:start + size] for start in range(0, len(names), size)]
+        finalists += [c[0] for c in chunks if len(c) == 1]
+        chunks = [c for c in chunks if len(c) > 1]
+        if self.cfg.lim("batch_rounds") and len(chunks) > 1:
+            # every round in one request, as the REPL tools do (tools/_pick.py): one call instead of one per round (live,
+            # training.db 2026-11: memory ranked in 3.4 calls a turn, one MCP server's 270 tools in 18)
+            r = self._ask(f"{step}_round", state, {f"pick{i}": choice(question, {n: options[n] for n in c})
+                                                   for i, c in enumerate(chunks)})
+            for i, c in enumerate(chunks):
+                p = r[f"pick{i}"].probabilities
+                finalists += sorted(c, key=lambda n: -p.get(n, 0.0))[:keep]
+            chunks = []
+        for chunk in chunks:
             r = self._ask(f"{step}_round", state, {"pick": choice(question, {n: options[n] for n in chunk})})
             p = r["pick"].probabilities
             finalists += sorted(chunk, key=lambda n: -p.get(n, 0.0))[:keep]
@@ -436,11 +444,16 @@ class Jev:
         server is for (McpHub.about), so a big catalog can ask about the server first."""
         state = {"latest_request": request}
         scores: dict[str, float] = {}
+        if tools and not self.cfg.lim("tool_gate"):   # every guide goes in (limits.tool_gate: 0, the default)
+            return self._pick_mcp(ToolDecision(list(tools)), request, state, mcp, servers)
         if tools:
             r = self._ask("tools", state, {f"t_{n}": noul({"question": TOOL_Q, "tool": d}) for n, d in tools.items()})
             scores = {n: r[f"t_{n}"].noul for n in tools}
         picked = [n for n in tools if scores.get(n, 0.0) >= self.cfg.t("tool")]
-        dec = ToolDecision(picked, scores)
+        return self._pick_mcp(ToolDecision(picked, scores), request, state, mcp, servers)
+
+    def _pick_mcp(self, dec: ToolDecision, request: str, state: dict, mcp: dict[str, str] | None,
+                  servers: dict[str, str] | None) -> ToolDecision:
         named: list[str] = []
         if mcp and servers and self.cfg.lim("mcp_gate") and len(mcp) >= getattr(self, "choice_max", CHOICE_MAX):
             mcp, named = self._mcp_servers(request, state, mcp, servers)
@@ -517,6 +530,8 @@ class Jev:
         """What a whole conversation is about, for the History tab: probabilities over `categories` (assistant name ->
         description), and the raw response for the caller to meter. Asked outside any turn, so it is not in a turn's
         Jev trace and not counted among its Jev calls."""
+        if light.no_jev(self.light):
+            raise light.Skipped("no Jev: sessions are not sorted")
         r = self.client.ask({"conversation": conversation[:2500]}, {"category": choice(SESSION_Q, categories)})
         return r["category"].probabilities, r
 

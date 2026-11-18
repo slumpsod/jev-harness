@@ -72,6 +72,7 @@ def test_a_finished_answer_survives_a_memory_or_usage_store_that_fails(cfg):
 
 
 def test_fitness_app_pulls_in_dev_and_designer(cfg):
+    cfg.limits["collab_suggest"] = 1   # (off by default since 2026-11-17: evals/bench/jev_trim.py)
     events = []
     scripts = {
         "fitness_coach": [py(

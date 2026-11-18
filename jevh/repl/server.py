@@ -245,6 +245,11 @@ def mcp(tool: str, **arguments) -> str:
     return _call("mcp", tool, arguments)
 
 
+def mcp_find(query: str, server: str | None = None, n: int = 8) -> list:
+    """MCP tools you may call that match `query` (one server's only, with `server`), each with how to call it with mcp()."""
+    return _call("mcp_find", query, server, n)
+
+
 def recall(query: str, k: int = 5) -> list:
     """Search ALL past conversations and remembered facts (not just what you were given);
     Jev keeps the snippets that match. -> ["[date persona] User: ... Assistant: ...", ...]"""
@@ -480,7 +485,7 @@ def final(answer: str | None = None, artifacts: list | None = None, answer_var: 
 G: dict = {"__name__": "__main__", "ctx": {}, "peek": peek, "llm_query": llm_query, "jev": jev,
            "request": request, "request_async": request_async, "wait": wait, "request_all": request_all,
            "save_artifact": save_artifact, "load_artifact": load_artifact,
-           "list_artifacts": list_artifacts, "final": final, "mcp": mcp, "recall": recall,
+           "list_artifacts": list_artifacts, "final": final, "mcp": mcp, "mcp_find": mcp_find, "recall": recall,
            "remember": remember, "ask_user": ask_user, "ask_location": ask_location, "say": say, "start_job": start_job,
            "job_status": job_status,
            "job_wait": job_wait, "report_failure": report_failure, "look_at": look_at}

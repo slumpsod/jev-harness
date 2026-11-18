@@ -569,10 +569,13 @@ def describe_ctx(ctx: dict[str, Any]) -> str:
 def build_system(persona: Persona, skills: list[Skill], requestable: dict[str, str],
                  suggested: list[str], tools: list[str] | None = None,
                  mcp_tools: list | None = None, native: bool = False, tool_notes: dict[str, str] | None = None,
-                 where: str | None = None) -> str:
+                 where: str | None = None, skill_index: list | None = None,
+                 mcp_servers: list[str] | None = None) -> str:
     """`tools`: the tool guides Jev picked for this task; the persona's other tools are still
     importable and named in one line. `mcp_tools`: McpTool objects Jev picked. `tool_notes`: a line of
-    live state after a picked tool's guide (nango: which accounts are connected)."""
+    live state after a picked tool's guide (nango: which accounts are connected). `skill_index`: skills listed by name
+    for the worker to choose from itself (no Jev; their text is in ctx['skills']). `mcp_servers`: the MCP servers whose
+    tools mcp_find() lists."""
     from .tools import TOOLS
     # the date only (not the time), so the prompt - and the local model's prompt cache - holds all day;
     # without it "next week on Tuesday" was searched as tomorrow (live, 2026-09-28)
@@ -616,6 +619,13 @@ def build_system(persona: Persona, skills: list[Skill], requestable: dict[str, s
         if mcp_tools:
             parts.append("## MCP tools (call from the REPL; returns text)\n" + "\n".join(
                 f"- {t.signature()}: {t.description[:300]}" for t in mcp_tools))
+        if mcp_servers:   # (a pick can miss: the worker can look up the tool it needs)
+            parts.append(("More MCP tools" if mcp_tools else "MCP tools") + " on " + ", ".join(mcp_servers)
+                         + ": mcp_find(\"what you need\", server=None) lists matching ones with how to call them.")
+        if skill_index:
+            parts.append("## Skills you can use\nWritten instructions for jobs like some of these. If one fits this "
+                         "request, read it before you start: print(ctx['skills']['<name>']). If none fits, ignore them.\n"
+                         + "\n".join(f"- {s.name}: {s.description}" for s in skill_index))
     if suggested:
         parts.append("Jev (the router) suggests this request likely needs help from: "
                      + ", ".join(suggested) + ". Delegate the parts in their expertise with request().")

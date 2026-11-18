@@ -2957,6 +2957,7 @@ async function refreshStatus() {
   const mine = (st.servers || []).find((s) => s.in_use);   // the harness's own model server, when it is not LM Studio
   dot("pill-lm", mine ? mine.up : st.lmstudio?.up, mine ? `llama.cpp (${mine.name}): ${mine.up ? `${mine.model || "?"}, ${Number(mine.context || 0).toLocaleString()} context` : "down"}`
     : `LM Studio: ${st.lmstudio?.up ? (lmLoaded(st.lmstudio).join(", ") || "nothing loaded") : "down"}`);
+  if (st.jev_mode === "none") dot("pill-jev", true, "Jev: none (the task's model decides)"); else
   dot("pill-jev", st.jev_adapter?.up && st.jev_backend?.up !== false, `Jev: ${st.jev_adapter?.up ? (st.jev_backend ? `${st.jev_backend.name} ${st.jev_backend.up ? "up" : "down"}` : "up") : "down"}`);
   dot("pill-comfy", st.comfyui?.up, `ComfyUI: ${st.comfyui?.up ? "up" : "down"}`);
   // the model the harness runs on: a llama.cpp server when the config puts it there, else LM Studio's
@@ -3126,11 +3127,13 @@ function renderSettings() {
     <div class="card"><h3>Decisions (Jev)</h3>
       <div class="arow"><span>Jev<small>Full: the System One model (semif, on a GPU) makes every decision. Light (experimental):
         a small model that runs on the CPU (Laya) makes the decisions it is good at - routing, skills, tools, memory - and
-        hands off the rest.</small></span>
+        hands off the rest. None (experimental): no Jev at all. The task's model picks the assistant for a new chat and
+        answers the tools' clicks itself, and chooses its skill and memory from what its prompt lists.</small></span>
         <select data-set="jevMode"><option value="full" ${dr.jevMode === "full" ? "selected" : ""}>Full</option>
-        <option value="light" ${dr.jevMode === "light" ? "selected" : ""}>Light (experimental)</option></select></div>
-      ${dr.jevMode === "light" ? `<div class="arow"><span>Its other checks<small>The answer, failure, progress and code-risk
-        checks light Jev hands off. The task's model keeps them on but answers each as a quick question, which is slower
+        <option value="light" ${dr.jevMode === "light" ? "selected" : ""}>Light (experimental)</option>
+        <option value="none" ${dr.jevMode === "none" ? "selected" : ""}>None (experimental)</option></select></div>
+      ${dr.jevMode !== "full" ? `<div class="arow"><span>Its other checks<small>The answer, failure, progress and code-risk
+        checks ${dr.jevMode === "none" ? "Jev would make" : "light Jev hands off"}. The task's model keeps them on but answers each as a quick question, which is slower
         (and costs tokens on a hosted model); off skips them, as when Jev is down. Learning stays on either way: the task's
         model saves facts as it goes and says when it finishes whether the work is worth a skill.</small></span>
         <select data-set="jevChecks"><option value="worker" ${dr.jevChecks === "worker" ? "selected" : ""}>Ask the task's model</option>

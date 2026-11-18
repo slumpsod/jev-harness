@@ -80,6 +80,7 @@ def test_skills_low_fits_and_unsure_choice_loads_nothing(cfg):
 
 
 def test_big_choice_runs_in_rounds_under_the_cap(cfg):
+    cfg.limits["batch_rounds"] = 0   # (one call per round: the rounds themselves are what this checks)
     fake = FakeSystemOne()
     opts = {f"s{i}": f"skill {i}" for i in range(40)}
     probs = Jev(cfg, fake).choice_probs("t", "state", "which?", opts, {"none_of_these": "none"})

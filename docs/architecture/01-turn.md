@@ -156,12 +156,14 @@ Assembled in this order. Only the parts Jev picked are included:
 3. `## How you work` (`HOW_YOU_WORK`, `worker.py:334`): the REPL guide. Two wordings: native tool
    calls (`NATIVE_ACT`) or fenced ```` ```python ```` blocks (`TEXT_ACT`).
 4. `REQUEST_GUIDE` + the roster of `requestable` personas, when there are any.
-5. `## Tools in your REPL`: only the guides Jev picked (`tools/__init__.py` `TOOLS[name].guide`),
+5. `## Tools in your REPL`: every tool's guide (`limits.tool_gate: 0`, the default since 2026-11-17), or with
+   `tool_gate: 1` only the guides Jev picked (`tools/__init__.py` `TOOLS[name].guide`),
    with live notes (nango: which accounts are connected). The rest of the persona's tools are named
    in one line: "Also importable…".
 6. `## MCP tools`: signatures of the MCP tools Jev picked.
-7. Jev's collaborator suggestion line.
-8. `## Skill: name`: the picked skill's body. Past 6,000 chars only the head goes in, and the full
+7. Jev's collaborator suggestion line (only with `limits.collab_suggest: 1`; off since 2026-11-17).
+8. `mcp_find()` pointer for the MCP servers the persona may use; with no Jev, the list of skills it may read.
+9. `## Skill: name`: the picked skill's body. Past 6,000 chars only the head goes in, and the full
    text sits in `ctx['skills'][name]`. Learned drafts are marked as unreviewed.
 
 ### What reaches the worker, and how
