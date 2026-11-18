@@ -41,8 +41,8 @@ slower and less accurate (see README "Measured").
 | `skills_fits` | `jev.py:221` | same | noul "describes how to do this task" on top 3 | leader ≥ `skill_override .90` loads; else rank P×fits, fits ≥ `skill_fits .08`; max `limits.max_skills` 1 | — |
 | `memory_rank`, `memory_rank_round` | `jev.py:282` | `latest_request` | choice over snippets (300 chars) + none; only when > 4 candidates | top 4 go on | no memory |
 | `memory` | `jev.py:294` | `latest_request` | noul "refers to or depends on this snippet" (800 chars) | ≥ `memory .20`, cap `max_memory_chunks` 4 | — |
-| `collab` | `jev.py:312` | `latest_request`, `lead_assistant` | score complexity (3 levels) + noul `needs_<persona>` per other persona | complexity < 0.5 → nobody; else ≥ `collab .60` | nobody |
-| `tools` | `jev.py:257` | `latest_request` | noul per tool the persona lists (`TOOLS[t].description`) | ≥ `tool .65` | all guides |
+| `collab` (off: `limits.collab_suggest: 0`) | `jev.py` `collab` | `latest_request`, `lead_assistant` | score complexity (3 levels) + noul `needs_<persona>` per other persona | complexity < 0.5 → nobody; else ≥ `collab .60` | nobody |
+| `tools` (off: `limits.tool_gate: 0`, every guide goes in) | `jev.py` `pick_tools` | `latest_request` | noul per tool the persona lists (`TOOLS[t].description`) | ≥ `tool .65` | all guides |
 | `mcp_server` | `jev.py` `_mcp_servers` | `latest_request` | a catalog too big for one Choice (`limits.mcp_gate`): noul per server, with a sample of its tool names; a server the request names is kept without asking | ≥ `mcp_server .50`; only those servers' tools go on to `mcp_rank` | all guides |
 | `mcp_rank`, `mcp_fits` | `jev.py:267` | `latest_request` | choice over the MCP catalog + none, then noul on top 3 | fits ≥ `mcp_fits .50`, max `max_mcp_tools` 3 | all guides |
 | `tier` | `jev.py:301` | `task` (task text only, on purpose) | choice fast / strong | P(strong) ≥ `tier_strong .55` → strong | strong |
@@ -60,6 +60,21 @@ slower and less accurate (see README "Measured").
 | `learn_fact` | `learn.py:190` | `user_message`, `assistant_reply` | `fact` | ≥ `fact .88` → model writes facts | skipped |
 | `learn_same_fact` | `learn.py:206` | `new_fact`, `old_facts` | one noul per old fact | ≥ `same_fact .50` → retire old | — |
 | `learn_skill` | `learn.py:221` | `task`, `work_log` | `skill` | ≥ `learn_skill .50` → write skill or lessons | skipped |
+
+**Cut and batched, 2026-11-17** (89 real turns in `training.db`, Laya; `evals/bench/jev_trim.py`). `collab` suggested a
+collaborator 10 times and none was followed by a hand-off (11 of 521 turns ever had one), so it is off
+(`limits.collab_suggest`). The `tools` gate gave a tool's guide for 9 of the 76 times a worker used a tool (the rest found it
+with `help()`), so every guide now goes in (`limits.tool_gate`). A Choice too big for the backend sends all its rounds in one
+request, then the final (`limits.batch_rounds`): memory ranking took 3.4 calls a turn, one MCP server's catalog 18.
+`mcp_find()` in the REPL lists a server's tools by words, for a tool the pick missed.
+
+**No Jev** (`jev.mode: none`, UNVERIFIED; `jevh/light.py`): no decision goes to the adapter. The task's model answers the
+ones that must be made (`light.NONE_ASK`): `route` on a session's first turn (a follow-up keeps its assistant without
+asking: on a one-slot server a side call costs the conversation's cache) and `worker_jev`, which is where the REPL tools'
+picks go (`JEVH_TOOLS_JEV=worker`, `tools/_pick.py` `HostJev`). The worker picks its skill itself from a list in its prompt
+(the skills Jev would have read, text in `ctx['skills']`), memory is the candidates sharing the most words with the request
+(`recall()` for more), every tool guide goes in, and MCP tools are those of a server the request names, by words. Everything
+else falls back as when Jev is down, or with `light.checks: worker` goes to the task's model as in light mode.
 
 `_safe` (`orchestrator.py:728`) wraps the harness decisions made before and around a task. On
 `SystemOneError` it emits `jev_error` and returns the fallback shown above, so a dead adapter

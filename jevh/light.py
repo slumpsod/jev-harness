@@ -14,6 +14,13 @@ tokens reused, whether the question came on its own or at the end of the same co
 Which decisions go where was measured (openjev/README.md "Smaller and faster", evals/bench/system_one_swap.py): Laya
 agrees with semif on 90-98% of skill, tool, memory, tier, collaborator, device, Newsroom and session decisions and on
 40-80% of the reasoning-heavy checks below. UNVERIFIED in daily use.
+
+No Jev (`jev.mode: none`, UNVERIFIED): nothing runs beside the worker's model. That model answers only the decisions that
+must be made (NONE_ASK: which assistant takes a session's first turn, and the REPL tools' picks - a browser click, a page's
+passage). Skills and memory are the worker's own choice (the orchestrator lists them in its prompt), and everything else
+is skipped as when Jev is down, or, with `checks: worker`, asked of the task's model as in light mode. Each question the
+model answers is a call beside the worker's conversation: on a server with one slot (Strata) it costs the next step the
+cache of the whole prompt, which is why follow-ups keep their assistant without asking.
 """
 from __future__ import annotations
 
@@ -37,6 +44,8 @@ WORKER = ("follow_up", "verify", "failure_check", "progress", "risk", "severity"
           "learn_skill", "same_specialist")
 # in the middle of a worker's own reply or one call per old step: skipped even when the worker answers the others
 OFF = ("compact", "thinking_watch")
+# no Jev: the decisions the task's model answers (config jev.light.none_ask replaces it); every other one is skipped
+NONE_ASK = ("route", "route_round", "worker_jev")
 MAX_TOKENS = 1500   # (as the quick reply: a thinking model spends part of it thinking; jev.light.extra can turn that off)
 
 PROMPT = """You are the decision step of an AI-assistant harness. Read the `state` and answer every question about it.
@@ -53,27 +62,38 @@ questions:
 
 
 def settings(jev_cfg: Mapping[str, Any] | None) -> dict[str, Any]:
-    """{mode: full|light, checks: worker|off, learning: worker|checks, worker: steps, off: steps} from config `jev`."""
+    """{mode: full|light|none, checks: worker|off, learning: worker|checks, worker: steps, off: steps, none_ask: steps}
+    from config `jev`."""
     j = dict(jev_cfg or {})
     light = j.get("light") if isinstance(j.get("light"), dict) else {}
     mode = str(j.get("mode") or "full").lower()
     checks = str(light.get("checks") or "worker").lower()
-    return {"mode": mode if mode in ("full", "light") else "full",
+    return {"mode": mode if mode in ("full", "light", "none") else "full",
             "checks": checks if checks in ("worker", "off") else "worker",
             "learning": "checks" if str(light.get("learning") or "worker").lower() == "checks" else "worker",
             "backend": str(light.get("backend") or "laya"),
             "worker": tuple(light.get("worker") or WORKER), "off": tuple(light.get("off") or OFF),
+            "none_ask": tuple(light.get("none_ask") or NONE_ASK),
             "max_tokens": int(light.get("max_tokens") or MAX_TOKENS), "extra": dict(light.get("extra") or {})}
 
 
 def worker_learns(s: dict[str, Any]) -> bool:
     """The worker decides what to learn, in its own final() and remember() (with all checks off, nothing was learned for
     124 turns, 2026-10-24 to 11-02)."""
-    return s["mode"] == "light" and s["learning"] == "worker"
+    return s["mode"] in ("light", "none") and s["learning"] == "worker"
+
+
+def no_jev(s: dict[str, Any]) -> bool:
+    """jev.mode: none - the worker's model alone."""
+    return s.get("mode") == "none"
 
 
 def route(step: str, s: dict[str, Any]) -> str:
     """Where a decision goes: "jev", "worker" or "off"."""
+    if s["mode"] == "none":
+        if step in s["none_ask"]:
+            return "worker"
+        return "worker" if step in s["worker"] and step not in s["off"] and s["checks"] == "worker" else "off"
     if s["mode"] != "light":
         return "jev"
     if step in s["off"]:

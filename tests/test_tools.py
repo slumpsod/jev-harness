@@ -183,6 +183,7 @@ def tool_rules(tools_yes=(), mcp_pick=None):
 
 
 def test_only_picked_tool_guides_reach_the_prompt(cfg):
+    cfg.limits["tool_gate"] = 1   # (Jev picks the guides: off by default since 2026-11-17)
     llm = ScriptedLLM(["The weather is sunny."])
     h = Harness(cfg, jev=Jev(cfg, FakeSystemOne(tool_rules(tools_yes={"web"}))), llm_factory=lambda p: llm)
     h.learning = False

@@ -484,6 +484,7 @@ def counting_harness(cfg, replies, cpt, **limits):
 
 
 def test_measure_waits_for_text_the_server_counts_as_cheap_and_acts_on_text_it_counts_as_dear(cfg):
+    cfg.limits["tool_gate"] = 1   # (sized for the lean prompt: every tool guide would fill the small window)
     # same conversation, compaction limit 8000 tokens: at 8 chars a token the estimate (3.2) is far too high, so
     # without `measure` the worker condenses early; with it, it waits. At 1 char a token it is the other way round.
     # (The limit has to clear the first prompt, about 4200 tokens by the estimate, or every step condenses both ways.)
@@ -498,6 +499,7 @@ def test_measure_waits_for_text_the_server_counts_as_cheap_and_acts_on_text_it_c
 
 
 def test_the_shipped_context_settings_work_together(cfg):
+    cfg.limits["tool_gate"] = 1   # (sized for the lean prompt: every tool guide would fill the small window)
     # what config.yaml ships since 2026-10-18 (all four on, 80%): on a server that counts 2 chars a token (denser than
     # the 3.2 estimate: code, JSON), the prompts it really receives stay smaller than with the estimate alone, and
     # the archive, the [#n] tags and the notes' tails are all there

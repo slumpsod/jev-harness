@@ -105,6 +105,7 @@ def test_a_refused_change_is_not_sent(cfg, fake_nango):
 
 
 def test_nango_is_offered_before_it_is_set_up_and_names_the_accounts(cfg, fake_nango, monkeypatch):
+    cfg.limits["tool_gate"] = 1   # (what Jev reads when it picks the guides)
     seen = {}
 
     def rules(k, q, s):

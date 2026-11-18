@@ -1566,7 +1566,10 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         # /v1/systemone showed as down), and the openjev adapter's /health checks every backend (~10 s with some off)
         out["jev_adapter"] = probe(h.cfg.jev.get("url", "http://127.0.0.1:33001").rstrip("/") + "/", 2.0, any_answer=True)
         lite = h.jev.light if getattr(h.jev, "light", {}).get("mode") == "light" else None
-        if lite:   # light Jev (jevh/light.py): the small model's bridge is what answers
+        if getattr(h.jev, "light", {}).get("mode") == "none":   # no Jev: nothing to be up (the adapter row stays, for info)
+            out["jev_backend"] = {"name": f"none (the task's model decides, checks: {h.jev.light['checks']})", "up": True}
+            out["jev_mode"] = "none"
+        elif lite:   # light Jev (jevh/light.py): the small model's bridge is what answers
             health = ((h.cfg.jev.get("light") or {}).get("health") or "http://127.0.0.1:33004/health")
             out["jev_backend"] = {"name": f"{lite['backend']} (light, checks: {lite['checks']})", **probe(health, 2.0)}
         elif h.cfg.jev.get("backend_health"):

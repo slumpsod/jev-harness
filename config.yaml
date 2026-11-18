@@ -8,6 +8,10 @@ jev:
   mode: full                      # full: Jev makes every decision | light (UNVERIFIED): a small model that runs on a CPU (Laya,
                                   #   openjev/laya_bridge.py) makes the decisions it was measured to make well, and the rest are
                                   #   handed off (light.checks). The Settings tab sets both. jevh/light.py, openjev/README.md
+                                  #   | none (UNVERIFIED): no Jev at all. The task's model answers the few decisions that must be
+                                  #   made (the first turn's assistant, the REPL tools' picks: light.none_ask), the worker
+                                  #   chooses its skill and memory itself from what its prompt lists, and the rest are
+                                  #   skipped (or, with light.checks: worker, asked of the task's model as in light mode)
   light:
     checks: worker                # the decisions light Jev hands off: worker (the task's model answers them as one quick question:
                                   #   the checks stay on, each costs a model call) | off (skipped, as when Jev is down)
@@ -121,6 +125,13 @@ limits:
                                 # (long commands: start_job() in the background)
   output_cap: 4000              # chars of REPL output shown to the model per step
   max_mcp_tools: 3              # MCP tool descriptions per task, after Jev's pick
+  # Jev calls cut on 2026-11-17 from 89 real turns (training.db, Laya): evals/bench/jev_trim.py
+  collab_suggest: 0             # 1: Jev suggests collaborators before each task (one call). 10 suggestions in 89 turns, none
+                                # followed by a hand-off; the worker still hands off with request() when it needs to
+  tool_gate: 0                  # 1: Jev picks which tool guides go in the prompt (one call). It gave the guide in 9 of 76
+                                # uses: workers found the rest with help(). 0: every tool's guide goes in
+  batch_rounds: 1               # 1: a Choice too big for the backend sends all its rounds in one request (as the REPL tools
+                                # do), then the final; 0: one call per round (memory: 3.4 a turn; one MCP server: 18)
 
 # The model's context window, as LM Studio loaded it (jevh/context.py; `jevh context` shows what the harness sees).
 context:
