@@ -187,6 +187,7 @@ class OpenAICompat:
         self.context_length = context_length   # config: what to assume the window is (wins over asking the server)
         self.unlimited_thinking = False  # think: unlimited -> no cap, and workers skip the first-step nudge
         self.native_tools = False        # provider/persona native_tools: true -> tools= in chat()
+        self.engine = None               # engine.Engine: a server the harness starts itself when a call finds it down
 
     def window(self) -> Window | None:
         """The model's context window (jevh/context.py): what a llama.cpp server was started with, else what config
@@ -215,6 +216,12 @@ class OpenAICompat:
         `interrupt`: an event that cuts the reply the same way whenever it is set (redirected=True): the
         server stops generating, and what was streamed so far comes back instead of a Cancelled.
         `body_extra`: fields laid over this one request's body (a smaller max_tokens for a quick side question)."""
+        if self.engine is not None:
+            from .engine import EngineError
+            try:
+                self.engine.ensure(cancel)
+            except EngineError as e:
+                raise LLMError(str(e)) from e
         if self.gate is None:
             return self._chat(messages, cancel, tools, live, watch, watch_every, watch_after, interrupt, body_extra)
         with self.gate.use(self.model, cancel):   # (a Stop ends the wait for another model's turn on the GPU too)
@@ -577,6 +584,9 @@ def make_llm(model_cfg: dict[str, Any], providers: dict[str, dict[str, Any]]) ->
             llm.unlimited_thinking = unlimited
             # workers get a real `python` tool (the model's own tool-call format) instead of fenced blocks
             llm.native_tools = bool(cfg.get("native_tools", prov.get("native_tools", False)))
+            if prov.get("engine"):
+                from .engine import for_provider
+                llm.engine = for_provider(pname, prov, providers)
             return llm
         if prov["type"] == "anthropic":
             return AnthropicLLM(model=cfg.get("model", "claude-opus-5"),

@@ -210,6 +210,30 @@ def test_the_models_on_offer_are_what_the_local_servers_say_and_a_cloud_provider
     assert len(lms.seen) == n
 
 
+def test_a_server_the_harness_starts_itself_is_offered_while_stopped_and_marked_loaded_while_running(conf):
+    _, llama = conf.llm_fakes
+    conf.providers["llamacpp"]["engine"] = {"command": ["x"], "model": "qwen3.8-27b-q5"}
+    conf.providers["big"] = {"type": "openai", "base_url": "http://127.0.0.1:9/v1",
+                             "engine": {"command": ["x"], "model": "deepseek-v4.1"}}
+    o = st.model_options(conf, fresh=True)
+    by = {m["value"]: m for m in o["models"]}
+    assert by["llamacpp:qwen3.8-27b-q5"]["loaded"] is True                # running: it answered
+    assert by["big:deepseek-v4.1"]["loaded"] is False and by["big:deepseek-v4.1"]["starts"] is True   # down: offered to start
+    assert "big" not in o["down"] and o["down"] == ["down"]
+
+
+def test_saving_a_model_whose_server_the_harness_starts_starts_it_in_the_background(conf, monkeypatch):
+    from jevh import engine
+    started = []
+    monkeypatch.setattr(engine.Engine, "start_async", lambda self: started.append(self.name) or True)
+    conf.providers["big"] = {"type": "openai", "base_url": "http://127.0.0.1:9/v1",
+                             "engine": {"command": ["x"], "model": "deepseek-v4.1"}}
+    st.save(conf, {"model": "big:deepseek-v4.1"})
+    assert st.start_chosen(conf) == "big" and started == ["big"]
+    st.save(conf, {"model": "lmstudio:qwen3.8-27b"})                          # no engine block: nothing to start
+    assert st.start_chosen(conf) is None and started == ["big"]
+
+
 # ---------------------------------------------------------------- web search
 
 def test_a_searxng_search_asks_for_json_and_reads_the_results(conf, fakes):

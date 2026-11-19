@@ -3105,9 +3105,17 @@ function modelSelect(which, value, noneLabel, d, locked) {
   const opt = (v, label) => `<option value="${esc(v)}" ${v === value ? "selected" : ""}>${esc(label)}</option>`;
   // one flat list, the provider in each name: a closed select shows only the name, and two servers can serve alike-named models
   return `<select data-set="${which}" ${locked ? "disabled" : ""}>${opt("", noneLabel)}
-    ${d.options.models.map((m) => opt(m.value, `${m.label} · ${m.group}${m.loaded ? " · loaded" : ""}`)).join("")}
+    ${d.options.models.map((m) => opt(m.value, `${m.label} · ${m.group}${m.loaded ? " · loaded" : m.starts ? " · not loaded (loads on Save)" : ""}`)).join("")}
     ${value && value !== OTHER && !known.has(value) ? opt(value, `${value} (not listed)`) : ""}
     ${opt(OTHER, "Other (type provider:model)...")}</select>`;
+}
+function engineLine(d) {   // the model servers the harness starts itself: which is loaded (only one fits on the GPUs)
+  const es = d.engines || []; if (!es.length) return "";
+  const word = {running: "loaded", starting: "loading... (a few minutes; it swaps out the other one first)", stopped: "not loaded"};
+  clearTimeout(ST.enginePoll);
+  if (es.some((e) => e.state === "starting")) ST.enginePoll = setTimeout(() => refreshSettings(true), 5000);
+  return `<div class="kv" style="margin-top:6px">${es.map((e) => `<b>${esc(e.model || e.provider)}</b>: ${word[e.state] || esc(e.state)}${
+    e.error && e.state !== "running" ? ` <span class="bad">(last start failed: ${esc(e.error)})</span>` : ""}`).join(" &middot; ")}</div>`;
 }
 function renderSettings() {
   const el = $("p-settings"), d = ST.data, dr = ST.draft;
@@ -3123,6 +3131,7 @@ function renderSettings() {
       ${dr.model === OTHER && !lock ? other("model", dr.modelOther) : ""}
       <div class="arow"><span>Quick model<small>Easy tasks go here; hard ones keep the main model.</small></span>${modelSelect("fast", dr.fast, "Off", d, lock)}</div>
       ${dr.fast === OTHER && !lock ? other("fast", dr.fastOther) : ""}
+      ${engineLine(d)}
     </div>
     <div class="card"><h3>Decisions (Jev)</h3>
       <div class="arow"><span>Jev<small>Full: the System One model (semif, on a GPU) makes every decision. Light (experimental):
