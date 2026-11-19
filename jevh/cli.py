@@ -413,6 +413,8 @@ def subcommand(name: str):
         from .home import main
     elif name == "context":
         from .context import main
+    elif name == "engine":
+        from .engine import main
     elif name == "users":
         from .accounts import main
     elif name == "device":
@@ -428,7 +430,7 @@ def main(argv: list[str] | None = None) -> int | None:
     argv = sys.argv[1:] if argv is None else argv
     if argv and (sub := subcommand(argv[0])):
         return sub(argv[1:])
-    ap = argparse.ArgumentParser(prog="jevh", epilog="other commands: jevh dashboard | app | users | device | update | home | failures | review | context "
+    ap = argparse.ArgumentParser(prog="jevh", epilog="other commands: jevh dashboard | app | users | device | update | home | failures | review | context | engine "
                                                       "(each takes --help)")
     ap.add_argument("--config")
     ap.add_argument("--as", dest="pin", help="pin a persona (skip routing)")

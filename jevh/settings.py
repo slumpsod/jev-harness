@@ -140,7 +140,34 @@ def model_options(cfg: Config, timeout: float = 2.0, fresh: bool = False) -> dic
         for models in found:
             out += models
     have = {m["group"] for m in out}
+    for n, p in wanted.items():   # a server the harness starts itself (engine: block): running, or offered to start
+        model = str((p.get("engine") or {}).get("model") or "")
+        if not p.get("engine"):
+            continue
+        for m in out:
+            if m["group"] == n:
+                m["loaded"] = True
+        if n not in have and model:
+            out.append({"value": f"{n}:{model}", "label": model, "group": n, "loaded": False, "starts": True})
+            have.add(n)
     return {"models": out, "down": [n for n in wanted if n not in have]}
+
+
+def start_chosen(cfg: Config) -> str | None:
+    """After a save: when the main model's server is one the harness starts (engine: block) and it is down, start it
+    now in the background (stopping the ones it swaps with), so the swap happens on Save, not on the next message.
+    -> the provider being started, or None."""
+    block = cfg.models.get("strong")
+    if not isinstance(block, dict):
+        return None
+    prov = cfg.providers.get(str(block.get("provider") or "")) or {}
+    if not prov.get("engine"):
+        return None
+    from .engine import for_provider
+    eng = for_provider(block["provider"], prov, cfg.providers)
+    with _lock:
+        _discovered.clear()   # the list changes as the servers swap
+    return block["provider"] if eng is not None and eng.start_async() else None
 
 
 # -- saving -----------------------------------------------------------------------------------------------------------

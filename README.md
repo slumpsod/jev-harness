@@ -83,6 +83,14 @@ python evals/bench/goal_swteim.py      # /goal (S.W.T.E.I.M., Start With The End
                                          #   (stated vs askable tests; questions go to a simulated user), a picture redrawn as SVG,
                                          #   a ray-traced picture rebuilt as a WebGL scene (rendered and scored in Chromium), and a
                                          #   short task as the regression check (--holdout, --all, --reps, --report, --offline)
+python evals/bench/deepseek_probe.py --url http://127.0.0.1:8085/v1   # speed of one server on a real harness session
+                                         #   replayed step by step: cold prompt read, follow-up steps (start reused), writing
+                                         #   speed, timed from the client so any engine compares (--reps, --report, --offline)
+python evals/bench/deepseek_serve.py   # (UNVERIFIED until run) DeepSeek V4.1 Flash Coder as the strong model vs the Qwen
+                                         #   Flash-Next Coder it replaces: full harness turns on the 6 hidden-test coding tasks
+                                         #   (the regression set) and ARC, servers started and stopped through engine: blocks
+                                         #   (tandem.cpp, llama.cpp, + DSpark, the old Strata engine), gains and losses per task (--reps,
+                                         #   --holdout, --report, --offline)
 python evals/bench/session_context.py  # a follow-up continuing the same assistant's conversation (new) vs the last 2 replies
                                          #   as a summary (old), live, on multi-turn sessions against local stand-ins (the flagged
                                          #   Sonos session, an orders API, a topic switch, a script built up, a persona change):
@@ -594,6 +602,34 @@ context:
 A model LM Studio has not loaded yet has no window until it does (`limits.compact_tokens` meanwhile). A window under
 16k is flagged in the dashboard and the terminal. Only LM Studio is asked; vLLM, llama.cpp and hosted models take
 `context_length`. Details, what was checked and what was not: [docs/architecture/17-context-length.md](docs/architecture/17-context-length.md).
+
+### Servers the harness starts itself
+
+A provider with an `engine:` block names the command that serves it. When a call finds the server down, the harness
+starts it, waits until `/health` answers, and leaves it running (a dashboard restart keeps a warm model). Two workers
+that find it down at once start it once. `jevh engine status | start | stop | restart [provider]`.
+
+```yaml
+providers:
+  deepseek:
+    type: openai
+    base_url: http://127.0.0.1:8085/v1
+    native_tools: true
+    engine:
+      command: [C:/llama-bin/b12521/bin/llama-server.exe, -m, C:/models/...-00001-of-00006.gguf, -fit, "on", ...]
+      ready_timeout: 900          # seconds a start may take
+      model: deepseek-v4.1-flash-coder      # offered on the Settings page while it is stopped
+      swaps_with: [strata]                  # starting it stops these first (they hold the same GPUs)
+```
+
+**Swapping models from the dashboard:** give each big local model an `engine:` block that names the other in
+`swaps_with`. Settings > Model lists them even while they are stopped ("not loaded (loads on Save)"). Saving loads the
+chosen one at once and unloads the other, and the page says which is loaded.
+
+Options (`cwd`, `env`, `log`, `health`, `ready_field` for a /health that answers before the model is in, `launcher`
+for a command that hands the server off and exits, `stop_command` for a launcher that owns its process, `stop_first`
+for a server it must wait for but never stop) are documented in `jevh/engine.py`. Running DeepSeek V4.1 Flash this way:
+[docs/deepseek-v4.1-flash.md](docs/deepseek-v4.1-flash.md).
 
 ## Usage tracking
 

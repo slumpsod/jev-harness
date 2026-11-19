@@ -1245,7 +1245,14 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
     def settings_payload(fresh: bool = False) -> dict:
         return {**usersettings.view(hub.cfg), "options": usersettings.model_options(hub.cfg, fresh=fresh),
                 "providers": usersettings.providers_view(), "model_override": hub.model_override,
-                "busy": hub.busy.locked()}
+                "busy": hub.busy.locked(), "engines": engine_statuses()}
+
+    def engine_statuses() -> list:
+        from ..engine import statuses
+        try:
+            return statuses(hub.cfg.providers)
+        except Exception:  # noqa: BLE001 - a bad engine block must not break the page
+            return []
 
     @app.get("/api/config")
     def config_get(fresh: bool = False) -> dict:
@@ -1269,6 +1276,8 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
             except usersettings.SettingsError as e:
                 raise HTTPException(400, str(e)) from None
             hub.harness.reload_settings()
+            if "model" in body:   # a model the harness starts itself: swap now (in the background), not on the next message
+                await asyncio.to_thread(usersettings.start_chosen, hub.cfg)
         finally:
             hub.busy.release()
         return await asyncio.to_thread(settings_payload, True)
@@ -1280,6 +1289,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         try:
             await asyncio.to_thread(usersettings.reset, hub.cfg)
             hub.harness.reload_settings()
+            await asyncio.to_thread(usersettings.start_chosen, hub.cfg)
         finally:
             hub.busy.release()
         return await asyncio.to_thread(settings_payload, True)
