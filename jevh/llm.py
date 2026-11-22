@@ -28,6 +28,27 @@ from .errors import Cancelled
 from .lmstudio import gate_for
 
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
+FENCED_RE = re.compile(r"(```.*?(?:```|\Z))", re.DOTALL)
+LEAD_THINK_RE = re.compile(r"\s*<think>.*?</think>\s*", re.DOTALL)
+
+
+def split_thinking(raw: str) -> tuple[str, str]:
+    """(reply without inline thinking, the thinking blocks). Thinking is only taken from outside code
+    fences: a worker writing code that contains the literal tags (a prompt template, a parser) keeps
+    them. Live (2026-11-22): `THINK = "<think>\\n\\n</think>"` in a step reached the sandbox as `THINK = "`,
+    and the model spent the turn guessing what had happened to its string."""
+    text, inline = [], []
+    lead = LEAD_THINK_RE.match(raw)     # the usual shape: one block first, which may itself hold fences
+    if lead:
+        inline.append(lead.group(0))
+        raw = raw[lead.end():]
+    for i, part in enumerate(FENCED_RE.split(raw)):
+        if i % 2:                       # a fenced block: as written
+            text.append(part)
+        else:
+            inline.extend(m.group(0) for m in THINK_RE.finditer(part))
+            text.append(THINK_RE.sub("", part))
+    return "".join(text), "".join(inline)
 
 
 @dataclass
@@ -391,8 +412,8 @@ class OpenAICompat:
             raise Cancelled("stopped by the user while the model was replying")
         usage, finish, chunks, thinking = st["usage"], st["finish"], st["chunks"], st["thinking"]
         raw = "".join(parts)
-        inline = "".join(m.group(0) for m in THINK_RE.finditer(raw))   # models that think inside <think>
-        text = THINK_RE.sub("", raw).strip()
+        text, inline = split_thinking(raw)   # models that think inside <think> (never inside code fences)
+        text = text.strip()
         reasoning = "".join(thought) or inline.replace("<think>", "").replace("</think>", "").strip()
         if finish == "length":
             text += (f"\n[output cut off at max_tokens: ~{thinking} thinking + "
