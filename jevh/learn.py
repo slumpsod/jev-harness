@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from .decide import noul
+from .decide import noul, SystemOneError
 from .errors import Cancelled
 from .memory import Memory
 from .skills import Skill, parse_skill
@@ -231,13 +231,17 @@ class Learner:
         for fact in new:
             old = self.memory.facts(fact, 4)
             if old:
-                r = self.jev._ask("learn_same_fact", {"new_fact": fact, "old_facts": {f"f{o.id}": o.text for o in old}},
-                                  {f"f{o.id}": noul(SAME_FACT_Q.replace("`old_fact`", f"`old_facts.f{o.id}`"))
-                                   for o in old})
-                for o in old:
-                    if r[f"f{o.id}"].noul >= self.t("same_fact"):
-                        self.memory.retire_fact(o.id)
-                        retired.append(o.text)
+                try:
+                    r = self.jev._ask("learn_same_fact", {"new_fact": fact, "old_facts": {f"f{o.id}": o.text for o in old}},
+                                      {f"f{o.id}": noul(SAME_FACT_Q.replace("`old_fact`", f"`old_facts.f{o.id}`"))
+                                       for o in old})
+                    for o in old:
+                        if r[f"f{o.id}"].noul >= self.t("same_fact"):
+                            self.memory.retire_fact(o.id)
+                            retired.append(o.text)
+                except SystemOneError:   # light Jev does not ask this one (flags 21 and 22): the old facts stay, and
+                    pass                 # the new one is added anyway - the worker is the one learning in those modes,
+                                         # a duplicate costs nothing while a fact lost to the skipped check is gone
             self.memory.add_fact(fact, source)
         return retired
 

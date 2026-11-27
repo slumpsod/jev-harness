@@ -81,6 +81,19 @@ def test_no_fact_no_model_call(cfg, tmp_path):
     mem.close()
 
 
+def test_a_fact_is_stored_when_light_jev_skips_the_same_fact_check(cfg, tmp_path):
+    """Flags 21 and 22 (live, jev.mode: none with light checks: off): learn_same_fact is not asked there, so _ask
+    raised light.Skipped out of _store_facts: remember() failed and the fact was never kept, in the very modes where
+    the worker is the one meant to learn (light.worker_learns)."""
+    cfg.jev = {**cfg.jev, "mode": "none", "light": {**(cfg.jev.get("light") or {}), "checks": "off"}}
+    L, mem = learner(cfg, tmp_path, learn_rules())
+    mem.add_fact("Jed trains at Gold's Gym.")
+    assert L.remember("Jed trains at Gold's Gym, which closes on Sundays.").startswith("remembered:")
+    assert {f.text for f in mem.facts(None)} == {"Jed trains at Gold's Gym.",
+                                                 "Jed trains at Gold's Gym, which closes on Sundays."}   # both kept
+    mem.close()
+
+
 TRANSCRIPT = [{"role": "system", "content": "sys"}, {"role": "user", "content": "task"},
               {"role": "assistant", "content": py("comfy.run(wf)")},
               {"role": "user", "content": "Output:\nRuntimeError: value_not_in_list ckpt_name"},

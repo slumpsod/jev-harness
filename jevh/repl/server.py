@@ -456,7 +456,20 @@ def _resolve_artifact(a) -> str:
     return str(p)
 
 
-def final(answer: str | None = None, artifacts: list | None = None, answer_var: str | None = None,
+def _artifact_list(value) -> list:
+    """final(artifacts=...) takes a list or one string of paths: flag 21 (live, the worker typed
+    "C:\\a.md, C:\\b.pdf" as one string, so the loop read it one character at a time and the final() gate
+    refused the answer over "C", ":" and "U" not existing). A string that is itself a path is one artifact,
+    otherwise it is cut on commas, semicolons and newlines; quotes and spaces are stripped."""
+    if isinstance(value, (str, os.PathLike)):
+        if Path(str(value)).exists():
+            return [value]
+        parts = [x.strip(" \t\r\"'") for x in re.split(r"[,;\n]+", str(value))]
+        return [x for x in parts if x]
+    return list(value or [])
+
+
+def final(answer: str | None = None, artifacts: list | str | None = None, answer_var: str | None = None,
           worth_a_skill: bool = False) -> str:
     """Finish the task. `answer` goes back to whoever asked (user or another assistant);
     answer_var="name" hands over that REPL variable instead (as the final tool's answer_var does).
@@ -477,7 +490,7 @@ def final(answer: str | None = None, artifacts: list | None = None, answer_var: 
             answer = json.dumps(answer)
         except (TypeError, ValueError):
             answer = str(answer)
-    _FINAL = {"answer": answer, "artifacts": [_resolve_artifact(a) for a in (artifacts or [])],
+    _FINAL = {"answer": answer, "artifacts": [_resolve_artifact(a) for a in _artifact_list(artifacts)],
               "changed": changed, "worth_a_skill": str(worth_a_skill).strip().lower() in ("true", "1", "yes")}
     return "[final answer recorded]"
 

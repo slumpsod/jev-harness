@@ -1,3 +1,4 @@
+import os
 import time
 import pytest
 
@@ -45,6 +46,25 @@ def test_final_and_artifacts(tmp_path):
         res = r.run("p = save_artifact('note.txt', 'hello')\nfinal('ok', [p])")
         assert res.final["answer"] == "ok"
         assert (tmp_path / "a" / "note.txt").read_text() == "hello"
+
+
+def test_final_takes_artifacts_written_as_one_string_of_paths(tmp_path):
+    """Flag 21 (live): the worker's model listed its deliverables as one string - "C:\\a.md, C:\\b.pdf" - though
+    the tool's schema says a list; the loop walked that string one character at a time and the final() gate refused
+    a task already solved over "C", ":" and "U" not existing."""
+    with make(tmp_path) as r:
+        r.run("a = save_artifact('a.md', 'one')\nb = save_artifact('b.pdf', 'two')")
+        arts = r.run("final('x', a + ', ' + b)").final["artifacts"]      # one string: cut on commas
+        assert len(arts) == 2 and arts[0].endswith("a.md") and arts[1].endswith("b.pdf")
+        arts = r.run("final('x', a)").final["artifacts"]                 # a string that is itself a path: one artifact
+        assert len(arts) == 1 and arts[0].endswith("a.md")
+        arts = r.run("final('x', a + ';' + b + chr(10) + a)").final["artifacts"]   # semicolons and newlines too
+        assert len(arts) == 3
+        arts = r.run("final('x', [a, b])").final["artifacts"]            # a list, as before
+        assert len(arts) == 2
+        r.run("import os\nos.makedirs('my docs', exist_ok=True)\nopen('my docs/c.md', 'w').write('three')")
+        arts = r.run("final('x', a + ', \"my docs/c.md\"')").final["artifacts"]   # quotes stripped, inner spaces kept
+        assert len(arts) == 2 and os.path.exists(arts[1]) and arts[1].endswith("c.md")   # found (copied into the store), not "mydocs/c.md"
 
 
 def test_save_artifact_given_a_file_name_as_data_saves_that_file(tmp_path):
