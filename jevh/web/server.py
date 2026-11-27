@@ -48,6 +48,7 @@ from ..bus import jsonable, task_json
 from ..config import Config, load_config
 from ..interject import KINDS
 from ..interject import parse as parse_command
+from ..enhance import settings as enhance_settings
 from ..llm import thinking_level
 from ..lmstudio import gate_for
 from ..orchestrator import ELSEWHERE, Harness
@@ -800,7 +801,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
                 "skills": len(h.roster), "turns": hub.turns, "last_seq": hub.seq, "project": h.project,
                 "watch_browser": h.watch_browser, "questions": h.pending_questions(), "queued": h.queued(),
                 "thresholds": h.cfg.thresholds, "problems": h.problems(), "appearance": usersettings.appearance(h.cfg),
-                "thinking": thinking_level(h.cfg.raw)}
+                "thinking": thinking_level(h.cfg.raw), "enhance": bool(enhance_settings(h.cfg.raw)["enabled"])}
 
     @app.post("/api/upload")
     async def upload(request: Request, name: str = "") -> dict:
@@ -1319,6 +1320,21 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         hub.harness.reload_thinking()
         hub.publish("thinking", {"level": level})
         return {"level": level}
+
+    @app.post("/api/config/enhance")
+    async def config_enhance(request: Request) -> dict:
+        """The chat bar's Enhance chip (jevh/enhance.py): saved at once, even while a turn runs - it changes no model
+        and starts nothing, so the turn already running keeps the request it has and the next message is what it
+        applies to. Every open page hears of it (an `enhance` event), settings.yaml keeps it for the next session."""
+        body = await request.json()
+        if not isinstance(body, dict) or "enabled" not in body:
+            raise HTTPException(400, "enabled: true or false")
+        try:
+            enabled = await asyncio.to_thread(usersettings.save_enhance, hub.cfg, body["enabled"])
+        except usersettings.SettingsError as e:
+            raise HTTPException(400, str(e)) from None
+        hub.publish("enhance", {"enabled": enabled})
+        return {"enabled": enabled}
 
     @app.post("/api/config/test-search")
     async def config_test_search(request: Request) -> dict:

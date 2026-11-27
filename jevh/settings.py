@@ -7,6 +7,9 @@
                   Chosen in the chat bar, not on the Settings page: saved at once, even while a turn runs (save_thinking)
     Jev           full (the System One model makes every decision) or light (UNVERIFIED: a small model that runs on a
                   CPU makes the decisions it is good at; the rest go to the task's model, or are skipped: jevh/light.py)
+    Enhance       whether the message gets one look from the task's model before the worker starts (jevh/enhance.py):
+                  on, the worker is asked to do a clearer request; off (the default), your words go to it as typed.
+                  Chosen in the chat bar, saved at once, even while a turn runs (save_enhance)
     Chat glass    how see-through the desktop app's orb chat is (appearance.orb_glass, 0 solid to 100): saved at once,
                   on every computer signed in to this hub (the orb's chat page reads it with the conversation's state)
 
@@ -34,6 +37,7 @@ from typing import Any
 
 import yaml
 
+from . import enhance
 from . import light
 from .llm import THINKING_LEVELS, thinking_level
 from .config import SETTINGS_FILE, Config, load_config, read_settings
@@ -67,6 +71,7 @@ def view(cfg: Config) -> dict[str, Any]:
             "search": {"provider": str(s.get("provider") or "duckduckgo"), "searxng_url": str(s.get("searxng_url") or ""),
                        "brave_key": bool(s.get("brave_api_key") or os.environ.get("BRAVE_SEARCH_API_KEY"))},
             "appearance": appearance(cfg), "jev": jev_view(cfg), "thinking": thinking_level(cfg.raw),
+            "enhance": enhance_view(cfg),
             "file": str(path(cfg)), "saved": path(cfg).is_file()}
 
 
@@ -74,6 +79,11 @@ def jev_view(cfg: Config) -> dict[str, str]:
     """{mode: full|light|none, checks: worker|off}: light Jev or none and where its handed-off decisions go (jevh/light.py)."""
     s = light.settings(cfg.jev)
     return {"mode": s["mode"], "checks": s["checks"]}
+
+
+def enhance_view(cfg: Config) -> dict[str, bool]:
+    """Whether the enhancer looks at the next message (jevh/enhance.py): off unless a config file or this file says on."""
+    return {"enabled": bool(enhance.settings(cfg.raw)["enabled"])}
 
 
 def appearance(cfg: Config) -> dict[str, int]:
@@ -225,6 +235,16 @@ def _clean_jev(current: dict[str, Any], given: dict[str, Any]) -> dict[str, Any]
     return out
 
 
+def _clean_enhance(current: Any, given: Any) -> dict[str, bool]:
+    """The enhancer's toggle as {enabled: bool} (jevh/enhance.py): on/off as a word or a real boolean."""
+    if isinstance(given, str):
+        level = given.strip().lower()
+        if level not in ("on", "off", "true", "false", "1", "0", "yes", "no"):
+            raise SettingsError("Enhance: choose on or off")
+        given = level in ("on", "true", "1", "yes")
+    return {**(current if isinstance(current, dict) else {}), "enabled": bool(given)}
+
+
 def save(cfg: Config, change: dict[str, Any]) -> dict[str, Any]:
     """Validate `change` ({model?, fast?, thinking?, search?: {provider, searxng_url?, brave_api_key?}, jev?: {mode?, checks?}}), write it into the settings
     file (keeping what was saved before for the parts not mentioned), and load it into `cfg`. -> view(cfg).
@@ -245,7 +265,9 @@ def save(cfg: Config, change: dict[str, Any]) -> dict[str, Any]:
         if level not in THINKING_LEVELS:
             raise SettingsError(f"Thinking: choose one of {', '.join(THINKING_LEVELS)}")
         layer["thinking"] = {"level": level}
-    unknown = set(change) - {"model", "fast", "search", "jev", "thinking"}
+    if "enhance" in change:
+        layer["enhance"] = _clean_enhance(layer.get("enhance"), change["enhance"])
+    unknown = set(change) - {"model", "fast", "search", "jev", "thinking", "enhance"}
     if unknown:
         raise SettingsError(f"unknown setting: {', '.join(sorted(unknown))}")
     _write(path(cfg), layer)
@@ -281,6 +303,16 @@ def save_thinking(cfg: Config, level: Any) -> str:
     _write(path(cfg), layer)
     reload(cfg)
     return thinking_level(cfg.raw)
+
+
+def save_enhance(cfg: Config, enabled: Any) -> bool:
+    """Save the enhancer's toggle at once (the chat bar's chip, `jevh --enhance`, /enhance on|off): it changes no model
+    and starts nothing, so it needs no Save and no idle hub - the next message is what it applies to. -> the new state."""
+    layer = read_settings(cfg.workspace)
+    layer["enhance"] = _clean_enhance(layer.get("enhance"), enabled)
+    _write(path(cfg), layer)
+    reload(cfg)
+    return bool(enhance.settings(cfg.raw)["enabled"])
 
 
 def reset(cfg: Config) -> dict[str, Any]:
@@ -320,7 +352,7 @@ def reload(cfg: Config) -> None:
     fresh = load_config(cfg.source, settings_dir=cfg.workspace)   # (the folder save() wrote to)
     cfg.models = fresh.models
     cfg.jev = fresh.jev
-    for key in ("models", "search", "appearance", "jev", "thinking"):
+    for key in ("models", "search", "appearance", "jev", "thinking", "enhance"):
         if fresh.raw.get(key) is None:
             cfg.raw.pop(key, None)
         else:

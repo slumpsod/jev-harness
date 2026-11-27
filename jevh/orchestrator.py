@@ -22,6 +22,8 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
 from . import goal as goalmod
+from . import enhance as enhancemod
+from . import settings as user_settings
 from . import interject
 from . import show_work
 from . import light as lightmod
@@ -355,6 +357,7 @@ class Harness:
         self._narrated: list[str] = []               # what they wrote beside their code, shown in the chat (likewise)
         self._goal = ""                               # the running turn's message (what a correction is judged against)
         self._swteim = False                          # the running turn came as /goal <request> (jevh/goal.py)
+        self._enhanced: str | None = None         # this turn's enhanced request (jevh/enhance.py), None: the user's words
 
     def _tool_env(self) -> dict[str, str]:
         """What this harness's config tells the tools in a worker's REPL, as environment variables for that REPL (the
@@ -388,6 +391,19 @@ class Harness:
             self.jev.reload()
         self.tool_env = self._tool_env()   # (after: the tools ask the backend light Jev uses)
         self._escalated = False
+
+    def set_enhance(self, enabled: Any, persist: bool = True) -> bool:
+        """The prompt enhancer's toggle (jevh/enhance.py): on, the next message gets one look from the model the
+        worker runs on. `persist` writes it to the workspace's settings.yaml, so the next session starts with it too
+        (the dashboard's chip and the CLI's /enhance on|off); `jevh --enhance` sets it for this run only. It changes no
+        model and starts nothing, so it is safe while a turn runs - the turn already started keeps its own request.
+        -> whether a message will get one look."""
+        if persist:
+            return user_settings.save_enhance(self.cfg, enabled)   # (SettingsError: nothing written)
+        value = str(enabled).strip().lower() in ("on", "true", "1", "yes") if isinstance(enabled, str) else bool(enabled)
+        block = self.cfg.raw.get("enhance") if isinstance(self.cfg.raw.get("enhance"), dict) else {}
+        self.cfg.raw["enhance"] = {**block, "enabled": value}
+        return bool(enhancemod.settings(self.cfg.raw)["enabled"])
 
     def reload_thinking(self) -> None:
         """A new thinking level (the chat bar's picker): the next model client is built with it. Safe while a turn runs,
@@ -424,6 +440,7 @@ class Harness:
                                            "persona": last["persona"], "step": last.get("step")})
                 return self.resume(last["path"])
         swteim, message = goalmod.parse(message) if resume is None else (False, message)
+        star, message = (False, message) if resume is not None else enhancemod.skip_prefix(message)
         self.learner.cancel.set()               # background learning yields the model to this turn
         self.turn_no += 1
         self._tl.turn, self._tl.persona, self._tl.task, self._tl.kind = self.turn_no, "", None, "llm"
@@ -440,6 +457,13 @@ class Harness:
             self.on_event("goal", {"steps": goalmod.settings(self.cfg.raw)["max_steps"]})
         self._running = True
         try:
+            # jevh/enhance.py: one look at the message by the model this turn's worker runs on, before the worker
+            # starts (and before its first request, so the side call costs the worker nothing it had cached; a Stop
+            # during its questions ends the turn as a stop). A `*` before the message, a /command and a resumed task
+            # skip it; a message sent while a turn runs never comes here at all (jevh/interject.py).
+            self._enhanced = None   # (never the last turn's rewrite: a `*` message or a resume skips the look)
+            if resume is None and not star:
+                self._enhanced = self._enhance(message)
             return self._turn(message, force, resume)
         finally:
             self._running = False
@@ -449,6 +473,58 @@ class Harness:
                 self._queue[0:0] = left
             if left:
                 self.on_event("queued", {"texts": left, "late": True, "queue": list(self._queue)})
+
+    def _enhance(self, message: str) -> str | None:
+        """One look at the message by the model this turn's worker runs on (jevh/enhance.py). -> the text the worker
+        works to, or None when the enhancer passes, fails or is stopped: the user's own words are then what it works
+        to. Routing, skills, tools, memory, history and the final() gate keep the user's words whatever it says.
+        "ask": the questions go to the user one at a time, the way ask_user asks them, and their answers join the
+        request as their own words (the enhancer is not asked again)."""
+        s = enhancemod.settings(self.cfg.raw)
+        if not s["enabled"]:
+            return None
+        reason = enhancemod.stands_down(message)
+        if reason:
+            return None
+        persona = (self.personas.get(getattr(self._tl, "persona", None) or self.current or self.cfg.default_persona)
+                   or self.personas[self.cfg.default_persona])
+        recent = self.memory.recent_text(self.session, 3)
+        # the memory notes worth showing it: the candidates the worker would be offered, narrowed by shared words
+        cands = self.memory.candidates(persona.name, self.cfg.lim("memory_candidates_own"),
+                                        self.cfg.lim("memory_candidates_shared"), message,
+                                        self.cfg.lim("memory_search"), self.cfg.lim("memory_facts"))
+        near = shortlist(message, {str(i): c for i, c in enumerate(cands)},
+                         min(4, self.cfg.lim("max_memory_chunks")))
+        snippets = [cands[int(i)] for i in near if cands[int(i)] not in recent]
+        try:
+            out = enhancemod.enhance(self._check_llm(), message, recent, snippets, persona, s=s,
+                                     cancel=self._jev_cancel())
+        except Exception as e:  # noqa: BLE001 - the enhancer never decides the turn: the user's own words do
+            self.on_event("enhance_error", {"error": f"{type(e).__name__}: {e}"[:200]})
+            return None
+        if not out or out.get("action") not in ("rewrite", "ask"):
+            return None
+        text = str(out.get("text") or "").strip()
+        if out["action"] == "ask":
+            answers = []
+            for q in out["questions"]:
+                try:
+                    answer = self._ask_enhance(q["q"], q["options"], persona.name)
+                except Cancelled:
+                    return None   # (the Stop: the turn ends as a stop, run_task sees the cancel flag it set)
+                answers.append((q["q"], answer))
+            text = enhancemod.joined(message, answers, text)
+        self.on_event("enhanced", {"original": message, "text": text, "why": out.get("why") or "",
+                                   "action": out["action"], "questions": out["questions"],
+                                   "model": out.get("model", "")})
+        return text or None
+
+    def _ask_enhance(self, question: str, options: list | None, persona_name: str) -> str:
+        """One of the enhancer's questions (jevh/enhance.py), asked the way a worker's ask_user asks: the chat shows
+        it with its option buttons, the CLI prints it, and the user's answer (typed or chosen) comes back."""
+        q = PendingQuestion(f"q{next(self._qids)}", 0, persona_name, str(question).strip(),
+                            [str(o) for o in _option_list(options)][:8], time.time())
+        return self._await(q, None)
 
     def _turn(self, message: str, force: str | None, resume: dict | None = None) -> TurnResult:
         started = time.time()
@@ -475,6 +551,8 @@ class Harness:
                                RouteDecision(self.current or self.cfg.default_persona, 0.0, {}, None, "jev unavailable"))
         self.on_event("route", {"decision": route})
         root = self.board.open(None, "user", route.persona, message)
+        if self._enhanced:   # jevh/enhance.py: the worker works to this; text/current keep what the user typed
+            root.enhanced = self._enhanced
         if recent and self.cfg.lim("follow_always") and not route.follows:
             # every turn carries the last ones (limits.follow_always). Live 2026-10-22, light Jev: "could you also give
             # me unlimited coins? but yeah go ahead and continue" was read as a new topic, and the worker, with none of
@@ -967,6 +1045,12 @@ class Harness:
         secret = bool(secret) or (not options and asks_for_secret(str(question)))
         q = PendingQuestion(f"q{next(self._qids)}", task.id, persona.name, str(question).strip(),
                             [] if secret else [str(o) for o in options][:8], time.time(), secret=bool(secret), kind=kind)
+        return self._await(q, task, kind)
+
+    def _await(self, q: PendingQuestion, task: Task | None, kind: str = "question") -> str:
+        """Wait for the user's answer to one question, and tell both interfaces about it. A question the enhancer
+        asks (jevh/enhance.py) has no task yet: its task is None, and the turn's own question still reaches the chat
+        and the CLI the way ask_user's do."""
         with self._qlock:
             self._questions[q.id] = q
         self.on_event("question", {"task": task, "question": q.public()})
@@ -1245,7 +1329,10 @@ class Harness:
         system = build_system(persona, picked, requestable, collab.suggested, tools.tools,
                               [catalog[k] for k in tools.mcp if k in catalog], tool_notes=notes, where=where,
                               skill_index=index, mcp_servers=servers)
-        ctx = {"request": task.text, "memory": mem.kept, "inputs": task.inputs,
+        # what the worker is told to do: the enhanced text when the enhancer rewrote the request (jevh/enhance.py);
+        # task.text and task.current stay the user's own words for the gate, compaction and progress checks
+        request = task.enhanced or task.text
+        ctx = {"request": request, "memory": mem.kept, "inputs": task.inputs,
                "skills": {s.name: s.body for s in [*picked, *index]}}
         env = dict(self.tool_env)   # (the REPL gets these; the process environment is left alone)
         # tools_jev: local is the shipped default, not a choice: with no Jev there is no adapter to ask anyway
@@ -1262,7 +1349,7 @@ class Harness:
                 "1", "true", "on", "yes") else "0"
             # the sites the request names: goto() points out a mistyped one (live: "blavedemo.com")
             env["JEVH_TASK_HOSTS"] = " ".join(dict.fromkeys(
-                re.findall(r"(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?=[/:\s)\"',]|$)", task.text.lower())))[:2000]
+                re.findall(r"(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?=[/:\s)\"',]|$)", request.lower())))[:2000]
             if self.browser_dock:   # (even with Watch browser off: browser_mode() asks for a visible browser to sign in on)
                 env["JEVH_BROWSER_DOCK"] = str(self.session_dir / "browsers")
                 env["JEVH_BROWSER_KEEP"] = "1"   # its Chrome stays open between turns; the dashboard closes it with the session
@@ -1352,7 +1439,7 @@ class Harness:
         try:
             if self._cancel.is_set():
                 raise Cancelled("stopped by the user")
-            result = worker.run(task.text, ctx, system, task.history, resume)
+            result = worker.run(request, ctx, system, task.history, resume)
             result.skills, result.llm = list(skills.skills), worker.llm   # the loaded one, if it escalated
             if task.parent is None:   # its follow-ups start on the strong model: no swap back and forth
                 self._escalated = worker.escalated

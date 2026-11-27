@@ -242,6 +242,16 @@ goal:
   goal_by: 4       # steps without GOAL.md before the first reminder
   deliver_by: 4    # steps after GOAL.md with nothing at the deliverable's path before the first reminder
 
+# The prompt enhancer (jevh/enhance.py, off by default): when on, the task's own model takes one look at the message
+# before the worker starts - it leaves clear messages and short conversational replies alone, rewrites a request the
+# conversation says is vague, and asks 1-3 questions when a wrong guess would waste the whole task. Only the worker's
+# request changes: routing, skills, memory, history and the final() gate keep what you typed. `*` before a message skips
+# it once. One extra model call per turn when on (a side call costs a one-slot server the worker's prompt cache, so it
+# runs before the worker's first request, never in the middle of its conversation).
+enhance:
+  enabled: false   # the toggle: the dashboard's chat bar chip, `jevh --enhance`, /enhance on|off (settings.yaml keeps it)
+  max_tokens: 700  # one short line of JSON, no thinking (jevh/light.py asks its side questions the same way)
+
 # A message sent while a task runs (jevh/interject.py, docs/architecture/16-interjection.md) is added to the task's prompt;
 # Jev only tells a question about progress (answered on the side, a quick reply) and a swap of the request.
 # /btw asks, /queue holds a message for after, /stop stops, /steer always adds.
