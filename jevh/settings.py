@@ -22,6 +22,7 @@ The file may hold a Brave key, so it is created readable by you only, and the ke
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -48,6 +49,18 @@ LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}   # the servers whose models are
 DISCOVER_TTL = 10.0
 _discovered: dict[str, tuple[float, list[dict]]] = {}
 _lock = threading.Lock()
+_saving = threading.RLock()   # one save at a time: each reads settings.yaml, changes a part and writes it all back
+
+
+def _one_at_a_time(fn):
+    """Saves run in turn. Live: six quick clicks on the Enhance chip sent six saves at once; two writers each kept the
+    layer they read (one change lost) and a replace while another held the file failed on Windows (WinError 5)."""
+
+    @functools.wraps(fn)
+    def run(*args: Any, **kwargs: Any) -> Any:
+        with _saving:
+            return fn(*args, **kwargs)
+    return run
 
 
 class SettingsError(ValueError):
@@ -245,6 +258,7 @@ def _clean_enhance(current: Any, given: Any) -> dict[str, bool]:
     return {**(current if isinstance(current, dict) else {}), "enabled": bool(given)}
 
 
+@_one_at_a_time
 def save(cfg: Config, change: dict[str, Any]) -> dict[str, Any]:
     """Validate `change` ({model?, fast?, thinking?, search?: {provider, searxng_url?, brave_api_key?}, jev?: {mode?, checks?}}), write it into the settings
     file (keeping what was saved before for the parts not mentioned), and load it into `cfg`. -> view(cfg).
@@ -275,6 +289,7 @@ def save(cfg: Config, change: dict[str, Any]) -> dict[str, Any]:
     return view(cfg)
 
 
+@_one_at_a_time
 def save_appearance(cfg: Config, change: dict[str, Any]) -> dict[str, int]:
     """Save how the app looks ({orb_glass: 0..100}) at once: it changes no model, so it needs no Save and no idle hub.
     -> appearance(cfg)."""
@@ -292,6 +307,7 @@ def save_appearance(cfg: Config, change: dict[str, Any]) -> dict[str, int]:
     return appearance(cfg)
 
 
+@_one_at_a_time
 def save_thinking(cfg: Config, level: Any) -> str:
     """Save the thinking level at once (the chat bar's picker): it changes no model, only what the next client asks of it,
     so it needs no Save and no idle hub. -> the level."""
@@ -305,6 +321,7 @@ def save_thinking(cfg: Config, level: Any) -> str:
     return thinking_level(cfg.raw)
 
 
+@_one_at_a_time
 def save_enhance(cfg: Config, enabled: Any) -> bool:
     """Save the enhancer's toggle at once (the chat bar's chip, `jevh --enhance`, /enhance on|off): it changes no model
     and starts nothing, so it needs no Save and no idle hub - the next message is what it applies to. -> the new state."""
@@ -315,6 +332,12 @@ def save_enhance(cfg: Config, enabled: Any) -> bool:
     return bool(enhance.settings(cfg.raw)["enabled"])
 
 
+def enhance_enabled(cfg: Config) -> bool:
+    with _saving:   # (not halfway through a save)
+        return bool(enhance.settings(cfg.raw)["enabled"])
+
+
+@_one_at_a_time
 def reset(cfg: Config) -> dict[str, Any]:
     """Forget every saved choice: the config files say what is used again."""
     try:
@@ -336,7 +359,14 @@ def _write(target: Path, layer: dict[str, Any]) -> None:
             os.chmod(tmp, 0o600)   # (it can hold an API key; on Windows this only drops the read-only flag)
         except OSError:
             pass
-        os.replace(tmp, target)
+        for attempt in range(10):
+            try:
+                os.replace(tmp, target)
+                break
+            except PermissionError:   # (Windows: a reader has the file open for a moment)
+                if attempt == 9:
+                    raise
+                time.sleep(0.05)
     except BaseException:
         try:
             os.unlink(tmp)

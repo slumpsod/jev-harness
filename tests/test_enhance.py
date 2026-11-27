@@ -262,3 +262,45 @@ def test_a_paraphrase_of_a_clear_message_is_a_pass():
     msg = "summarise the 3 PDFs in C:/reports into one page"
     assert not enhance.usable(msg, "Summarise the 3 PDFs located in C:/reports into a single one-page document.")[0]
     assert enhance.usable("add search", "Add a search box to notes_app.html that filters the notes by their text")[0]
+
+
+def test_a_rewrite_that_fills_in_that_is_not_thrown_away():
+    """Live (Strata, 3/3): "do that again but with 31 instead of 17" -> "What is 31 times 23?" was rejected twice over:
+    17 "dropped" (the user swapped it out) and a "paraphrase" (two new words, but 23 came from the conversation)."""
+    assert enhance.usable("do that again but with 31 instead of 17", "What is 31 times 23?") == (True, "")
+    assert enhance.usable("use 5 rather than 3 columns", "Make the table in report.md 5 columns wide")[0]
+    # a number kept out without being swapped is still a dropped number, and a reword is still a pass
+    assert not enhance.usable("do 31 and 17", "What is 31 times 23?")[0]
+    assert not enhance.usable("summarise the 3 PDFs in C:/reports into one page",
+                              "Summarise the 3 PDFs located in C:/reports into a single one-page document.")[0]
+
+
+def test_quick_toggles_from_many_threads_end_on_one_saved_state(cfg, tmp_path, monkeypatch):
+    """Live: six quick taps sent six saves at once; one hit WinError 5 and the chip ended on the wrong state."""
+    import threading
+    monkeypatch.delenv("JEVH_NO_LOCAL_CONFIG", raising=False)
+    cfg.workspace = tmp_path / "ws"
+    user_settings.save_thinking(cfg, "low")   # (another saved choice: no save may lose it)
+    errors: list[BaseException] = []
+
+    def tap(on: bool) -> None:
+        try:
+            for _ in range(10):
+                user_settings.save_enhance(cfg, on)
+        except BaseException as e:  # noqa: BLE001
+            errors.append(e)
+    threads = [threading.Thread(target=tap, args=(i % 2 == 0,)) for i in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors
+    user_settings.save_enhance(cfg, False)
+    fresh = load_config(cfg.source, settings_dir=cfg.workspace)
+    assert enhance.settings(fresh.raw)["enabled"] is False and user_settings.enhance_enabled(cfg) is False
+    assert "level: low" in (tmp_path / "ws" / "settings.yaml").read_text(encoding="utf-8")
+
+
+def test_the_chip_sends_one_save_at_a_time():
+    page = (Path(__file__).parent.parent / "jevh" / "web" / "static" / "index.html").read_text(encoding="utf-8")
+    assert "if (ENH.saving) return;" in page and "if (!ENH.saving) $(\"enhance\").checked" in page

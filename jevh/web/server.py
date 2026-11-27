@@ -1336,7 +1336,9 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
             enabled = await asyncio.to_thread(usersettings.save_enhance, hub.cfg, body["enabled"])
         except usersettings.SettingsError as e:
             raise HTTPException(400, str(e)) from None
-        hub.publish("enhance", {"enabled": enabled})
+        # what is saved now, not what this call saved: two pages tapping at once resume in any order, and the last
+        # event every page hears must be the state that stayed
+        hub.publish("enhance", {"enabled": usersettings.enhance_enabled(hub.cfg)})
         return {"enabled": enabled}
 
     @app.post("/api/config/test-search")

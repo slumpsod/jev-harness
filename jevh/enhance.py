@@ -130,17 +130,27 @@ def usable(original: str, text: str) -> tuple[bool, str]:
         return False, "the rewrite is the message itself"
     if len(t) > MAX_TEXT:
         return False, "the rewrite is longer than an enhancement should be"
-    lost = _numbers(original) - _numbers(t)
+    # a number the user is swapping out ("with 31 instead of 17") is meant to go: live, "do that again but with 31
+    # instead of 17" -> "What is 31 times 23?" (3/3) was a good rewrite that this check threw away
+    lost = _numbers(original) - _numbers(t) - _replaced(original)
     if lost:
         return False, f"the rewrite dropped {', '.join(sorted(lost))}"
     # live (Strata, 3/3): "summarise the 3 PDFs in C:/reports into one page" came back as "...located in... a single
-    # one-page document" - a paraphrase that adds nothing the worker needs, only an "Enhanced prompt" box to read
-    if len(_words(t) - _words(original)) <= PARAPHRASE_WORDS:
+    # one-page document" - a paraphrase that adds nothing the worker needs, only an "Enhanced prompt" box to read.
+    # A number the message did not have came from the conversation (a resolved "that"): that is not a paraphrase.
+    if len(_words(t) - _words(original)) <= PARAPHRASE_WORDS and not _numbers(t) - _numbers(original):
         return False, "the rewrite only rephrases the message"
     return True, ""
 
 
 PARAPHRASE_WORDS = 3   # a rewrite adding this many new words or fewer is a paraphrase: pass
+
+
+def _replaced(text: str) -> set[str]:
+    """Numbers the user is replacing: "31 instead of 17", "use 5 rather than 3", "not 10 but 12" (17, 3 and 10)."""
+    found = re.findall(r"\b(?:instead\s+of|rather\s+than|in\s+place\s+of|not)\s+(" + NUM.pattern + r")",
+                       (text or "").lower())
+    return {n.replace(",", ".") for n in found}
 
 
 def _words(text: str) -> set[str]:
