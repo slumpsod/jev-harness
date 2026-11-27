@@ -377,6 +377,17 @@ def tier_lines(h) -> list[str]:
     return out
 
 
+def read_answer(q: dict, console) -> str:
+    """The reply typed at the terminal for a question (hidden when it is a secret one), or "(no answer)" when nobody
+    is at the terminal: `jevh -c` started by a script has no terminal, and the EOF there must not kill the turn."""
+    try:
+        reply = getpass.getpass("answer (hidden) › ") if q.get("secret") else input("answer › ")
+    except EOFError:
+        console.print("[dim]  nobody is at the terminal: answering (no answer)[/]")
+        return "(no answer)"   # (what an empty reply already answers with)
+    return reply.strip() or "(no answer)"
+
+
 def assign_main(argv: list[str]) -> int:
     """`jevh assign [--dry-run] [--fresh] [--no-create]`: give every skill its home persona."""
     ap = argparse.ArgumentParser(prog="jevh assign", description=assign_main.__doc__)
@@ -487,8 +498,7 @@ def main(argv: list[str] | None = None) -> int | None:
                     reader.clear()
                     opts = f"  [{' / '.join(q['options'])}]" if q["options"] else ""
                     console.print(f"\n[bold magenta]{esc(q['persona'])} asks:[/] {esc(q['question'])}{esc(opts)}")
-                    reply = getpass.getpass("answer (hidden) › ") if q.get("secret") else input("answer › ")
-                    h.answer(q["id"], reply.strip() or "(no answer)")
+                    h.answer(q["id"], read_answer(q, console))
                 said = reader.poll() if not h.pending_questions() else None
                 if said and said.strip():   # a message for the running task (jevh/interject.py)
                     res = h.interject(said)
@@ -741,7 +751,9 @@ def main(argv: list[str] | None = None) -> int | None:
                 run(msg)
             elif cmd == "reset":
                 mode, project, watch = h.tier_mode, h.project, h.watch_browser
+                old = h
                 h = Harness(h.cfg, on_event=printer, model_override=a.model)
+                old.close()   # (the new session is in: the old harness would else keep its MCP servers running)
                 h.tier_mode, h.project, h.watch_browser = mode, project, watch
                 console.print(f"new session {h.session}")
             else:

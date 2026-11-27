@@ -590,6 +590,15 @@ def run_job(job: dict, make_harness: Callable[[Callable[[str, dict], None]], Any
     except Exception as e:  # noqa: BLE001 - a job that cannot run is a failed run, never a dead timer
         h = holder.get("h")
         return {"status": "error", "answer": "", "session": getattr(h, "session", "") or "", "error": f"{type(e).__name__}: {e}"}
+    finally:
+        # the job's harness goes out of scope as the job ends: close it, or the MCP servers it started for this
+        # one job stay running, one set per job ever run
+        job_h = holder.get("h")
+        if job_h is not None:
+            try:
+                job_h.close()
+            except Exception:  # noqa: BLE001
+                pass
 
 
 class Runner:

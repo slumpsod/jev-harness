@@ -1185,6 +1185,17 @@ class Harness:
         self.personas = {n: (p if n in learned else self.personas.get(n, p)) for n, p in fresh.items()}
         self.roster = load_roster(self.cfg.skills_dirs, self.lesson_dirs)
 
+    def close(self) -> None:
+        """Let go of this harness: its MCP servers, stopped if this harness started them (the hub's devices,
+        browser dock and accounts belong to the hub and stay). Safe twice; never raises - a harness that will
+        be dropped has nothing left to fail at."""
+        mcp, self.mcp = getattr(self, "mcp", None), None   # (None stays None: close() before the hub is built)
+        if mcp is not None:
+            try:
+                mcp.close()
+            except Exception:  # noqa: BLE001
+                pass
+
     # -- tasks -----------------------------------------------------------------------
     def run_task(self, task: Task, goal: str, allow_collab: bool, resume: dict | None = None) -> WorkerResult:
         persona = self.personas[task.to]
