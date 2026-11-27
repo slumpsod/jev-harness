@@ -8,11 +8,14 @@ from typing import Any, Callable
 
 import pytest
 
+# every JEVH_* this process inherited goes first: a test started from inside a running harness gets the worker's
+# own settings (its JEVH_TOOLS_JEV=worker makes the browser tools refuse to start at all, JEVH_PROJECT points at
+# the repository, JEVH_JEV_URL / JEVH_COMFY_URL / a real search key send an "offline" test to the live servers, where
+# it waits out its timeout) - so the whole family is dropped and only what follows is put back
+for _var in [k for k in os.environ if k.startswith("JEVH_")] + ["NANGO_SECRET_KEY"]:
+    os.environ.pop(_var, None)
 # the tests run on config.yaml alone: a machine's config.local.yaml (its models, a hosted Jev) stays out
 os.environ["JEVH_NO_LOCAL_CONFIG"] = "1"
-# ...and offline: a real Nango key must not reach a server (without config.local.yaml, the cloud) from a test
-for _var in ("NANGO_SECRET_KEY", "JEVH_NANGO_URL", "JEVH_NANGO_WRITES", "JEVH_HOME"):
-    os.environ.pop(_var, None)
 # ...and the key/URL nango.start() saves go to a folder of their own, never the real workspace's
 os.environ["JEVH_NANGO_DIR"] = tempfile.mkdtemp(prefix="jevh-nango-test-")
 
