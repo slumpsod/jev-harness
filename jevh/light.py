@@ -158,10 +158,17 @@ def parse(text: str, questions: Mapping[str, Mapping[str, Any]]) -> dict[str, di
                         "confidence": round(max(p, 1 - p), 4)}
             continue
         names = list(q["criteria"]) if kind == "choice" else [str(i) for i in range(len(q.get("criteria") or []))]
-        pick = str(ans).strip()
-        if pick not in names:
-            low = {n.lower(): n for n in names}
-            pick = low.get(pick.lower(), "")
+        pick = _option(ans, names, q.get("criteria") if kind == "choice" else None)
+        rounds = sum(1 for other in questions.values() if str(other.get("type", "")).lower() == "choice"
+                     and other.get("instructions") == q.get("instructions"))
+        if not pick and kind == "choice" and rounds > 1 and NONE_OF.match(str(ans or "").strip()):
+            # (only in rounds of one question: alone, a flat answer would make the tool act on the first option)
+            # "none" where none is an option: no preference. Live: File Explorer's controls come in rounds (_r0, _r1, ...)
+            # and the model said "option none" for the round without the New button: that one answer threw the whole
+            # request away (3/3), the rounds that had it included
+            out[key] = {"type": "choice", "choice": names[0], "probabilities": {o: round(1 / len(names), 4) for o in names},
+                        "confidence": round(1 / len(names), 4)}
+            continue
         if not pick:
             raise SystemOneError(f"the worker's answer to {key!r} is not one of the options: {ans!r}")
         n = len(names)
@@ -173,6 +180,30 @@ def parse(text: str, questions: Mapping[str, Mapping[str, Any]]) -> dict[str, di
             out[key] = {"type": "score", "score": round(sum(int(o) * v for o, v in probs.items()), 4),
                         "probabilities": probs, "confidence": round(p, 4)}
     return out
+
+
+NONE_OF = re.compile(r"^(?:option\s+)?[\"'`]?(?:none|nothing|neither|no option|n/?a|null)\b", re.I)
+
+
+def _option(ans: Any, names: list[str], criteria: Mapping[str, Any] | None) -> str:
+    """The option a reply names, or "". Live (Strata's Qwen3.8 Flash Next, the desktop tool's picks, 2026-11-27): 38 of
+    44 answers named the option the way the prompt lists it - "option 2", "option 6: tab 'Composer' (in: Sections)" - or
+    gave its description ("button 'OK' [dialog 'Settings']") instead of "2", and every one was thrown away."""
+    text = str(ans if ans is not None else "").strip().strip("\"'`").strip()
+    low = {n.lower(): n for n in names}
+    for cand in (text, re.sub(r"^(?:option|level)\s+", "", text, flags=re.I)):
+        if cand.lower() in low:
+            return low[cand.lower()]
+        head = re.match(r"^(\S+?)\s*(?::|-|\)|\s)", cand + " ")   # "2: button 'Submit'", "2) ...", "2 - ..."
+        if head and head.group(1).strip(".,").lower() in low:
+            return low[head.group(1).strip(".,").lower()]
+    if criteria:   # the description itself: the one option it is (whole, or what the reply starts with)
+        t = text.lower()
+        for test in (lambda d: d == t, lambda d: bool(d) and (t.startswith(d) or d.startswith(t)) and len(t) >= 8):
+            hits = [n for n, d in criteria.items() if test(str(d or "").strip().lower())]
+            if len(hits) == 1:
+                return hits[0]
+    return ""
 
 
 LOCAL = re.compile(r"https?://(127\.0\.0\.1|localhost|\[::1\])[:/]")

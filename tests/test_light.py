@@ -192,3 +192,33 @@ def test_a_handed_off_check_whose_model_is_down_falls_back_like_jev_down(cfg, tm
     h.jev.check_llm = lambda: Down(LLMError("unreachable"))
     assert h._safe("verify", lambda: h.jev._ask("verify", {"request": "x"}, {"c": noul("?")}), "fb") == "fb"
     assert "jev_error" in events
+
+
+def test_a_pick_named_the_way_the_prompt_lists_it_is_understood():
+    """Live (Strata, the desktop tool's picks): "option 2", "option 6: tab ...", or the option's description - 38 of 44
+    answers were thrown away for it, and the tool fell back as if Jev were down."""
+    q = {"_pick": {"type": "choice", "instructions": "which control?",
+                   "criteria": {"0": "text field 'Full name' (in: Form)", "1": "button 'Submit' (in: Form)",
+                                "2": "tab 'Composer' (in: Sections)", "scroll": "scroll down to see more"}}}
+    for said, want in (("1", "1"), ("option 1", "1"), ("Option 2", "2"), ("option 2: tab 'Composer' (in: Sections)", "2"),
+                       ("2: tab 'Composer'", "2"), ("button 'Submit' (in: Form)", "1"), ("tab 'Composer'", "2"),
+                       ("option scroll", "scroll"), ("'0'", "0"), ("level 0", "0")):
+        out = light.parse('{"_pick": {"answer": %s, "p": 0.9}}' % json.dumps(said), q)
+        assert out["_pick"]["choice"] == want, said
+    with pytest.raises(SystemOneError):
+        light.parse('{"_pick": {"answer": "the blue one", "p": 0.9}}', q)
+    with pytest.raises(SystemOneError):   # (a description two options share is not a pick)
+        light.parse('{"_pick": {"answer": "button", "p": 0.9}}',
+                    {"_pick": {"type": "choice", "instructions": "?", "criteria": {"a": "button 'A'", "b": "button 'B'"}}})
+
+
+def test_none_in_one_round_of_a_split_choice_is_no_preference_not_a_failure():
+    """Live (File Explorer, the controls in rounds): "option none" for the round without the right control threw away
+    the whole request, the round that had it included. Alone, "none" is still no answer (the tool must not act on it)."""
+    ask = "Which control should the next action act on?"
+    rounds = {"_r0": {"type": "choice", "instructions": ask, "criteria": {"0": "button 'Back'", "1": "button 'Up'"}},
+              "_r1": {"type": "choice", "instructions": ask, "criteria": {"2": "button 'New'", "3": "button 'Sort'"}}}
+    out = light.parse('{"_r0": {"answer": "option none", "p": 0.9}, "_r1": {"answer": "2", "p": 0.9}}', rounds)
+    assert out["_r0"]["probabilities"] == {"0": 0.5, "1": 0.5} and out["_r1"]["choice"] == "2"
+    with pytest.raises(SystemOneError):
+        light.parse('{"_r0": {"answer": "none", "p": 0.9}}', {"_r0": rounds["_r0"]})
