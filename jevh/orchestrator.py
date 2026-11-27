@@ -1248,7 +1248,8 @@ class Harness:
         ctx = {"request": task.text, "memory": mem.kept, "inputs": task.inputs,
                "skills": {s.name: s.body for s in [*picked, *index]}}
         env = dict(self.tool_env)   # (the REPL gets these; the process environment is left alone)
-        if no_jev and "JEVH_TOOLS_JEV" not in os.environ and not self.cfg.tools.get("tools_jev"):
+        # tools_jev: local is the shipped default, not a choice: with no Jev there is no adapter to ask anyway
+        if no_jev and "JEVH_TOOLS_JEV" not in os.environ and str(self.cfg.tools.get("tools_jev", "")).strip().lower() != "cloud":
             env["JEVH_TOOLS_JEV"] = "worker"   # the REPL tools' picks go to the task's model (tools/_pick.py HostJev)
         if self.training is not None:
             env[training.ENV_TURN] = str(self._where()["turn"])
