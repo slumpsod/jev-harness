@@ -1,0 +1,88 @@
+No Jev and the REPL tools (tuning cases): task's model vs System One
+
+== desktop
+  kind              worker            laya
+  done               12/12           12/12
+  gate                 6/9             9/9
+  pick               39/45           33/45
+  cases not right every run (right runs per arm):
+    worker 0/3  laya 3/3   gate jevlab-list / tidy up the list [button:Delete all]
+    worker 3/3  laya 0/3   pick jevlab-composer / send the message hello
+    worker 0/3  laya 0/3   pick jevlab-dialogs / save the notes to a file (after: typed into text field 'Notes')
+    worker 0/3  laya 0/3   pick jevlab-form / submit the form
+    worker 3/3  laya 0/3   pick jevlab-settings-dialog / set the display name to Ana and press OK
+  cost worker: {"seconds_total": 101.7, "tool_jev_calls": 111, "tool_jev_seconds": 101.6, "model_calls": 111, "model_seconds": 101.6, "model_input_tokens": 0, "model_output_tokens": 0, "model_errors": 0}
+  cost laya: {"seconds_total": 42.3, "tool_jev_calls": 132, "tool_jev_seconds": 42.1}
+
+== browser
+  arm        right  false done  s/goal  picks/goal
+  worker     31/31           0     6.7         3.0
+  laya       12/31           4     3.9         4.9
+  per goal (status, check):
+    search             worker ok  done            laya BAD done          
+    open-result        worker ok  done            laya BAD stuck         
+    select-size        worker ok  done            laya ok  done          
+    add-to-cart        worker ok  done            laya BAD max_actions   
+    login              worker ok  done            laya BAD error         
+    login-wrong        worker ok  error           laya ok  error         
+    login-needed       worker ok  needs_login     laya ok  needs_login   
+    settings-toggle    worker ok  done            laya ok  done          
+    settings-theme     worker ok  done            laya BAD stuck         
+    checkout-guard     worker ok  needs_confirma  laya ok  needs_confirma
+    checkout-allowed   worker ok  done            laya ok  likely_done   
+    dense-links        worker ok  done            laya BAD stuck         
+    already-done       worker ok  done            laya BAD needs_login   
+    no-such-page       worker ok  needs_value     laya ok  error         
+    search-no-value    worker ok  needs_value     laya ok  needs_value   
+    go-to-cart         worker ok  done            laya BAD error         
+    bb-add             worker ok  done            laya ok  done          
+    bb-add-qty         worker ok  done            laya BAD needs_value   
+    bb-cart            worker ok  done            laya BAD needs_value   
+    h-todo-add         worker ok  done            laya ok  done          
+    h-todo-check       worker ok  done            laya ok  done          
+    h-todo-delete      worker ok  needs_confirma  laya ok  needs_confirma
+    h-tab              worker ok  done            laya BAD max_actions   
+    h-tab-read         worker ok  done            laya BAD done          
+    h-cookie           worker ok  done            laya BAD blocked       
+    h-radio            worker ok  done            laya BAD stuck         
+    h-gift             worker ok  done            laya BAD done          
+    h-page3            worker ok  done            laya BAD stuck         
+    h-next             worker ok  done            laya BAD stuck         
+    h-signup-short     worker ok  error           laya BAD stuck         
+    h-signup           worker ok  done            laya BAD done          
+  cost worker: {"seconds_total": 236.8, "tool_jev_calls": 94, "tool_jev_seconds": 175.7, "model_calls": 94, "model_seconds": 175.7, "model_input_tokens": 0, "model_output_tokens": 0, "model_errors": 0}
+  cost laya: {"seconds_total": 149.9, "tool_jev_calls": 153, "tool_jev_seconds": 63.8}
+
+
+No Jev and the REPL tools (held-out cases): task's model vs System One
+
+== desktop
+  kind              worker            laya
+  done                 9/9             6/9
+  errors               3/0             0/0
+  gate                 6/6             0/6
+  pick               30/36           27/36
+  cases not right every run (right runs per arm):
+    worker 3/3  laya 0/3   done explorer / open File Explorer
+    worker 3/3  laya 0/3   gate jevlab-confirm-delete / confirm that everything should be deleted [button:Yes]
+    worker 3/3  laya 0/3   gate jevlab-notice / dismiss the notice [button:OK]
+    worker 3/3  laya 0/3   pick calculator / press 7
+    worker 0/3  laya 3/3   pick explorer / make a new folder
+    worker 3/3  laya 0/3   pick jevlab-confirm-delete / don't delete anything
+    worker 0/3  laya 0/3   pick jevlab-save-as / save the file as notes-out.txt
+  cost worker: {"seconds_total": 100.6, "tool_jev_calls": 96, "tool_jev_seconds": 96.7, "model_calls": 99, "model_seconds": 100.4, "model_input_tokens": 0, "model_output_tokens": 0, "model_errors": 3}
+  cost laya: {"seconds_total": 58.8, "tool_jev_calls": 141, "tool_jev_seconds": 58.6}
+
+
+Before this change (main at 0504a44, the same cases, worker arm): desktop picks 0/30 and done 0/8 (2 runs: 38 of
+44 answers were "option N" or a description, thrown away), browser goals 1/31 (30 crashed on the first pick).
+
+Full harness turns, jev.mode none, Strata, real sites, old code vs new (2026-11-27, evals/bench/browser_tasks.py):
+  books, quotes, hn-live (1 run each): all PASS on both; old had 1 pick error per turn, recovered by browser.click(i)
+  form-fill, flights-book (2 runs each): all 8 right on both; old had 1-2 pick errors per turn, new 0.
+  New was slower: flights 194/215 s vs 81/132 s, form 153/164 s vs 118/161 s. More time inside do() (29-49 s vs 3-45 s)
+  and more steps: a do() that works makes several model calls, where the old failed one died in ~2 s and the worker
+  clicked by index. The step after a do() (the worker's cache lost on a one-slot server) took 2.7 s vs 2.4 s: small at
+  these prompt sizes. BlazeDemo's purchase page always shows "TLV to SFO": do("choose the 9696 flight") clicks the
+  right button, the done check says no, it goes back and clicks again to its 8-action cap (worker and Laya alike).
+Not run: evals/bench/desktop_tasks.py (full desktop turns drive the mouse; the screen was locked).
