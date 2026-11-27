@@ -28,6 +28,7 @@ class Task:
     jev_turns: int = 0           # how many of them Jev is shown (limits.jev_turns; 0: all)
     checkpoint: Any = None       # path of this task's worker checkpoint (resume)
     said: list[tuple[str, bool]] = field(default_factory=list)   # what the user said while it ran: (text, replaces it)
+    enhanced: str = ""         # jevh/enhance.py: what the worker was told to do, when the enhancer rewrote text
 
     @property
     def jev_text(self) -> str:

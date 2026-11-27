@@ -24,7 +24,13 @@ for after, /btw <question> asks, /stop stops (Ctrl-C does too), /steer <text> al
 product is described as checkable behaviour first, unclear points are asked about, the plan is worked out backwards
 from the end and each step is tested, with up to 600 steps (goal.max_steps). Benched in evals/bench/goal_swteim.py.
 
-Commands: /as <persona> (pin), /auto (let Jev route), /tier auto|fast|strong,
+/enhance [on|off] turns the prompt enhancer on for the session (jevh/enhance.py): before the worker starts, the
+model that will do the task takes one look at your message - clear messages go to it untouched, a vague one is
+rewritten from what the conversation already says, and a request that could be two different things is asked about
+first. `*` before a message skips the look once. What you typed stays what the turn records. `jevh --enhance` starts
+the session with it on (not saved); /enhance on|off is saved (settings.yaml) for the next session too.
+
+Commands: /as <persona> (pin), /auto (let Jev route), /tier auto|fast|strong, /enhance [on|off],
 /project <path> (open a project folder; "/project off" closes it), /watch [on|off] (see the
 browser tool work in a visible window), /facts, /forget <id>, /usage, /failures [n|kind],
 /bad [what was wrong] (the last answer was wrong: logged as a failure for refinement),
@@ -54,6 +60,7 @@ from rich.markdown import Markdown
 from rich.markup import escape as esc
 from rich.panel import Panel
 
+from . import enhance as enh
 from .config import load_config
 from .orchestrator import Harness
 from . import update
@@ -455,6 +462,9 @@ def main(argv: list[str] | None = None) -> int | None:
     ap.add_argument("--model", help="put every persona on one model for testing, e.g. lmstudio:qwen3-4b")
     ap.add_argument("--project", help="open a project folder for personas with the project tool")
     ap.add_argument("--watch", action="store_true", help="show the browser tool's window with Jev's picks outlined")
+    ap.add_argument("--enhance", nargs="?", const="on", default=None, choices=["on", "off"], metavar="on|off",
+                    help="the prompt enhancer (jevh/enhance.py): the task's model takes one look at your message "
+                         "before the worker starts. This run only: /enhance on|off saves it for the next session")
     ap.add_argument("--update", action="store_true", help="same as: jevh update")
     a = ap.parse_args(argv)
     if a.update:
@@ -467,6 +477,8 @@ def main(argv: list[str] | None = None) -> int | None:
         h.set_project(a.project)
     if a.watch:
         h.watch_browser = True
+    if a.enhance:
+        h.set_enhance(a.enhance, persist=False)
     pin = a.pin
     last = None
     hints: list[int] = []   # the typing hint is shown once per session
@@ -571,6 +583,13 @@ def main(argv: list[str] | None = None) -> int | None:
             elif cmd == "watch":
                 h.watch_browser = not h.watch_browser if arg.strip() not in ("on", "off") else arg.strip() == "on"
                 console.print(f"watch browser: {'on (a visible window from the next task)' if h.watch_browser else 'off'}")
+            elif cmd == "enhance":
+                try:
+                    want = arg.strip().lower()
+                    state = h.set_enhance(want if want in ("on", "off") else not enh.settings(h.cfg.raw)["enabled"])
+                    console.print(f"enhance: {'on (the next message gets one look from the model; settings.yaml keeps it)' if state else 'off (your words go to the worker as typed)'}")
+                except (ValueError, OSError) as e:
+                    console.print(f"[red]{esc(str(e))}[/]")
             elif cmd == "resume":
                 found = h.resumable(10)
                 if not found:
