@@ -1393,7 +1393,7 @@ function md(src) {
 }
 
 // ---- state ----
-const S = { turns: new Map(), order: [], selected: null, lastSeq: 0, personas: {}, thresholds: {}, live: {}, tab: null, view: "chat", back: null, arts: [], artSel: null, open: new Map(), stick: true, queued: [] };
+const S = { turns: new Map(), order: [], selected: null, lastSeq: 0, personas: {}, thresholds: {}, live: {}, tab: null, view: "chat", back: null, similar: null, arts: [], artSel: null, open: new Map(), stick: true, queued: [] };
 function turn(id) {
   if (!S.turns.has(id)) { S.turns.set(id, {id, tasks: new Map(), decisions: new Map(), activity: [], swaps: [], questions: new Map(), status: "running"}); S.order.push(id); }
   return S.turns.get(id);
@@ -2219,13 +2219,24 @@ async function refreshMemory() {
     <button data-persona="${esc(p.name)}" data-act="delete" title="Delete personas/learned/${esc(p.name)}.yaml; its skills go back to being offered as before">delete</button></span></div>`).join("");
   const pending = (m.persona_pending || []).map((p) => `<div class="kv">${esc(p.text)}</div>`).join("");
   const lessons = m.lessons.map((s) => `<div class="kv"><b>${esc(s.name)}</b>: ${s.entries} lesson note(s)</div>`).join("");
+  // learned skills that say they are for the same job: the consolidator's dry run (jevh/consolidate.py), asked for
+  // by the button below; its answer stays on the card until you ask again
+  const sim = simHtml();
   $("p-memory").innerHTML = `<div class="card"><h3>Remembered facts <span class="kv">${m.facts.length} active | ${m.turns} past turns searchable</span></h3>
       ${facts || '<div class="kv">None yet. Tell an assistant something lasting (e.g. "my gym is closed on Sundays") and it is kept here.</div>'}</div>
     <div class="card"><h3>Learned skills</h3>${skills || '<div class="kv">None yet. After a multi-step task that needed fixes or non-obvious steps, a how-to is written to skills/learned/.</div>'}</div>
     <div class="card"><h3>Created personas <button data-forge="1" title="Check every learned skill that has no owner for one no persona wants">check learned skills</button></h3>
       ${drafts || '<div class="kv">None yet. When no persona fits a request, or a learned skill fits none, one is drafted here. Drafts are live (routable) until you approve or delete them.</div>'}
       ${pending ? `<h4>Requests no persona fit, waiting for similar ones</h4>${pending}` : ""}</div>
+    <div class="card"><h3>Skills that are one job <button data-sim="1" title="Ask the model which of these learned skills are really the same job: one call per group, so this takes a while">Find similar skills</button></h3>
+      ${sim || '<div class="kv">Not looked at yet. Learned skills pile up one per run, and many are the same job written twice; this groups the ones that say they are, and each group can be merged into one guide. Nothing is deleted: a merge moves its originals to skills/learned/_merged/.</div>'}</div>
     <div class="card"><h3>Lessons added to existing skills</h3>${lessons || '<div class="kv">None yet.</div>'}</div>`;
+}
+
+function simHtml() {
+  return ((S.similar || {}).groups || []).map((g) => `<div class="prob"><span class="name" style="white-space:normal">
+    ${(g.same || []).map((c) => `<b>${esc(c.members.join(" + "))}</b>${c.why ? " - " + esc(c.why) : ""}<button data-merge="${esc(c.members.join("|"))}" title="Merge these into one guide; its originals move to skills/learned/_merged">Merge</button>`).join("")}
+    ${(g.apart || []).length ? `<span class="kv">kept apart: ${esc(g.apart.join(", "))}</span>` : ""}</span></div>`).join("");
 }
 
 // ---- artifacts ----
@@ -3499,6 +3510,7 @@ document.addEventListener("keydown", (ev) => {
 $("p-memory").addEventListener("click", async (ev) => {
   const f = ev.target.closest("button[data-forget]"), k = ev.target.closest("button[data-skill]");
   const pe = ev.target.closest("button[data-persona]"), fg = ev.target.closest("button[data-forge]");
+  const sim = ev.target.closest("button[data-sim]"), mg = ev.target.closest("button[data-merge]");
   if (pe) {
     if (pe.dataset.act === "delete" && !confirm(`Delete the created persona ${pe.dataset.persona}?`)) return;
     try { await api("/api/personas/review", {method: "POST", body: JSON.stringify({name: pe.dataset.persona, action: pe.dataset.act})}); }
@@ -3512,6 +3524,19 @@ $("p-memory").addEventListener("click", async (ev) => {
   else if (k) {
     if (k.dataset.act === "delete" && !confirm(`Delete the learned skill ${k.dataset.skill}?`)) return;
     await api("/api/skills/review", {method: "POST", body: JSON.stringify({name: k.dataset.skill, action: k.dataset.act})});
+  }
+  else if (sim) {
+    sim.disabled = true;
+    try { S.similar = await api("/api/skills/consolidate", {method: "POST", body: JSON.stringify({})}); }
+    catch (e) { alert(e.message); sim.disabled = false; }
+    if (S.similar) alert(`${S.similar.skills} learned skills looked at: ${(S.similar.groups || []).length} groups look like one job (${S.similar.calls} model calls).`);
+  } else if (mg) {
+    const names = (mg.dataset.merge || "").split("|");
+    if (!confirm(`Merge ${names.join(" + ")} into one guide? Its originals move to skills/learned/_merged (nothing is deleted: jevh skills unmerge puts them back).`)) return;
+    try {
+      const r = await api("/api/skills/merge", {method: "POST", body: JSON.stringify({members: names})});
+      alert(`Merged as ${r.name}: what the originals earned in tiers carried over to it.`);
+    } catch (e) { alert(e.message); }
   } else return;
   refreshMemory();
 });

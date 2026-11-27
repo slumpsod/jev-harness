@@ -56,6 +56,7 @@ from ..accounts import SESSION_DAYS, AccountError, Accounts
 from ..devices import wire
 from ..devices.hub import DeviceHub
 from ..review import list_sessions, session_record
+from ..consolidate import Consolidator
 from ..skills import load_roster
 from . import preview, uploads
 
@@ -1495,6 +1496,56 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
             raise HTTPException(400, "action must be approve|delete")
         h.roster = load_roster(h.cfg.skills_dirs, h.lesson_dirs)
         return {"ok": True}
+
+    @app.post("/api/skills/consolidate")
+    async def consolidate_skills(request: Request) -> dict:
+        """The Memory tab's "Find similar skills": the consolidator's dry run (jevh/consolidate.py) over skills/learned.
+        One model call per candidate group, so this takes minutes - run off the event loop, refused while a turn runs."""
+        h = hub.harness
+        if hub.busy.locked():
+            raise HTTPException(409, "a turn is running; try again when it is done")
+        body = await request.json()
+        c = Consolidator(h.cfg, tiers=h.tiers)   # (its own model: models.strong at temperature 0, as the CLI)
+        out = await asyncio.to_thread(c.sweep, all_skills=bool(body.get("all")), limit=int(body.get("limit") or 0))
+        return {"groups": out["groups"], "skills": out["skills"], "calls": out["calls"],
+                "min_cos": out["min_cos"]}
+
+    @app.post("/api/skills/merge")
+    async def merge_skills(request: Request) -> dict:
+        """Merge one group the dry run listed: one SKILL.md written, its originals moved to skills/learned/_merged/
+        (nothing deleted: the manifest there is what /api/skills/unmerge reads to put them back). The group's
+        coverage check runs first: a merge that would lose a command or a path is refused, not written."""
+        h = hub.harness
+        if hub.busy.locked():
+            raise HTTPException(409, "a turn is running; try again when it is done")
+        body = await request.json()
+        members = [str(x) for x in body.get("members") or []]
+        if len(members) < 2:
+            raise HTTPException(400, "a merge needs the two or more skills it joins")
+        c = Consolidator(h.cfg, tiers=h.tiers)   # (its own model: models.strong at temperature 0, as the CLI)
+        skills = c.considered(all_skills=bool(body.get("all")))
+        if gone := [m for m in members if m not in skills]:
+            raise HTTPException(404, f"not learned skills of this folder: {', '.join(gone)}")
+        merged = await asyncio.to_thread(c.merge, skills, members, str(body.get("why") or ""))   # (model calls: off the loop)
+        if not merged["ok"]:
+            raise HTTPException(409, "the merge would lose concrete steps: "
+                                 + "; ".join(f"{m['skill']}: {m['kind']}" for m in merged["missing"][:6]))
+        r = c.apply(skills, merged)
+        h.roster = load_roster(h.cfg.skills_dirs, h.lesson_dirs)
+        if not r["ok"]:
+            raise HTTPException(409, r["why"])
+        return r
+
+    @app.post("/api/skills/unmerge")
+    async def unmerge_skills(request: Request) -> dict:
+        """Put a merge back: the originals return to skills/learned/, the merged skill goes into the archive."""
+        body = await request.json()
+        h = hub.harness
+        r = Consolidator(h.cfg, tiers=h.tiers).unmerge(str(body.get("name", "")))
+        h.roster = load_roster(h.cfg.skills_dirs, h.lesson_dirs)
+        if not r["ok"]:
+            raise HTTPException(404, r["why"])
+        return r
 
     @app.post("/api/memory/forget")
     async def forget(request: Request) -> dict:

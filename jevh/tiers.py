@@ -149,6 +149,30 @@ class Tiers:
         with self._db() as db:
             return dict(db.execute("SELECT name, last_used FROM used WHERE kind=?", (kind,)).fetchall())
 
+    def carry_over(self, kind: str, from_names: Iterable[str], into: str) -> dict:
+        """A merge: the skill that replaces several keeps what they earned - their uses added up, the newest date,
+        every home they had - so consolidating never demotes a skill the worker actually uses (jevh/consolidate.py).
+        The originals' rows are left alone: an unmerge puts them back in the roster with their history intact."""
+        names = list(from_names)
+        if not names:
+            return {}
+        marks = ",".join("?" * len(names))
+        now = time.time()
+        with self._db() as db:
+            rows = db.execute(f"SELECT last_used, uses FROM used WHERE kind=? AND name IN ({marks})",
+                              [kind, *names]).fetchall()
+            uses = sum(r[1] or 0 for r in rows)
+            last = max([r[0] for r in rows] or [now])
+            db.execute("INSERT INTO used (kind, name, last_used, uses) VALUES (?,?,?,?) ON CONFLICT (kind, name) "
+                       "DO UPDATE SET last_used=max(last_used, excluded.last_used), "
+                       "uses=uses+COALESCE(excluded.uses, 0)", (kind, into, last, uses))
+            homes = [r[0] for r in db.execute(f"SELECT persona FROM homes WHERE skill IN ({marks})", names)]
+            for persona in dict.fromkeys(homes):
+                db.execute("INSERT OR REPLACE INTO homes VALUES (?,?,?,?)", (into, persona, "merged", now))
+            db.execute("INSERT OR REPLACE INTO looked VALUES (?,?)", (into, now))
+        return {"uses": uses, "last_used": last, "homes": list(dict.fromkeys(homes))}
+
+
     def _note(self, kind: str, names: Iterable[str], now: float) -> None:
         with self._db() as db:
             db.executemany("INSERT OR IGNORE INTO used (kind, name, last_used) VALUES (?,?,?)", [(kind, n, now) for n in names])
