@@ -4,6 +4,7 @@
     jevh dashboard [--port 8740] [--no-browser]    # the dashboard (python -m jevh.web)
     jevh update [--check]                          # update from GitHub (python -m jevh.update)
     jevh failures | jevh review                    # the failure log, flagged sessions
+    jevh skills consolidate [--apply] | jevh skills unmerge <name>  # merge skills that are one job (jevh/consolidate.py)
     jevh notebook                                  # your notebook of ideas and problems
     jevh newsroom                                  # the Newsroom: widgets that follow news and posts (docs/newsroom.md)
     jevh cron                                      # cron jobs: tasks done on a schedule (docs/architecture/23-cron.md)
@@ -414,6 +415,8 @@ def subcommand(name: str):
         from .training import main
     elif name == "review":
         from .review import main
+    elif name == "skills":
+        from .consolidate import main
     elif name == "notebook":
         from .notebook import main
     elif name == "newsroom":
@@ -441,7 +444,7 @@ def main(argv: list[str] | None = None) -> int | None:
     argv = sys.argv[1:] if argv is None else argv
     if argv and (sub := subcommand(argv[0])):
         return sub(argv[1:])
-    ap = argparse.ArgumentParser(prog="jevh", epilog="other commands: jevh dashboard | app | users | device | update | home | failures | review | context | engine "
+    ap = argparse.ArgumentParser(prog="jevh", epilog="other commands: jevh dashboard | app | users | device | update | home | failures | review | skills | context | engine "
                                                       "(each takes --help)")
     ap.add_argument("--config")
     ap.add_argument("--as", dest="pin", help="pin a persona (skip routing)")
