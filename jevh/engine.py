@@ -97,6 +97,11 @@ def pid_alive(pid: int | None) -> bool:
         out = subprocess.run(["tasklist", "/FI", f"PID eq {int(pid)}", "/NH", "/FO", "CSV"], capture_output=True,
                              text=True, encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
         return f'"{int(pid)}"' in out
+    try:   # a child of ours that has ended stays a zombie, which still answers kill(0), until it is reaped (CI, Linux)
+        if os.waitpid(int(pid), os.WNOHANG)[0]:
+            return False
+    except (ChildProcessError, OSError, ValueError):   # (not our child: kill(0) below decides)
+        pass
     try:
         os.kill(int(pid), 0)
         return True
