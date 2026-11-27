@@ -125,6 +125,47 @@ def test_no_jev_keeps_the_memory_that_shares_words_with_the_request(cfg):
     assert any("INV-2041" in c for c in mem.kept) and not any("weather" in c for c in mem.kept)
 
 
+def worker_repl_env(cfg, monkeypatch, tools_jev, mode):
+    """One turn on a harness whose config sets `tools_jev`; what the worker's REPL is handed as environment. The Spy
+    records the env real Workers get (jevh/orchestrator.py run_task: env = dict(self.tool_env), then the no-Jev switch)."""
+    from jevh import orchestrator
+    seen = []
+
+    class Spy(orchestrator.Worker):   # (the env the REPL runs with, as the Worker saw it)
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            seen.append(dict(self.env))
+
+    monkeypatch.setattr(orchestrator, "Worker", Spy)
+    monkeypatch.delenv("JEVH_TOOLS_JEV", raising=False)   # (nothing in the shell decides this: the config does)
+    monkeypatch.setitem(cfg.tools, "tools_jev", tools_jev)
+    if mode == "none":
+        none_mode(cfg)
+        jev = Jev(cfg, NoAdapter())   # (a no-Jev turn must not ask the adapter at all)
+    else:
+        cfg.jev = {**cfg.jev, "mode": "full"}
+        jev = Jev(cfg, FakeSystemOne())
+    h = Harness(cfg, jev=jev, llm_factory=lambda p: ScriptedLLM([py("final('ok')")] * 4))
+    h.learning = False
+    h.turn("open the browser and check the prices", force="high_end_dev")
+    return seen[-1]["JEVH_TOOLS_JEV"]
+
+
+def test_no_jev_sends_the_repl_tools_to_the_tasks_model_despite_the_shipped_tools_jev(cfg, monkeypatch):
+    """The config ships tools_jev: local, and it used to block the switch: with no Jev there is no adapter to ask."""
+    assert worker_repl_env(cfg, monkeypatch, "local", "none") == "worker"
+
+
+def test_no_jev_keeps_the_tools_on_the_cloud_jev_when_config_chose_it(cfg, monkeypatch):
+    """tools_jev: cloud is a choice the user made: with no Jev the tools still ask the hosted one."""
+    assert worker_repl_env(cfg, monkeypatch, "cloud", "none") == "cloud"
+
+
+def test_full_mode_still_sends_the_repl_tools_to_the_local_adapter(cfg, monkeypatch):
+    """With Jev on, tools_jev: local still means the tools ask the adapter on :33001."""
+    assert worker_repl_env(cfg, monkeypatch, "local", "full") == "local"
+
+
 def test_the_tools_ask_the_tasks_model_through_the_harness_with_no_jev(monkeypatch):
     from jevh.tools import _pick
     sent = []
