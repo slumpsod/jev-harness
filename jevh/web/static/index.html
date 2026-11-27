@@ -1431,7 +1431,7 @@ function handle(e) {
   if (e.kind === "history") { if (S.tab === "history") refreshHistory(); return; }
   if (e.kind === "devices") { refreshDevices(); return; }
   if (e.kind === "thinking") { $("thinking").value = $("thinking").dataset.saved = d.level; return; }   // (chosen here or on another device)
-  if (e.kind === "enhance") { $("enhance").checked = !!d.enabled; return; }   // (tapped here or on another device)
+  if (e.kind === "enhance") { if (!ENH.saving) $("enhance").checked = !!d.enabled; return; }   // (tapped here or on another device; while this page saves, its own last reply decides)
   if (e.turn == null) return;
   const t = turn(e.turn);
   if (d.task) upsertTask(t, d.task);
@@ -3688,10 +3688,22 @@ $("thinking").addEventListener("change", async () => {
   catch (e) { el.value = was; alert(`Thinking level not changed: ${e.message}`); }
 });
 $("watch").addEventListener("change", () => api("/api/settings", {method: "POST", body: JSON.stringify({watch_browser: $("watch").checked})}));
+const ENH = {saving: false, want: null};   // the Enhance chip's save: one at a time, and the last tap is what stays
 $("enhance").addEventListener("change", async () => {   // the Enhance chip: saved at once (settings.yaml), every device hears
-  const el = $("enhance"), was = !el.checked;   // (the change event fires after the tick: the old state is the other one)
-  try { el.checked = !!(await api("/api/config/enhance", {method: "POST", body: JSON.stringify({enabled: el.checked})})).enabled; }
-  catch (e) { el.checked = was; alert(`Enhance not changed: ${e.message}`); }
+  // live: six quick taps sent six saves at once and the chip ended on whichever reply came last (on, after six from off)
+  const el = $("enhance");
+  ENH.want = el.checked;
+  if (ENH.saving) return;   // the save in flight sends this one when it is back
+  ENH.saving = true;
+  let saved = !ENH.want;   // (the change event fires after the tick: the old state is the other one)
+  try {
+    while (true) {
+      const sent = ENH.want;
+      saved = !!(await api("/api/config/enhance", {method: "POST", body: JSON.stringify({enabled: sent})})).enabled;
+      if (ENH.want === sent) break;   // tapped again meanwhile: send that too
+    }
+  } catch (e) { alert(`Enhance not changed: ${e.message}`); }
+  finally { ENH.saving = false; el.checked = saved; }
 });
 $("pin").addEventListener("change", () => { resetChat(); api("/api/settings", {method: "POST", body: JSON.stringify({pin: $("pin").value || null})}); });
 $("stop").addEventListener("click", async () => { $("stop").disabled = true; try { await api("/api/cancel", {method: "POST"}); } finally { $("stop").disabled = false; } });
