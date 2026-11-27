@@ -11,6 +11,18 @@ do with - the enforcer asks about several rules per edit, so most rule/edit pair
     python evals/rule_cases.py            # live, tuning cases
     python evals/rule_cases.py --holdout  # live, held-out cases
     python evals/rule_cases.py --offline
+
+With no Jev (`JEVH_TOOLS_JEV=worker`, jevh/tools/_pick.py HostJev) every question is a separate call to the task's
+own model, so a 12-rule edit pays 12 calls (~20 s). jevh/tools/rules.py can ask all of an edit's rules in ONE request
+instead (`JEVH_RULES_BATCH=1`); --worker measures that shape against the old one on the same cases, both arms asked
+of the task's own model (config models.strong, as the harness builds it): `single` one request per case (the rule
+in the state, one BREAKS question), `batched` one request per case holding that case's rule as r0 AND every other
+distinct rule of the case list as extra questions - what a real edit sees - reading only r0. Measured 2026-11-27
+both ways; why the batched shape is off by default is written up in jevh/tools/rules.py.
+
+    python evals/rule_cases.py --worker --reps 3          # live, both arms, tuning cases
+    python evals/rule_cases.py --worker --holdout --reps 3  # live, held-out cases
+    python evals/rule_cases.py --worker --offline         # re-sweep the saved worker scores
 """
 from __future__ import annotations
 
@@ -18,15 +30,22 @@ import argparse
 import fnmatch
 import json
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from jevh.config import load_config  # noqa: E402
-from jevh.decide import SystemOneClient, noul  # noqa: E402
+from jevh.decide import SystemOneClient, SystemOneError, noul  # noqa: E402
+from jevh import light  # noqa: E402
+from jevh.llm import make_llm, thinking_level, with_thinking  # noqa: E402
+from jevh.personas import load_personas  # noqa: E402
 import _out  # noqa: E402  (evals/_out.py: where a run's results go)
 
 RAW = Path(__file__).with_name("rule_cases_raw.json")
+RAW_WORKER = Path(__file__).with_name("rule_cases_worker_raw.json")
+RAW_HOLDOUT_WORKER = Path(__file__).with_name("rule_holdout_worker_raw.json")
+AT = 0.8
 NEW_FILES = {"scripts/dev_seed.py", "app/client_wrapper.py", "migrations/0012_order_total_numeric.py"}
 
 
@@ -191,13 +210,126 @@ def report(cases, rows) -> None:
                   + show("", [sc and s[key] >= t for s, sc in zip(rows, scoped)])[2:])
 
 
+def worker_llm():
+    """The task's own model and the settings jevh/light.py.ask() needs, built the way the harness builds the model
+    it asks its questions with (jevh/orchestrator.py _check_llm/_llm/_model_cfg: config models.strong laid over the
+    default persona's own model block, the configured thinking level, then jevh/llm.py.make_llm)."""
+    cfg = load_config()
+    persona = load_personas(cfg.personas_dir)[cfg.default_persona]
+    block = {**{k: v for k, v in persona.model.items() if k != "fallback"}, **(cfg.models.get("strong") or {})}
+    llm = make_llm(with_thinking(block, thinking_level(cfg.raw), cfg.providers), cfg.providers)
+    return llm, light.settings(cfg.jev)
+
+
+def run_worker(cases, reps: int, raw: Path) -> dict:
+    """Both worker arms, `reps` times, on the task's model. `single`: the old worker behaviour - one request per case
+    with the rule in the state. `batched`: one request per case with the case's rule as r0 and every other distinct
+    rule of the case list as extra questions (a real edit sees all the rules that apply to the file), reading r0 only.
+    Raw scores go to `raw` (a worker run never overwrites the Jev run's file)."""
+    llm, s = worker_llm()
+    others = list(dict.fromkeys(c[0] for c in cases))
+    arms = {arm: {"calls": 0, "seconds": 0.0, "errors": 0} for arm in ("single", "batched")}
+    per_rep = []
+    for rep in range(reps):
+        rows = []
+        for rule, file, change, _lab in cases:
+            st = {"file": file, "action": action(file), "change": change}
+            started = time.perf_counter()
+            arms["single"]["calls"] += 1
+            try:
+                p_single = light.ask(llm, {**st, "rule": rule},
+                                     {"breaks": noul(QUESTIONS["breaks"])}, s)["breaks"].noul
+            except SystemOneError as e:   # the model failed to answer: the enforcer would not block
+                p_single = 0.0
+                arms["single"]["errors"] += 1
+                print(f"    single {file}: {str(e)[:100]}")
+            arms["single"]["seconds"] += time.perf_counter() - started
+            qs = {f"r{i}": noul({"question": QUESTIONS["breaks"], "rule": r})
+                  for i, r in enumerate([rule] + [o for o in others if o != rule])}
+            started = time.perf_counter()
+            arms["batched"]["calls"] += 1
+            try:
+                p_batched = light.ask(llm, st, qs, s)["r0"].noul
+            except SystemOneError as e:
+                p_batched = 0.0
+                arms["batched"]["errors"] += 1
+                print(f"    batched {file}: {str(e)[:100]}")
+            arms["batched"]["seconds"] += time.perf_counter() - started
+            rows.append({"single": p_single, "batched": p_batched})
+        per_rep.append(rows)
+        print(f"  rep {rep + 1}/{reps} single    " + " ".join(f"{r['single']:.2f}" for r in rows))
+        print(f"           batched  " + " ".join(f"{r['batched']:.2f}" for r in rows))
+    data = {"model": str(getattr(llm, "name", "worker")), "at": AT, "reps": reps,
+            "rules_per_request": {"single": 1, "batched": len(others)}, "arms": arms, "rows": per_rep}
+    raw.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    return data
+
+
+def report_worker(cases, got: dict) -> None:
+    """Per arm: violations blocked and good edits blocked at `at`, mean and range over the reps, plus the model
+    calls and seconds the arm cost; then the cases where an arm erred or the two disagree."""
+    labels = [c[3] for c in cases]
+    rows_by_rep = got["rows"]
+    at = got.get("at", AT)
+    n_bad, n_good = labels.count(True), labels.count(False)
+    per = got.get("rules_per_request", {})
+    print(f"\n== worker: model {got.get('model')} | {len(cases)} cases x {len(rows_by_rep)} reps | "
+          f"blocked at P(breaks) >= {at}")
+    stats = {}
+    for arm in ("single", "batched"):
+        hits, falses = [], []
+        for rows in rows_by_rep:
+            blocked = [r[arm] >= at for r in rows]
+            hits.append(sum(b and l for b, l in zip(blocked, labels)))
+            falses.append(sum(b and not l for b, l in zip(blocked, labels)))
+        stats[arm] = (hits, falses)
+        a = got["arms"][arm]
+        print(f"  {arm:8} requests hold {per.get(arm, 1)} rule(s) | violations blocked "
+              f"{sum(hits) / len(hits):4.1f}/{n_bad} (min {min(hits)}, max {max(hits)}) | "
+              f"good edits blocked {sum(falses) / len(falses):4.1f}/{n_good} (min {min(falses)}, max {max(falses)}) | "
+              f"calls {a['calls']} seconds {a['seconds']:5.1f}"
+              + (f" unanswered {a['errors']}" if a["errors"] else ""))
+    for i, (rule, file, _ch, lab) in enumerate(cases):
+        s_vals = [rows[i]["single"] for rows in rows_by_rep]
+        b_vals = [rows[i]["batched"] for rows in rows_by_rep]
+        s_block = [v >= at for v in s_vals]
+        b_block = [v >= at for v in b_vals]
+        differs = any(x != y for x, y in zip(s_block, b_block))
+        wrong = any(b != lab for b in s_block + b_block)   # an arm missed a violation or blocked a good edit
+        if differs or wrong:
+            print(f"  {'BREAKS' if lab else 'ok    '} {'differs' if differs else '      '}"
+                  f" single {' '.join(f'{v:.2f}' for v in s_vals):8} batched {' '.join(f'{v:.2f}' for v in b_vals):8}"
+                  f"  {file[:26]:26} | {rule[:36]}")
+    sv, sf = stats["single"]
+    bv, bf = stats["batched"]
+    a_s, a_b = got["arms"]["single"], got["arms"]["batched"]
+    print(f"\n  batched vs single: violations blocked {(sum(bv) - sum(sv)) / len(bv):+.2f} case(s), "
+          f"good edits blocked {(sum(bf) - sum(sf)) / len(bf):+.2f} case(s), "
+          f"{a_b['seconds'] - a_s['seconds']:+.1f} s over {a_b['calls']} calls")
+    print(f"  in a real edit all of a file's rules go in one request: here {per.get('batched', 1)} distinct rules, "
+          f"so {per.get('batched', 1)} requests single vs 1 batched")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--holdout", action="store_true")
+    ap.add_argument("--worker", action="store_true",
+                    help="ask the task's own model (no Jev): the single and batched arms, --reps each")
+    ap.add_argument("--reps", type=int, default=3, help="repetitions of each worker arm (default 3)")
     _out.add_args(ap)
     a = ap.parse_args()
     dest = _out.Out.of(a)
+    if a.worker:
+        cases = HOLDOUT if a.holdout else CASES
+        raw = RAW_HOLDOUT_WORKER if a.holdout else RAW_WORKER
+        if a.offline:
+            got = json.loads(dest.read(raw).read_text(encoding="utf-8"))
+        else:
+            got = run_worker(cases, a.reps, dest.write(raw))
+            print(f"raw scores saved to {dest.where(dest.write(raw))}")
+        report_worker(cases, got)
+        return
     cases, raw = (HOLDOUT, RAW_HOLDOUT) if a.holdout else (CASES, RAW)
     if a.offline:
         rows = json.loads(dest.read(raw).read_text(encoding="utf-8"))

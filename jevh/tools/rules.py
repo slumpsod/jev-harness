@@ -15,6 +15,20 @@ to the truth, and a rule's wording is no guide to its scope. A scoped "never edi
 edit in scope without asking Jev (Jev scored those ~0.5). The rest are asked per rule: "does
 `change` to `file` break `rule`?" - with scopes, 14/18 violations blocked and 0/30 good edits
 blocked at 0.8 (tuning + held-out); it misses rules about something left out (missing type hints).
+
+With no Jev (`JEVH_TOOLS_JEV=worker`, jevh/tools/_pick.py `HostJev`) every request is a call to the task's own
+model, so that shape costs one per rule: a no-Jev job on this repo spent 228 of its 238 tool decisions - 382 s of
+1619 s - on this check (12 rules per edit, ~1.7 s each). There the rules go in ONE request instead: state
+{file, action, change} and one yes/no question per rule, each carrying its own `rule` (jevh/light.py `_question`
+renders the dict of instructions). Measured against the old shape on the same cases by
+`evals/rule_cases.py --worker --reps 3` (2026-11-27, Strata's qwen3.8-flash-next-coder-iq1_m): the same
+violations blocked (10/10 tuning, 7/8 held-out), never more good edits blocked (3/22 vs 4/22 tuning, 0.3/8 both
+held-out), 2.1 s per single request vs 4.1 per batched one - so an edit with 10 rules in scope costs 1 request
+(~4 s) instead of 10 (~21 s). Kept behind `JEVH_RULES_BATCH=1`, **off by default**: the same comparison on the
+rules this repo actually has - 12 unscoped conduct rules from AGENTS.md, asked about every edit - blocked 7 of
+8 legitimate changes in the batched shape and 0 of 8 in the per-rule shape (2026-11-27). The check costs 12
+model calls per edit until that block rate is fixed (a scoped/unscoped split, or a per-rule follow-up, unmeasured
+here). The local/cloud Jev paths keep the per-rule format BLOCK_AT (0.8) was tuned on; batching there is unmeasured.
 """
 from __future__ import annotations
 
@@ -26,6 +40,10 @@ from pathlib import Path
 
 RULE_FILES = ["RULES.md", "AGENTS.md", "CLAUDE.md", ".jevh/rules.md"]
 BLOCK_AT = float(os.environ.get("JEVH_RULE_BLOCK", "0.8"))
+BATCH_DEFAULT = "0"   # OFF until the block rate is fixed: `evals/rule_cases.py --worker` measured the two shapes
+                      # equal on the 48 scoped code rules, but on this repo's 12 unscoped AGENTS.md conduct rules the
+                      # batched request blocked 7/8 legitimate edits where the per-rule requests blocked 0/8 (2026-11-27).
+                      # JEVH_RULES_BATCH=1 asks all of an edit's rules in one request: 12 calls -> 1, 16.3 s -> 4.6 s.
 MAX_RULES = 12          # rules asked about per edit (in scope); more -> the ones sharing words with the change
 BREAKS_Q = "Does `change` to `file` break `rule`?"
 BULLET_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(.+)$")
@@ -123,9 +141,19 @@ def _words(s: str) -> set[str]:
 
 
 def check(root: str | Path, rel: str, old: str, new: str, existed: bool,
-          ask=None) -> Violation | None:
-    """The first rule the change breaks, or None. `ask(state) -> P(breaks)`; default: local Jev.
-    Jev unreachable -> the edit goes through (the enforcer never blocks work on its own failure)."""
+          ask=None, ask_many=None) -> Violation | None:
+    """The rule the change breaks hardest (highest P(breaks) at or over BLOCK_AT), or None. `ask(state) -> P(breaks)`
+    asks one rule per request; `ask_many(state, rules) -> {"r0": P, ...}` asks them all in one request; default: the
+    project's Jev. Jev unreachable -> the edit goes through (the enforcer never blocks work on its own failure).
+
+    With no Jev (`JEVH_TOOLS_JEV=worker`, jevh/tools/_pick.py `HostJev`) every ask() is a separate call to the task's
+    own model: on this repo one such job spent 228 of its 238 tool decisions - 382 s of 1619 s - on this check, 12
+    rules per edit at ~1.7 s. `ask_many` asks all of an edit's rules in ONE request instead (same state, one
+    question per rule carrying its own `rule`): 12 calls -> 1, 16.3 s -> 4.6 s measured on this repo. It is behind
+    `JEVH_RULES_BATCH=1`, off by default, because both shapes were measured (`evals/rule_cases.py --worker`, 2026-11-27)
+    and on this repo's unscoped conduct rules the batched request blocked 7/8 legitimate edits where the per-rule
+    requests blocked 0/8. The Jev paths (local adapter, cloud) keep the one-rule-per-request format BLOCK_AT was
+    tuned on; batching there is unmeasured either way."""
     rules = [r for r in load(root) if r.applies(rel)]
     if not rules:
         return None
@@ -139,14 +167,19 @@ def check(root: str | Path, rel: str, old: str, new: str, existed: bool,
     if len(rules) > MAX_RULES:
         words = _words(change + " " + rel)
         rules = sorted(rules, key=lambda r: -len(_words(r.text) & words))[:MAX_RULES]
-    ask = ask or _ask_jev
     action = "changes an existing file" if existed else "creates a new file"
+    batch = ask_many is not None or (ask is None and batched() and _is_worker())
+    try:
+        if batch:
+            probs = (ask_many or _ask_many)({"file": rel, "action": action, "change": change}, rules)
+            scored = [(probs[f"r{i}"], r) for i, r in enumerate(rules)]
+        else:
+            ask = ask or _ask_jev        # one request per rule: the shape BLOCK_AT was tuned on
+            scored = [(ask({"rule": r.text, "file": rel, "action": action, "change": change}), r) for r in rules]
+    except Exception:  # noqa: BLE001 - Jev down: never block on our own failure
+        return None
     best = None
-    for r in rules:
-        try:
-            p = ask({"rule": r.text, "file": rel, "action": action, "change": change})
-        except Exception:  # noqa: BLE001 - Jev down: never block on our own failure
-            return None
+    for p, r in scored:
         if p >= BLOCK_AT and (best is None or p > best.p):
             best = Violation(r, p)
     return best
@@ -157,3 +190,32 @@ def _ask_jev(state: dict) -> float:
     from jevh.tools._pick import client_from_env
     client, _ = client_from_env()
     return client.ask(state, {"breaks": noul(BREAKS_Q)})["breaks"].noul
+
+
+def _is_worker() -> bool:
+    """Is the tools' Jev the task's own model (jevh/tools/_pick.py HostJev)? Then each request is a model call of its
+    own, which is what makes one request for all of an edit's rules worth asking about. No client at all: the
+    per-rule path, which fails as it does today."""
+    from jevh.tools._pick import HostJev, client_from_env
+    try:
+        client, _cap = client_from_env()
+    except Exception:  # noqa: BLE001
+        return False
+    return isinstance(client, HostJev)
+
+
+def _ask_many(state: dict, rules: list[Rule]) -> dict[str, float]:
+    """All of one edit's rules in a single request: the state holds the file, the action and the change; each question
+    carries its own `rule`. Read by the worker only - a hosted/local Jev answers the per-rule shape it was tuned on."""
+    from jevh.decide import noul
+    from jevh.tools._pick import client_from_env
+    client, _ = client_from_env()
+    qs = {f"r{i}": noul({"question": BREAKS_Q, "rule": r.text}) for i, r in enumerate(rules)}
+    res = client.ask(state, qs)
+    return {k: res[k].noul for k in qs}
+
+
+def batched() -> bool:
+    """Does the rules check ask an edit's rules in one request? JEVH_RULES_BATCH=1 turns it on, =0 off; the default
+    is BATCH_DEFAULT, which is off until the block rate on unscoped rules is fixed (see BATCH_DEFAULT)."""
+    return os.environ.get("JEVH_RULES_BATCH", BATCH_DEFAULT).strip().lower() not in ("0", "off", "no", "false")

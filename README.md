@@ -129,6 +129,8 @@ python evals/find_cases.py             # project.find: does it point at where a 
 python evals/risk_cases.py             # is a code change risky enough for a full review
 python evals/severity_cases.py         # a risky change: strong-model or fast-model review
 python evals/rule_cases.py             # does an edit break the project's AGENTS.md / CLAUDE.md rules
+#   --worker measures the no-Jev path on the task's own model, both arms: `single` (one request per rule) vs `batched`
+#   (an edit's rules in one request, JEVH_RULES_BATCH=1) - violations / good edits blocked, model calls and seconds per arm
 python evals/search_cases.py           # a long think: searching theories, or checking one idea
 python evals/thinking_watch_cases.py   # when to pause a long think and test the idea in code
 # most evals take --holdout (the held-out cases) and/or --offline (re-sweep the committed raw scores)
