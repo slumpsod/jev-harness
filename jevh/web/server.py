@@ -295,9 +295,10 @@ class Hub:
         try:
             self.close_browser()   # the session is over: so is the browser it kept open between turns
             mode, project, watch = self.harness.tier_mode, self.harness.project, self.harness.watch_browser
-            self.harness = self._factory(self.publish)
+            old, self.harness = self.harness, self._factory(self.publish)
             self.harness.tier_mode, self.harness.project, self.harness.watch_browser = mode, project, watch
             self._adopt(self.harness)
+            old.close()   # (the new session is in: or the MCP servers each /reset started would stay running)
             self.turns.clear()
             self.publish("reset", {"session": self.harness.session})
         finally:
@@ -314,9 +315,10 @@ class Hub:
             rec = session_record(self.harness.cfg.workspace, self.harness.memory, self.harness.failures, session)
             self.close_browser()   # the session we leave is over for now: so is the browser it kept open
             mode, project, watch = self.harness.tier_mode, self.harness.project, self.harness.watch_browser
-            self.harness = self._factory(self.publish, session=session)
+            old, self.harness = self.harness, self._factory(self.publish, session=session)
             self.harness.tier_mode, self.harness.project, self.harness.watch_browser = mode, project, watch
             self._adopt(self.harness)
+            old.close()   # (the new session is in: or every session loaded would leave its harness's MCP running)
             self.turns.clear()
             self.publish("reset", {"session": session, "loaded": True})
             for t in rec["turns"]:   # (published one by one: an event carries the id of the newest turn)
