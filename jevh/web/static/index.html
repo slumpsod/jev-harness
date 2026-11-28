@@ -623,6 +623,11 @@ th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: u
   display: flex; align-items: center; padding: 0 18px; color: #e8eef6; font-size: 14px;
   border: 1px solid rgba(110, 205, 255, var(--rim)); background: linear-gradient(rgba(255,255,255,var(--sheen)), rgba(255,255,255,0) 55%),
   rgba(19, 25, 35, var(--tint)); backdrop-filter: blur(var(--blur)) saturate(var(--sat)); -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--sat)); }
+#p-settings .keyrow { display: flex; align-items: center; gap: 8px; flex: 0 1 26em; min-width: 0; justify-content: flex-end; }
+#p-settings .keycap { min-width: 11em; text-align: center; font: 500 13px/1.2 ui-monospace, Consolas, monospace; padding: 7px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel, transparent); cursor: pointer; }
+#p-settings .keycap.listening { border-color: #40aaf5; box-shadow: 0 0 0 3px rgba(64, 170, 245, .25); }
+#p-settings .keycap.off { color: var(--muted); font-style: italic; }
 #p-settings .setbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 2px 0 10px; }
 /* devices */
 #p-devices .setbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0 2px; }
@@ -2630,6 +2635,12 @@ function renderSettings() {
         <output id="glass-val">${d.appearance.orb_glass}</output></span></div>
       <div class="glasspreview" id="glass-preview" aria-hidden="true"><div class="pill">Ask anything...</div></div>
       <div class="kv" id="glass-msg" role="status"></div>
+      <div class="arow"><span>Chat hotkey<small>Shows and hides the orb's chat from any app. Click the box, then press the keys.</small></span>
+        <span class="keyrow"><button type="button" class="keycap ${d.appearance.orb_hotkey ? "" : "off"}" id="hotkey-cap" data-hotkey
+          aria-label="Chat hotkey: click, then press the keys">${esc(d.appearance.orb_hotkey || "Off")}</button>
+        <button type="button" data-hotkey-act="default" title="Alt+Win+J">Default</button>
+        <button type="button" data-hotkey-act="off" ${d.appearance.orb_hotkey ? "" : "disabled"}>Turn off</button></span></div>
+      <div class="kv" id="hotkey-msg" role="status"></div>
     </div>
     <div class="setbar">
       <button class="primary" data-set-act="save" ${ST.busy ? "disabled" : ""}>Save</button>
@@ -2638,7 +2649,56 @@ function renderSettings() {
     </div>
     <div class="kv">Saved in <code>${esc(d.file)}</code>, which wins over config.yaml and config.local.yaml. It applies from your next message${anyRunning() ? " (a turn is running now: save when it is done)" : ""}.</div>`;
   glassLook(d.appearance.orb_glass);
+  hotkeyCheck();
 }
+// the chat hotkey (jevh/hotkey.py checks it; this computer's app says whether it could take it: jevh/app.py orb_hotkey)
+let hotkeyListening = false;
+const HK_MODS = {Control: "Ctrl", Alt: "Alt", Shift: "Shift", Meta: "Win"};
+function hotkeyText(ev) {   // a key press -> "Ctrl+Alt+Space" (null while only modifiers are held)
+  if (HK_MODS[ev.key]) return null;
+  const mods = [ev.ctrlKey && "Ctrl", ev.altKey && "Alt", ev.shiftKey && "Shift", ev.metaKey && "Win"].filter(Boolean);
+  let k = ev.code.startsWith("Key") ? ev.code.slice(3) : ev.code.startsWith("Digit") ? ev.code.slice(5)
+    : /^F\d+$/.test(ev.code) ? ev.code : ({Space: "Space", Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]",
+      Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\", Enter: "Enter", Tab: "Tab",
+      Insert: "Insert", Delete: "Delete", Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown",
+      ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right"})[ev.code];
+  return k ? [...mods, k].join("+") : "";
+}
+async function hotkeyCheck(wait) {   // only in the desktop app: is the hotkey registered on this computer?
+  const msg = $("hotkey-msg"), a = window.pywebview && window.pywebview.api;
+  if (!msg) return;
+  if (!a || !a.orb_hotkey) { msg.textContent = ST.data.appearance.orb_hotkey ? "Works in the desktop app on Windows." : ""; return; }
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  try {
+    const st = await a.orb_hotkey(), want = ST.data.appearance.orb_hotkey;
+    if (!want) { msg.textContent = "Off: click the orb to chat."; msg.classList.remove("bad"); }
+    else if (st.hotkey === want && st.ok) { msg.textContent = `Press ${want} anywhere to show or hide the chat.`; msg.classList.remove("bad"); }
+    else if (st.hotkey === want && st.error) { msg.textContent = `${want} can't be used here: ${st.error}. Pick other keys.`; msg.classList.add("bad"); }
+    else if (!wait || wait > 3000) msg.textContent = "Saved. The orb picks it up in a moment.";
+    else hotkeyCheck(wait * 2);
+  } catch (e) { msg.textContent = ""; }
+}
+async function saveHotkey(k) {
+  const msg = $("hotkey-msg");
+  try { const r = await api("/api/config/appearance", {method: "POST", body: JSON.stringify({orb_hotkey: k})}); ST.data.appearance = r.appearance;
+        renderSettings(); $("hotkey-msg").textContent = "Saved."; hotkeyCheck(700); }
+  catch (e) { msg.textContent = e.message; msg.classList.add("bad"); }
+}
+function hotkeyListen(on) {
+  hotkeyListening = on; const cap = $("hotkey-cap"); if (!cap) return;
+  cap.classList.toggle("listening", on);
+  cap.textContent = on ? "Press the keys..." : (ST.data.appearance.orb_hotkey || "Off");
+  if (on) { $("hotkey-msg").textContent = "Esc to keep what it was."; $("hotkey-msg").classList.remove("bad"); }
+}
+document.addEventListener("keydown", (ev) => {
+  if (!hotkeyListening) return;
+  ev.preventDefault(); ev.stopPropagation();
+  if (ev.key === "Escape" && !ev.ctrlKey && !ev.altKey && !ev.metaKey) { hotkeyListen(false); hotkeyCheck(); return; }
+  const k = hotkeyText(ev), cap = $("hotkey-cap");
+  if (k === null) { cap.textContent = [ev.ctrlKey && "Ctrl", ev.altKey && "Alt", ev.shiftKey && "Shift", ev.metaKey && "Win"].filter(Boolean).join("+") + "+..."; return; }
+  hotkeyListen(false);
+  if (k) saveHotkey(k); else { $("hotkey-msg").textContent = "That key can't be used."; $("hotkey-msg").classList.add("bad"); }
+}, true);
 function glassLook(g) {   // the preview, the way jevh/orb_chat_art.py draws the glass (tint, frost, sheen, rim)
   const el = $("glass-preview"); if (!el) return; const f = g / 100;
   el.style.setProperty("--tint", ((250 - 140 * f) / 255).toFixed(3)); el.style.setProperty("--blur", (5 + 15 * f) / 2.2 + "px");
@@ -2678,6 +2738,10 @@ $("p-settings").addEventListener("input", (ev) => {   // typing keeps the draft 
   const k = ev.target.dataset && ev.target.dataset.set; if (k && ST.draft && ev.target.tagName === "INPUT") ST.draft[k] = ev.target.value;
 });
 $("p-settings").addEventListener("click", async (ev) => {
+  if (ev.target.closest("[data-hotkey]")) { hotkeyListen(!hotkeyListening); return; }
+  const hk = ev.target.closest("[data-hotkey-act]");
+  if (hk) { hotkeyListen(false); saveHotkey(hk.dataset.hotkeyAct === "off" ? "" : "Alt+Win+J"); return; }
+  if (hotkeyListening) hotkeyListen(false);
   const b = ev.target.closest("[data-set-act]"); if (!b || !ST.data) return;
   const act = b.dataset.setAct, dr = ST.draft;
   if (act === "save") {

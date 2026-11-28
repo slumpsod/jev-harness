@@ -161,6 +161,21 @@ How see-through the bar and the bubbles are is **Chat glass** in the dashboard's
 10 until you change it): higher shows more of what is behind them, blurred like frosted glass. It is saved on the hub when you
 let go of the slider and reaches every signed-in computer's orb.
 
+**Press Alt+Win+J** anywhere to bring the chat out and give it the keyboard (with the orb, even while the app's window is
+open); press it again, or Esc, and it tucks away and the keyboard goes back to the window you were in. Change it, or turn it
+off, under **Chat hotkey** in the Settings tab: click the box and press the keys. If another app already holds those keys,
+the Settings tab says so (in the desktop app) and you pick others. Ctrl+Alt+Space was the first idea, but another app held
+it on the laptop this was built on.
+
+What the bubble says follows the message you sent, not just the newest turn. Sent while another task runs, the hub may add
+it to that task ("Added to the running task"), queue it ("Queued: it runs after the current task"), or, for a question about
+progress, answer it at once with a quick line and then the task's own side answer; the bubble shows which, and the reply
+that comes is the one to your message. Errors and stops say so instead of "Working" forever; a send that fails says "Not
+sent" and puts your words back in the bar. While it works, three dots pulse with who is on it and how long it has taken.
+In the bar: Up brings back what you sent before, Ctrl+Left/Right move by words, Page Up/Down page through a long reply.
+Under a reply: who answered and how long it took, **Copy**, **Open in app**. The chat follows Windows' light or dark app
+theme, and the bar and bubbles fade in and out.
+
 It tells you things without being clicked:
 
 | The orb | Means |
@@ -186,6 +201,18 @@ The frosted glass: the screen around the orb is read just before the chat comes 
 chat's own among them (measured on Windows 11, 2026-10-13, with and without CAPTUREBLT); so what is behind is the moment the
 chat came out, not live. The level comes with the conversation's state (`appearance` in `/api/state`; an `appearance` event
 makes the page read it again). Checked live on the hub's screen (2026-10-13): at 85 the wallpaper shows through, frosted.
+
+Why the bubble used to show the wrong message (fixed 2026-11-28): it showed the newest turn's answer as the answer to what
+you had just sent. A message sent while a turn ran is often not a new turn (it is queued, added to the running task or
+answered on the side: `interject` in `jevh/orchestrator.py`), so the running turn's answer came out under your question;
+loading a past session popped out its last answer as new; a new session numbers its turns from 1 again, so its answers never
+came out; an answered question came back until the hub caught up; an error or a stop left "Working" up for good. Now the
+page hands the orb what the hub did with each send (POST /api/chat's answer, `delivered`), reads a small `/api/orb` (the
+session, the newest turns, the open question, interjections and side answers), and `jevh/orb_chat.py` follows each message
+to its own answer. Replayed in `tests/test_orb_chat.py`, end to end against a hub with a fake Jev too. Checked live on
+the laptop's screen (2026-11-28, standalone orb fed the hub's states): the hotkey brought out the bar, a message queued
+behind a running turn showed "Queued", then "Working" under its own words while the first turn's answer came in, then its
+own reply; light and dark; an error bubble. Not yet checked inside the running app against a live model.
 
 ## What has been checked
 

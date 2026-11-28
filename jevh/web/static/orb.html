@@ -74,7 +74,9 @@ const TOKEN = "__JEVH_TOKEN__";
 const $ = (id) => document.getElementById(id);
 const app = () => (window.pywebview && window.pywebview.api) || null;
 const SHOW = 6;                       // the last turns shown
-let state = null, lastSeq = 0, seen = Number(localStorage.getItem("orb.seen") || 0), shown = false, mood = "";
+let state = null, lastSeq = 0, seen = 0, seenSession = null, shown = false, mood = "";
+// (what was seen is kept per session: a new session numbers its turns from 1 again)
+function seenKey() { return "orb.seen." + ((state && state.session) || ""); }
 
 // the dashboard restarted (each launch has a new API token): reload to get the new one - the sign-in survives it.
 // (at most once every 15 s: a page that still gets refused after reloading shows the error instead of looping)
@@ -127,6 +129,7 @@ function render() {
 function computeMood() {
   const st = state || {}, turns = st.turns || [];
   const last = turns[turns.length - 1];
+  if (st.session !== seenSession) { seenSession = st.session; seen = Number(localStorage.getItem(seenKey()) || 0); }
   if (shown && last && last.status !== "running") markSeen(last.id);
   const m = (st.questions || []).length ? "attention" : st.busy ? "working"
     : last && last.status !== "running" && last.id > seen ? "unread" : "idle";
@@ -138,31 +141,42 @@ function computeMood() {
 let reported = "";
 function report() {
   const st = state || {}, turns = st.turns || [], last = turns[turns.length - 1] || null, q = (st.questions || [])[0] || null;
-  const payload = {mood, busy: !!st.busy, glass: st.appearance ? st.appearance.orb_glass : undefined,
-    last: last && {id: last.id, message: last.message, answer: last.answer || "", status: last.status, persona: last.persona || ""},
+  const ap = st.appearance || {};
+  const payload = {mood, busy: !!st.busy, session: st.session, seq: st.seq || 0, glass: ap.orb_glass, hotkey: ap.orb_hotkey,
+    turns: turns.slice(-8).map((t) => ({id: t.id, message: t.message, answer: t.answer || "", status: t.status,
+                                         persona: t.persona || "", seconds: t.seconds || null})),
+    said: st.said || [],
     question: q && {id: q.id, question: q.question, options: q.options || [], secret: !!q.secret}};
   const text = JSON.stringify(payload);
   if (text !== reported) { reported = text; try { app() && app().update(payload); } catch {} }
 }
+// what the hub did with a message sent from the orb (a new turn, or added to / queued behind / answered beside the one
+// running) goes back to the orb, which follows it to its own answer (jevh/orb_chat.py delivered)
+function delivered(res) { try { app() && app().delivered(res); } catch {} }
 window.orbSend = async (text) => {
-  try { await api("/api/chat", {method: "POST", body: JSON.stringify({message: String(text)})}); } catch (e) { $("err").textContent = e.message; }
+  try { delivered(await api("/api/chat", {method: "POST", body: JSON.stringify({message: String(text)})})); }
+  catch (e) { $("err").textContent = e.message; delivered({error: e.message || "the hub didn't answer"}); }
   refresh();
 };
-window.orbAnswer = (id, text) => answer(String(id), String(text));
+window.orbAnswer = async (id, text) => {
+  try { await api("/api/answer", {method: "POST", body: JSON.stringify({id: String(id), answer: String(text)})}); }
+  catch (e) { $("err").textContent = e.message; delivered({error: "Your answer didn't reach the hub: " + e.message}); }
+  refresh();
+};
 window.orbSeen = (id) => { markSeen(Number(id)); computeMood(); };
-function markSeen(id) { if (id > seen) { seen = id; try { localStorage.setItem("orb.seen", String(id)); } catch {} } }
+function markSeen(id) { if (id > seen) { seen = id; try { localStorage.setItem(seenKey(), String(id)); } catch {} } }
 
 let pending = null;
 function refresh() {   // (many events in a burst: one fetch)
   clearTimeout(pending);
   pending = setTimeout(async () => {
-    try { state = await api("/api/state"); lastSeq = Math.max(lastSeq, state.last_seq || 0); $("err").textContent = ""; }
+    try { state = await api("/api/orb"); lastSeq = Math.max(lastSeq, state.seq || 0); $("err").textContent = ""; }
     catch (e) { $("err").textContent = e.message; }
     computeMood(); render();
   }, 150);
 }
 
-const WATCH = new Set(["turn_start", "turn_done", "turn_error", "question", "answered", "question_timeout", "reset", "queued", "aside", "appearance"]);
+const WATCH = new Set(["turn_start", "turn_done", "turn_error", "question", "answered", "question_timeout", "reset", "queued", "aside", "interject", "cancel", "appearance"]);
 function listen() {
   const es = new EventSource(`/api/events?since=${lastSeq}&token=${encodeURIComponent(TOKEN)}`);
   es.onmessage = (m) => { const e = JSON.parse(m.data); lastSeq = Math.max(lastSeq, e.seq); if (WATCH.has(e.kind)) refresh(); };

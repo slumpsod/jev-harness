@@ -169,6 +169,11 @@ class AppApi:
         self._app.refresh_tray()
         return {"ok": True}
 
+    def orb_hotkey(self) -> dict:
+        """The Settings tab asks whether this computer's orb could take the chat hotkey: {hotkey, ok, error}."""
+        if not self._allowed():
+            return {"error": "not available on this page"}
+        return self._app.orb_hotkey_status()
 
     # -- the window's own title bar: the page's buttons (any page of the main window: they only move the window)
     def win_minimize(self) -> None:
@@ -257,6 +262,12 @@ class OrbApi:
     def update(self, state: dict) -> None:
         if self._app.orb is not None and isinstance(state, dict):
             self._app.orb.chat_state(state)
+            self._app.remember_hotkey(state.get("hotkey"))
+
+    def delivered(self, result: dict) -> None:
+        """What the hub did with a message sent from the orb (POST /api/chat's answer, or {error})."""
+        if self._app.orb is not None and isinstance(result, dict):
+            self._app.orb.chat_delivered(result)
 
     def close(self, blurred: bool = False) -> None:
         self._app.hide_bubble()
@@ -488,8 +499,11 @@ class App:
             return
         try:
             from .orb import Orb
+            from .hotkey import DEFAULT
             pos = self.conf.get("orb_pos")
+            # (the hotkey last heard from the hub, so it works before the chat page has loaded and signed in)
             self.orb = Orb(on_click=self.orb_clicked, on_moved=self._orb_moved, pos=tuple(pos) if pos else None,
+                           hotkey=self.conf.get("orb_hotkey", DEFAULT), on_hotkey_away=self._orb_away,
                            on_send=lambda text: self._brain("window.orbSend(%s)" % json.dumps(text)),
                            on_answer=lambda qid, text: self._brain("window.orbAnswer(%s, %s)" % (json.dumps(qid), json.dumps(text))),
                            on_seen=lambda tid: self._brain("window.orbSeen(%s)" % json.dumps(tid), wait=False),
@@ -497,6 +511,22 @@ class App:
             self.orb.start()
         except Exception:  # noqa: BLE001 - no orb (numpy missing, an old Windows): the app works without it
             self.orb = None
+
+    def remember_hotkey(self, key) -> None:
+        if isinstance(key, str) and key != self.conf.get("orb_hotkey"):
+            self.conf["orb_hotkey"] = key
+            save_app_conf(self.conf)
+
+    def orb_hotkey_status(self) -> dict:
+        if self.orb is None:
+            return {"hotkey": self.conf.get("orb_hotkey", ""), "ok": False,
+                    "error": "the orb is off on this computer (the tray menu turns it on)" if os.name == "nt"
+                    else "only on Windows"}
+        return self.orb.hotkey_status()
+
+    def _orb_away(self) -> bool:
+        """The hotkey closed a chat the orb was brought out for, with the app's window up: the orb goes back in."""
+        return self.window is not None and self._main_visible()
 
     def _orb_moved(self, x: int, y: int) -> None:
         self.conf["orb_pos"] = [x, y]

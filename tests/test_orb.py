@@ -146,7 +146,7 @@ def test_the_bubble_follows_the_conversation():
     c.sent("17 times 23?")
     assert c.bubble["kind"] == "waiting" and c.bubble_open
     c.update({"busy": True, "last": {"id": 5, "message": "17 times 23?", "status": "running", "persona": "daily_assistant"}})
-    assert c.bubble["status"] == "Working (daily assistant)"
+    assert c.bubble["status"] == "Working" and c.bubble["who"] == "daily assistant"
     q = {"id": "q1", "question": "Go ahead?", "options": ["Yes", "No"], "secret": False}
     assert c.update({"busy": True, "last": {"id": 5, "status": "running"}, "question": q}) is True
     assert c.bubble["kind"] == "question" and c.bubble["options"] == ["Yes", "No"]
@@ -199,8 +199,8 @@ def test_more_glass_shows_more_of_what_is_behind_frosted():
 def test_the_glass_level_reaches_the_orb_with_the_conversation(cfg):
     from pathlib import Path
     page = (Path(__file__).resolve().parents[1] / "jevh" / "web" / "static" / "orb.html").read_text(encoding="utf-8")
-    assert "glass: st.appearance" in page and '"appearance"]' in page        # reported with the state; the event refreshes it
+    assert "glass: ap.orb_glass" in page and '"appearance"]' in page         # reported with the state; the event refreshes it
     def factory(on_event, session=None):
         return Harness(cfg, jev=Jev(cfg, FakeSystemOne(rules)), llm_factory=lambda p: ScriptedLLM([]), on_event=on_event)
     c = TestClient(create_app(cfg, port=8740, harness_factory=factory, token="tok"), base_url="http://127.0.0.1:8740")
-    assert c.get("/api/state", headers={"X-Jevh-Token": "tok"}).json()["appearance"] == {"orb_glass": 10}
+    assert c.get("/api/state", headers={"X-Jevh-Token": "tok"}).json()["appearance"] == {"orb_glass": 10, "orb_hotkey": "Alt+Win+J"}

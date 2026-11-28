@@ -5,6 +5,8 @@
     Web search    DuckDuckGo, SearXNG (your server's address) or Brave Search (an API key); `Test` tries it first
     Chat glass    how see-through the desktop app's orb chat is (appearance.orb_glass, 0 solid to 100): saved at once,
                   on every computer signed in to this hub (the orb's chat page reads it with the conversation's state)
+    Chat hotkey   the keys that show and hide the orb's chat from anywhere (appearance.orb_hotkey, "" for none;
+                  jevh/hotkey.py): saved at once, like the glass; each computer's app registers it
 
 They are saved in `<workspace>/settings.yaml`, which jevh/config.py lays over every other config file, so a choice made in the
 tab wins and `config.yaml` / `config.local.yaml` (with their comments) are never rewritten. Delete the file, or press Reset,
@@ -30,6 +32,7 @@ from typing import Any
 
 import yaml
 
+from . import hotkey
 from .config import SETTINGS_FILE, Config, load_config, read_settings
 from .tools import web
 
@@ -63,14 +66,19 @@ def view(cfg: Config) -> dict[str, Any]:
             "appearance": appearance(cfg), "file": str(path(cfg)), "saved": path(cfg).is_file()}
 
 
-def appearance(cfg: Config) -> dict[str, int]:
-    """How the desktop app looks: {orb_glass: 0..100}."""
+def appearance(cfg: Config) -> dict[str, Any]:
+    """How the desktop app looks and is called up: {orb_glass: 0..100, orb_hotkey: "Alt+Win+J" or "" for none}."""
     a = cfg.raw.get("appearance") or {}
+    a = a if isinstance(a, dict) else {}
     try:
-        glass = int(a.get("orb_glass", ORB_GLASS)) if isinstance(a, dict) else ORB_GLASS
+        glass = int(a.get("orb_glass", ORB_GLASS))
     except (TypeError, ValueError):
         glass = ORB_GLASS
-    return {"orb_glass": min(100, max(0, glass))}
+    try:
+        key = hotkey.normalize(a.get("orb_hotkey", hotkey.DEFAULT))
+    except hotkey.HotkeyError:   # (written by hand, and wrong: the default rather than none)
+        key = hotkey.DEFAULT
+    return {"orb_glass": min(100, max(0, glass)), "orb_hotkey": key}
 
 
 def providers_view() -> list[dict[str, str]]:
@@ -190,18 +198,27 @@ def save(cfg: Config, change: dict[str, Any]) -> dict[str, Any]:
     return view(cfg)
 
 
-def save_appearance(cfg: Config, change: dict[str, Any]) -> dict[str, int]:
-    """Save how the app looks ({orb_glass: 0..100}) at once: it changes no model, so it needs no Save and no idle hub.
-    -> appearance(cfg)."""
-    unknown = set(change) - {"orb_glass"}
-    if unknown or "orb_glass" not in change:
+def save_appearance(cfg: Config, change: dict[str, Any]) -> dict[str, Any]:
+    """Save how the app looks and is called up ({orb_glass: 0..100} and/or {orb_hotkey: "Alt+Win+J" | ""}) at once:
+    it changes no model, so it needs no Save and no idle hub. -> appearance(cfg)."""
+    unknown = set(change) - {"orb_glass", "orb_hotkey"}
+    if unknown or not change:
         raise SettingsError(f"unknown setting: {', '.join(sorted(unknown)) or '(none)'}")
-    glass = change["orb_glass"]
-    if isinstance(glass, bool) or not isinstance(glass, (int, float)) or not 0 <= glass <= 100:
-        raise SettingsError("Chat glass: a number from 0 to 100")
+    new: dict[str, Any] = {}
+    if "orb_glass" in change:
+        glass = change["orb_glass"]
+        if isinstance(glass, bool) or not isinstance(glass, (int, float)) or not 0 <= glass <= 100:
+            raise SettingsError("Chat glass: a number from 0 to 100")
+        new["orb_glass"] = round(glass)
+    if "orb_hotkey" in change:
+        if change["orb_hotkey"] is not None and not isinstance(change["orb_hotkey"], str):
+            raise SettingsError("Chat hotkey: keys written like Alt+Win+J")
+        try:
+            new["orb_hotkey"] = hotkey.normalize(change["orb_hotkey"])
+        except hotkey.HotkeyError as e:
+            raise SettingsError(f"Chat hotkey: {e}") from None
     layer = read_settings(cfg.workspace)
-    layer["appearance"] = {**(layer.get("appearance") if isinstance(layer.get("appearance"), dict) else {}),
-                           "orb_glass": round(glass)}
+    layer["appearance"] = {**(layer.get("appearance") if isinstance(layer.get("appearance"), dict) else {}), **new}
     _write(path(cfg), layer)
     reload(cfg)
     return appearance(cfg)
