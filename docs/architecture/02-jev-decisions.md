@@ -75,6 +75,11 @@ picks go (`JEVH_TOOLS_JEV=worker`, `tools/_pick.py` `HostJev`). The worker picks
 (the skills Jev would have read, text in `ctx['skills']`), memory is the candidates sharing the most words with the request
 (`recall()` for more), every tool guide goes in, and MCP tools are those of a server the request names, by words. Everything
 else falls back as when Jev is down, or with `light.checks: worker` goes to the task's model as in light mode.
+The model's answer is read as an option name, "option 2", "2: button 'Submit'" or the option's own description
+(`light._option`), and a "none" in one round of a split Choice is no preference for that round: measured 2026-11-27 on
+Strata's Qwen3.8 Flash Next (`evals/bench/no_jev_tools.py`), the tools' picks went from 0/30 desktop and 1/31 browser
+goals (every other answer was "option N" and was thrown away) to 69/81 desktop picks and 31/31 browser goals, against
+Laya's 60/81 and 12/31.
 
 `_safe` (`orchestrator.py:728`) wraps the harness decisions made before and around a task. On
 `SystemOneError` it emits `jev_error` and returns the fallback shown above, so a dead adapter

@@ -284,7 +284,9 @@ def grade_pick(case, run, layout: str) -> bool | None:
     top = max(probs, key=probs.get)
     if top == "none":
         return False
-    e = next(x for x in obs["elements"] if str(x["i"]) == top)
+    e = next((x for x in obs["elements"] if str(x["i"]) == top), None)
+    if e is None:   # a pseudo option ("scroll"): no control was picked
+        return False
     return any(matches(e, w) for w in case["want"])
 
 
