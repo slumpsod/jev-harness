@@ -92,6 +92,21 @@ def settle(x: int, y: int, w: int, h: int, area: tuple[int, int, int, int]) -> t
     return int(nx), int(ny)
 
 
+def on_screen(x: int, y: int, w: int, h: int, areas: list[tuple[int, int, int, int]]) -> tuple[int, int]:
+    """Where a window saved at (x, y) goes now: where it was if its middle is on one of the screens' work areas `areas`,
+    else settled against the nearest one (a monitor it was on has gone, or the scaling changed)."""
+    cx, cy = x + w / 2, y + h / 2
+    if not areas or any(l <= cx < r and t <= cy < b for l, t, r, b in areas):
+        return x, y
+
+    def gap(a):
+        l, t, r, b = a
+        return max(l - cx, 0, cx - r) ** 2 + max(t - cy, 0, cy - b) ** 2
+    near = min(areas, key=gap)
+    l, t, r, b = near
+    return settle(int(min(max(x, l), r - w)), int(min(max(y, t), b - h)), w, h, near)
+
+
 def frames(radius: int = 34, mood: str = "idle") -> list[bytes]:
     """A whole loop for one mood: LOOP * FPS frames, each the raw BGRA bytes of a frame()."""
     count = int(LOOP * FPS)

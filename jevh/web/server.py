@@ -829,6 +829,20 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         except uploads.UploadError as e:
             raise HTTPException(e.status, str(e)) from None
 
+    @app.get("/api/orb")
+    def orb_state() -> dict:
+        """What the desktop app's orb chat needs (jevh/web/static/orb.html -> jevh/orb_chat.py), small: the session (turn
+        ids start again in a new one), the newest turns, the first open question, and what was said to the running task
+        (interjections and their side answers), so a message sent from the orb is followed to its own answer."""
+        h = hub.harness
+        turns = [{k: t.get(k) for k in ("id", "message", "status", "answer", "persona", "seconds")} for t in hub.turns[-8:]]
+        said = [{"seq": e["seq"], "kind": e["kind"], **{k: e["data"].get(k) for k in ("outcome", "text", "answer", "persona")}}
+                for e in hub.since(0)[-200:] if e["kind"] in ("interject", "aside")][-10:]
+        questions = h.pending_questions()
+        return {"session": h.session, "busy": hub.busy.locked(), "seq": hub.seq, "turns": turns,
+                "questions": questions, "question": questions[0] if questions else None, "said": said,
+                "appearance": usersettings.appearance(h.cfg)}
+
     @app.post("/api/chat")
     async def chat(request: Request) -> dict:
         body = await request.json()

@@ -12,19 +12,24 @@ read with them showing: measured on Windows 11, 2026-10-13), and kept while it i
 which the chat page reports with the conversation's state.
 The orb and the bubble never take the focus; the bar does, while you type, and a click anywhere else tucks the chat away.
 All three live on one thread with its own message loop; other threads talk to it through a queue and a posted message.
+A global hotkey (Settings: "Chat hotkey", appearance.orb_hotkey; jevh/hotkey.py) brings the chat out from anywhere and
+tucks it away again, giving the keyboard back to the window that had it. The bar and the bubble fade in and out, and follow
+Windows' light or dark app theme.
 """
 from __future__ import annotations
 
 import ctypes
 import queue
 import threading
+import time
 from ctypes import wintypes
 from typing import Callable
 
 from PIL import Image
 
+from . import hotkey as hotkeys
 from . import orb_art, orb_chat_art
-from .orb_art import settle
+from .orb_art import on_screen, settle
 from .orb_chat import ChatState
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -38,6 +43,11 @@ WS_EX_LAYERED, WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_EX_NOACTIVATE = 0x80000, 0x8,
 WM_DESTROY, WM_TIMER, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE = 0x0002, 0x0113, 0x0201, 0x0202, 0x0200
 WM_ACTIVATE, WM_CHAR, WM_KEYDOWN, WM_MOUSEWHEEL, WM_MOUSEACTIVATE = 0x0006, 0x0102, 0x0100, 0x020A, 0x0021
 WM_APP = 0x8000
+WM_HOTKEY, WM_SETTINGCHANGE = 0x0312, 0x001A
+VK_CONTROL, VK_PRIOR, VK_NEXT = 0x11, 0x21, 0x22
+HOTKEY_ID = 1
+FADE_STEP = 64       # alpha per timer tick (33 ms): about 130 ms in or out
+ERROR_HOTKEY_ALREADY_REGISTERED = 1409
 MA_NOACTIVATE = 3
 SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE = 0, 5, 4
 ULW_ALPHA, AC_SRC_OVER, AC_SRC_ALPHA = 2, 0, 1
@@ -105,6 +115,15 @@ def _sigs() -> None:
     user32.GetMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT]
     user32.TranslateMessage.argtypes = [ctypes.POINTER(wintypes.MSG)]
     user32.DispatchMessageW.argtypes = [ctypes.POINTER(wintypes.MSG)]
+    user32.RegisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.UINT, wintypes.UINT]
+    user32.UnregisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.IsWindow.argtypes = [wintypes.HWND]
+    user32.GetKeyState.restype = ctypes.c_short
+    user32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
+    user32.SetClipboardData.restype = wintypes.HANDLE
+    kernel32.GlobalAlloc.restype = wintypes.HANDLE
+    kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
     user32.OpenClipboard.argtypes = [wintypes.HWND]
     user32.GetClipboardData.restype = wintypes.HANDLE
     user32.GetClipboardData.argtypes = [wintypes.UINT]
@@ -160,6 +179,34 @@ def work_area(x: int, y: int) -> tuple[int, int, int, int]:
     return r.left, r.top, r.right, r.bottom
 
 
+def windows_theme() -> str:
+    """"light" or "dark": Windows' app theme (Settings > Personalization > Colors)."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return "light" if winreg.QueryValueEx(k, "AppsUseLightTheme")[0] else "dark"
+    except OSError:
+        return "dark"
+
+
+def monitor_areas() -> list[tuple[int, int, int, int]]:
+    """The work area (screen minus taskbar) of every monitor attached now."""
+    areas: list[tuple[int, int, int, int]] = []
+    proc = ctypes.WINFUNCTYPE(ctypes.c_int, wintypes.HANDLE, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
+
+    def one(mon, dc, rect, data):
+        mi = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+        if user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
+            r = mi.rcWork
+            areas.append((r.left, r.top, r.right, r.bottom))
+        return 1
+    try:
+        user32.EnumDisplayMonitors(None, None, proc(one), 0)
+    except OSError:
+        pass
+    return areas
+
+
 class _Placeholder:
     hwnd = None
     visible = False
@@ -178,6 +225,9 @@ class _Layer:
         self._dc = gdi32.CreateCompatibleDC(None)
         self._bmp = None
         self._bits = ctypes.c_void_p()
+        self.alpha = 255          # the whole window's opacity, for fading in and out
+        self.target = 255
+        self._screen_dc = None
 
     def put(self, data: bytes, w: int, h: int, x: int, y: int, screen_dc) -> None:
         if (w, h) != self.size:   # a bitmap the size of the picture
@@ -189,19 +239,54 @@ class _Layer:
             self._bmp, self.size = bmp, (w, h)
         ctypes.memmove(self._bits, data, len(data))
         self.pos = (x, y)
-        blend = BLENDFUNCTION(AC_SRC_OVER, 0, 255, AC_SRC_ALPHA)
-        user32.UpdateLayeredWindow(self.hwnd, screen_dc, ctypes.byref(wintypes.POINT(x, y)), ctypes.byref(wintypes.SIZE(w, h)),
-                                   self._dc, ctypes.byref(wintypes.POINT(0, 0)), 0, ctypes.byref(blend), ULW_ALPHA)
+        self._screen_dc = screen_dc
+        self._update()
 
-    def show(self, activate: bool = False) -> None:
+    def _update(self) -> None:
+        w, h = self.size
+        x, y = self.pos
+        blend = BLENDFUNCTION(AC_SRC_OVER, 0, max(0, min(255, int(self.alpha))), AC_SRC_ALPHA)
+        user32.UpdateLayeredWindow(self.hwnd, self._screen_dc, ctypes.byref(wintypes.POINT(x, y)),
+                                   ctypes.byref(wintypes.SIZE(w, h)), self._dc, ctypes.byref(wintypes.POINT(0, 0)), 0,
+                                   ctypes.byref(blend), ULW_ALPHA)
+
+    def show(self, activate: bool = False, fade: bool = False) -> None:
+        self.target = 255
         if not self.visible:
             self.visible = True
+            if fade and self._bmp:
+                self.alpha = 0
+                self._update()
             user32.ShowWindow(self.hwnd, SW_SHOW if activate else SW_SHOWNOACTIVATE)
 
-    def hide(self) -> None:
+    def hide(self, fade: bool = False) -> None:
+        if fade and self.visible and self._bmp:
+            self.target = 0   # (step() hides it once it has faded out)
+            return
         if self.visible:
             self.visible = False
             user32.ShowWindow(self.hwnd, SW_HIDE)
+        self.alpha = self.target = 255
+
+    @property
+    def fading_out(self) -> bool:
+        return self.visible and self.target == 0
+
+    def step(self) -> bool:
+        """One tick of a fade. -> True while it is fading."""
+        if not self.visible or self.alpha == self.target or not self._bmp:
+            return False
+        if self.target > self.alpha:
+            self.alpha = min(self.target, self.alpha + FADE_STEP)
+        else:
+            self.alpha = max(self.target, self.alpha - FADE_STEP)
+        if self.alpha <= 0 and self.target == 0:
+            self.visible = False
+            user32.ShowWindow(self.hwnd, SW_HIDE)
+            self.alpha = self.target = 255
+            return False
+        self._update()
+        return True
 
 
 class Orb:
@@ -211,7 +296,7 @@ class Orb:
 
     def __init__(self, on_click: Callable[[], None] | None = None, on_moved: Callable[[int, int], None] | None = None,
                  pos: tuple[int, int] | None = None, on_send=None, on_answer=None, on_open_app=None, on_seen=None,
-                 chat: bool = True):
+                 chat: bool = True, hotkey: str | None = None, on_hotkey_away=None):
         self.on_click, self.on_moved, self.pos = on_click or (lambda: None), on_moved or (lambda x, y: None), pos
         self.on_send, self.on_answer = on_send or (lambda t: None), on_answer or (lambda q, t: None)
         self.on_open_app, self.on_seen = on_open_app or (lambda: None), on_seen or (lambda i: None)
@@ -235,6 +320,14 @@ class Orb:
         self._snap = None         # (x, y, the screen around the orb, frosted) from just before the chat came out
         self.size = (0, 0)
         self.scale = 1.0           # the screen's scaling (150% -> 1.5): pywebview's windows are placed unscaled
+        self.theme = "dark"        # Windows' app theme: "light" or "dark"
+        self._hotkey_wanted = hotkeys.DEFAULT if hotkey is None else hotkey
+        self._hotkey = None        # what is registered now ("" none; None: not tried yet)
+        self._hk = {"hotkey": "", "ok": False, "error": "not registered yet"}
+        self.on_hotkey_away = on_hotkey_away or (lambda: False)
+        self._summoned = False     # the hotkey brought the orb out (it was hidden): it goes back when the chat closes
+        self._prev_focus = None    # the window that had the keyboard before the hotkey opened the chat
+        self._copied_at = 0.0
 
     # -- from any thread
     def start(self) -> None:
@@ -259,6 +352,18 @@ class Orb:
     def chat_state(self, state: dict) -> None:
         """The conversation changed (the app's hidden chat page reports it)."""
         self._post("state", state)
+
+    def chat_delivered(self, result: dict) -> None:
+        """What the hub did with the message just sent (jevh/orb_chat.py ChatState.delivered)."""
+        self._post("delivered", result)
+
+    def toggle_chat(self) -> None:
+        """What the hotkey does, from any thread."""
+        self._post("toggle")
+
+    def hotkey_status(self) -> dict:
+        """{hotkey, ok, error}: whether the chat hotkey is registered on this computer."""
+        return dict(self._hk)
 
     def close(self) -> None:
         self._post("close")
@@ -301,13 +406,15 @@ class Orb:
         self._bubble = _Layer("JevhOrbBubble", hinst, quiet)
         self.hwnd = self._orb.hwnd
         w, h = self.size
-        if self.pos:
-            x, y = self.pos
+        if self.pos:   # (back on a screen if the one it was saved on has gone)
+            x, y = on_screen(int(self.pos[0]), int(self.pos[1]), w, h, monitor_areas())
         else:   # bottom right of the main screen
             left, top, right, bottom = work_area(0, 0)
             x, y = settle(right, bottom - h - 40, w, h, (left, top, right, bottom))
         self._orb.pos = (x, y)
         self._paint()
+        self.theme = windows_theme()
+        self._register_hotkey(self._hotkey_wanted)
         user32.SetTimer(self.hwnd, 1, 33, None)
         self._ready.set()
         msg = wintypes.MSG()
@@ -375,7 +482,9 @@ class Orb:
                                        caret_at=self.chat.caret, secret=self.chat.secret,
                                        placeholder="Type it (hidden)" if self.chat.secret else
                                        "Answer, or pick above" if self.chat.question else "Ask anything...",
-                                       busy=self.chat.awaiting is not None and self.chat.busy, glass=self.glass)
+                                       busy=self.chat.pending is not None, glass=self.glass, theme=self.theme,
+                                       hint=self._hotkey if self._hk.get("ok") and not self.chat.question and self.chat.pending is None else "",
+                                       tick=self._i // 3, selected=self.chat.all_selected)
         cx, cy = self._water()
         m = round(10 * s)
         x = (cx - self.radius - GAP * s - img.width + m) if self._side() == "right" else (cx + self.radius + GAP * s - m)
@@ -385,20 +494,25 @@ class Orb:
 
     def _draw_bubble(self) -> None:
         if not (self.chat.bubble and self.chat.bubble_open):
-            self._bubble.hide()
+            self._bubble.hide(fade=True)
             return
+        appearing = not self._bubble.visible or self._bubble.fading_out
         if not self._bubble.visible and not self._bar.visible:   # coming out on its own: what is behind it first
             self._snapshot()
         s = self.scale
         side = self._side()
         cx, cy = self._water()
         left, top, right, bottom = work_area(int(cx), int(cy))
-        img, regions, overflow = orb_chat_art.draw_bubble(self.chat.bubble, s, tail=side, scroll=self._scroll,
-                                                          tick=self._i // 12, glass=self.glass)
-        above = cy - self.radius - (img.height if not self.bar_open else img.height + 0) > top
+        b = self.chat.bubble
+        if b.get("kind") in ("reply", "error", "note"):
+            b["copied"] = time.time() - self._copied_at < 1.6
+        since = b.get("since")
+        look = dict(scroll=self._scroll, tick=self._i // 3, glass=self.glass, theme=self.theme,
+                    elapsed=(time.time() - since) if since else None)
+        img, regions, overflow = orb_chat_art.draw_bubble(b, s, tail=side, **look)
+        above = cy - self.radius - img.height > top
         if not above:
-            img, regions, overflow = orb_chat_art.draw_bubble(self.chat.bubble, s, tail=side, below=True,
-                                                              scroll=self._scroll, tick=self._i // 12, glass=self.glass)
+            img, regions, overflow = orb_chat_art.draw_bubble(b, s, tail=side, below=True, **look)
         self._regions, self._overflow = regions, overflow
         # the tail's tip points at the water: just above it (or below), a little in from its middle
         tip = regions["tail_x"]
@@ -414,27 +528,108 @@ class Orb:
         x, y = round(min(max(x, left), right - img.width)), round(y)
         img = self._frosted(img, x, y)
         self._bubble.put(orb_chat_art.premultiplied(img), img.width, img.height, x, y, self._screen_dc)
-        self._bubble.show()
+        self._bubble.show(fade=appearing)
         if self.chat.bubble.get("kind") == "reply" and self.chat.bubble.get("id"):
             self.on_seen(self.chat.bubble["id"])
 
     def _open_bar(self) -> None:
         self._bubble.hide()   # (the screen behind is read with neither showing; the bubble comes back below)
+        self._bar.hide()
         self._snapshot()
         self.bar_open, self._bar_w = True, float(round(40 * self.scale))
         self._draw_bar()
-        self._bar.show(activate=True)
+        self._bar.show(activate=True, fade=True)
         user32.SetForegroundWindow(self._bar.hwnd)
         user32.SetFocus(self._bar.hwnd)
         if self.chat.bubble:
             self.chat.bubble_open = True
             self._draw_bubble()
 
-    def _close_chat(self) -> None:
+    def _close_chat(self, give_back: bool = False) -> None:
+        """Tuck the chat away. give_back: the keyboard goes back to the window that had it before the hotkey (closed with
+        Esc or the hotkey; a click elsewhere has already put it where it was clicked)."""
+        was_open = self.bar_open
         self.bar_open = False
-        self._bar.hide()
+        self._bar.hide(fade=True)
         self.chat.dismiss()
-        self._bubble.hide()
+        self._bubble.hide(fade=True)
+        prev, self._prev_focus = self._prev_focus, None
+        if give_back and was_open and prev and user32.IsWindow(prev):
+            user32.SetForegroundWindow(prev)
+        if self._summoned:
+            self._summoned = False
+            try:
+                away = self.on_hotkey_away()
+            except Exception:  # noqa: BLE001
+                away = True
+            if away:   # (the app's window is up: the orb only came out for the hotkey)
+                self.visible = False
+                self._orb.hide()
+
+    def _toggle(self) -> None:
+        """The hotkey: the chat comes out (with the orb, if it was hidden) and takes the keyboard, or tucks away."""
+        if self.bar_open:
+            self._close_chat(give_back=True)
+            return
+        fg = user32.GetForegroundWindow()
+        self._prev_focus = fg if fg not in (self._bar.hwnd, self._bubble.hwnd, self.hwnd) else None
+        if not self.visible:
+            self._summoned = True
+            self.visible = True
+            self._back_on_screen()
+            self._paint()
+            self._orb.show()
+        self._open_bar()
+
+    def _back_on_screen(self) -> None:
+        """A monitor was unplugged while the orb sat on it: it comes back onto one that is there."""
+        x, y = self._orb.pos
+        w, h = self.size
+        nx, ny = on_screen(x, y, w, h, monitor_areas())
+        if (nx, ny) != (x, y):
+            self._move(nx, ny)
+            self.on_moved(nx, ny)
+
+    def _register_hotkey(self, text: str) -> None:
+        """(the windows' thread) Swap the global hotkey for `text` ("" none). Another app holding it: said in _hk."""
+        if text == self._hotkey:
+            return
+        if self._hotkey:
+            user32.UnregisterHotKey(self.hwnd, HOTKEY_ID)
+        self._hotkey = text
+        if not text:
+            self._hk = {"hotkey": "", "ok": False, "error": ""}
+            return
+        try:
+            name, mods, vk = hotkeys.parse(text)
+        except hotkeys.HotkeyError as e:
+            self._hk = {"hotkey": text, "ok": False, "error": str(e)}
+            return
+        if user32.RegisterHotKey(self.hwnd, HOTKEY_ID, mods | hotkeys.MOD_NOREPEAT, vk):
+            self._hk = {"hotkey": name, "ok": True, "error": ""}
+        else:
+            err = ctypes.get_last_error()
+            self._hk = {"hotkey": name, "ok": False,
+                        "error": "another app already uses it" if err == ERROR_HOTKEY_ALREADY_REGISTERED
+                        else f"Windows refused it (error {err})"}
+
+    def _copy(self) -> None:
+        """The reply's text to the clipboard."""
+        text = (self.chat.bubble or {}).get("text") or ""
+        if not text or not user32.OpenClipboard(self._bubble.hwnd):
+            return
+        try:
+            user32.EmptyClipboard()
+            data = (text + "\0").encode("utf-16-le")
+            h = kernel32.GlobalAlloc(0x0002, len(data))   # GMEM_MOVEABLE
+            p = kernel32.GlobalLock(h)
+            if p:
+                ctypes.memmove(p, data, len(data))
+                kernel32.GlobalUnlock(h)
+                user32.SetClipboardData(CF_UNICODETEXT, h)
+                self._copied_at = time.time()
+        finally:
+            user32.CloseClipboard()
 
     def _paste(self) -> None:
         if not user32.OpenClipboard(self._bar.hwnd):
@@ -457,10 +652,10 @@ class Orb:
             self._scroll = 0
             threading.Thread(target=self.on_send, args=(action[1],), name="jevh-orb-send", daemon=True).start()
         elif action[0] == "answer":
-            self.chat.answered()
+            self.chat.answered(action[1])
             threading.Thread(target=self.on_answer, args=(action[1], action[2]), name="jevh-orb-answer", daemon=True).start()
         elif action[0] == "close":
-            self._close_chat()
+            self._close_chat(give_back=True)
         elif action[0] == "paste":
             self._paste()
         if self.bar_open:
@@ -472,7 +667,11 @@ class Orb:
             return r and r[0] <= x <= r[2] and r[1] <= y <= r[3]
         if inside(self._regions.get("close")):
             self.chat.dismiss()
-            self._bubble.hide()
+            self._bubble.hide(fade=True)
+            return
+        if inside(self._regions.get("copy")):
+            self._copy()
+            self._draw_bubble()
             return
         if inside(self._regions.get("open")):
             self._close_chat()
@@ -494,6 +693,7 @@ class Orb:
                 return
             if cmd[0] == "show" and not self.visible:
                 self.visible = True
+                self._back_on_screen()
                 self._paint()
                 self._orb.show()
                 if self.chat.bubble and self.chat.bubble_open:
@@ -504,7 +704,17 @@ class Orb:
                 self._close_chat()
             elif cmd[0] == "mood":
                 self.mood = cmd[1]
+            elif cmd[0] == "toggle":
+                self._toggle()
+            elif cmd[0] == "delivered":
+                if self.chat.delivered(cmd[1]) and self.visible:
+                    if self.bar_open:
+                        self._draw_bar()
+                    self._draw_bubble()
             elif cmd[0] == "state":
+                hk = cmd[1].get("hotkey")
+                if isinstance(hk, str):
+                    self._register_hotkey(hk)
                 pop = self.chat.update(cmd[1])
                 glass = cmd[1].get("glass")
                 if isinstance(glass, (int, float)) and not isinstance(glass, bool) and float(glass) != self.glass:
@@ -548,12 +758,28 @@ class Orb:
                             self._draw_bar()
                             if self.chat.bubble_open:
                                 self._draw_bubble()
-                        elif self._i % 16 == 0:   # the caret blinks
-                            self._draw_bar()
-                    if self._bubble.visible and self.chat.bubble and self.chat.bubble.get("kind") == "waiting" \
-                            and self._i % 12 == 0:
+                        elif self._i % 16 == 0 or (self.chat.pending is not None and self._i % 3 == 0):
+                            self._draw_bar()   # the caret blinks; the dots pulse while it works
+                    kind = (self.chat.bubble or {}).get("kind")
+                    if self._bubble.visible and not self._bubble.fading_out and (
+                            (kind == "waiting" and self._i % 3 == 0)
+                            or (self._copied_at and 1.6 < time.time() - self._copied_at < 1.7)):
                         self._draw_bubble()
+                for layer in (self._bar, self._bubble):
+                    layer.step()
                 return 0
+            if msg == WM_HOTKEY and wparam == HOTKEY_ID:
+                self._commands()
+                self._toggle()
+                return 0
+            if msg == WM_SETTINGCHANGE and hwnd == self.hwnd:   # (light or dark may have changed)
+                theme = windows_theme()
+                if theme != self.theme:
+                    self.theme = theme
+                    if self.bar_open:
+                        self._draw_bar()
+                    if self._bubble.visible:
+                        self._draw_bubble()
             if hwnd == self._bubble.hwnd:
                 if msg == WM_MOUSEACTIVATE:
                     return MA_NOACTIVATE   # (a click on the bubble keeps the focus in the bar)
@@ -571,9 +797,14 @@ class Orb:
                     if self.bar_open:
                         self._draw_bar()
                     return 0
-                if msg == WM_KEYDOWN and wparam in (0x25, 0x27, 0x24, 0x23, 0x2E):
-                    self.chat.key(int(wparam))
+                if msg == WM_KEYDOWN and wparam in (0x25, 0x27, 0x24, 0x23, 0x2E, 0x26, 0x28):
+                    self.chat.key(int(wparam), ctrl=user32.GetKeyState(VK_CONTROL) < 0)
                     self._draw_bar()
+                    return 0
+                if msg == WM_KEYDOWN and wparam in (VK_PRIOR, VK_NEXT) and self._overflow:   # page through a long reply
+                    step = round(200 * self.scale)
+                    self._scroll = max(0, min(self._overflow, self._scroll + (step if wparam == VK_NEXT else -step)))
+                    self._draw_bubble()
                     return 0
                 if msg == WM_LBUTTONUP:
                     x = ctypes.c_short(lparam & 0xFFFF).value
