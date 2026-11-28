@@ -6,7 +6,8 @@ waited for on that thread, with the turn's Stop and a time limit.
 
 While a call runs, the device's tools may ask back (wire.py `host`): only HOST_NAMES are passed to the harness (the worker's
 model looking at a screenshot, a question to the user). A device cannot hand out tasks, read memory or call MCP tools.
-A device's Jev questions (`jev`) are forwarded to the hub's own Jev adapter, on JEV_PATHS only.
+A device's Jev questions (`jev`) are forwarded to the hub's own Jev adapter, on JEV_PATHS only; with no Jev
+(`jev.mode: none`, `jev_here`) the task's model that made the call answers them instead, as in the hub's own REPL.
 """
 from __future__ import annotations
 
@@ -55,9 +56,10 @@ class _Pending:
 
 class DeviceHub:
     def __init__(self, accounts: Accounts, jev_url: Callable[[], str], env: Callable[[], dict] | None = None,
-                 publish: Callable[[str, dict], None] | None = None):
+                 publish: Callable[[str, dict], None] | None = None, jev_here: Callable[[], bool] | None = None):
         self.accounts = accounts
         self.jev_url = jev_url
+        self.jev_here = jev_here or (lambda: False)   # True: no Jev adapter, the calling task's model answers
         self.env = env or (lambda: {})
         self.publish = publish or (lambda kind, data: None)
         self.loop: asyncio.AbstractEventLoop | None = None
@@ -155,6 +157,14 @@ class DeviceHub:
         if path not in JEV_PATHS:
             self._reply(link, {"t": "jev_reply", "rid": msg.get("rid"), "status": 404, "body": "{}"})
             return
+        try:
+            here = bool(self.jev_here())
+        except Exception:  # noqa: BLE001
+            here = False
+        if here:
+            status, text = self._answer_jev_here(link, msg, path)
+            self._reply(link, {"t": "jev_reply", "rid": msg.get("rid"), "status": status, "body": text})
+            return
         url = self.jev_url().rstrip("/") + path
         body = msg.get("body")
         req = urllib.request.Request(url, data=body.encode("utf-8") if body else None,
@@ -167,6 +177,27 @@ class DeviceHub:
         except Exception as e:  # noqa: BLE001
             status, text = 502, json.dumps({"detail": f"Jev is unreachable from the hub: {e}"})
         self._reply(link, {"t": "jev_reply", "rid": msg.get("rid"), "status": status, "body": text})
+
+    def _answer_jev_here(self, link: Link, msg: dict, path: str) -> tuple[int, str]:
+        """No Jev: a device's tool question goes to the task's model of the call it belongs to (the worker's own
+        jev(), orchestrator `handlers["jev"]`), the way the hub's REPL tools ask (tools/_pick.py HostJev). Without this
+        it went to `jev.url`, which in no-Jev mode is an adapter nobody runs (flag 26: every browser.do/read/click on
+        a device failed with "semif bridge unreachable")."""
+        if path == "/health":
+            return 200, json.dumps({"status": "ok", "backend": "worker"})
+        with self._lock:
+            p = self._pending.get(str(msg.get("id") or ""))
+            if p is None or p.link is not link:   # (a device agent from before the call id was sent: its one call)
+                mine = [q for q in self._pending.values() if q.link is link and q.on_host is not None]
+                p = mine[0] if len(mine) == 1 else None
+        if p is None or p.on_host is None:
+            return 503, json.dumps({"detail": "no Jev here (jev.mode: none), and no task's call on this device to ask"})
+        try:
+            body = json.loads(msg.get("body") or "{}")
+            value = p.on_host("jev", body.get("state") or {}, body.get("questions") or {})
+        except Exception as e:  # noqa: BLE001
+            return 503, json.dumps({"detail": f"the task's model did not answer: {type(e).__name__}: {e}"})
+        return 200, json.dumps(value, ensure_ascii=False, default=str)
 
     async def drop(self, device_id: str) -> None:
         """Close a device's connection (it was revoked)."""

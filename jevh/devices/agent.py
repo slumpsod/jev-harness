@@ -322,7 +322,9 @@ class Agent:
 
     def jev(self, path: str, body: str) -> tuple[int, str]:
         rid = secrets.token_hex(6)
-        reply = self._wait_reply(rid, {"t": "jev", "rid": rid, "path": path, "body": body}, JEV_WAIT)
+        call = self.ops.call_now()   # (with no Jev the hub asks that call's task's model)
+        reply = self._wait_reply(rid, {"t": "jev", "rid": rid, "path": path, "body": body,
+                                       "id": call.id if call is not None else None}, JEV_WAIT)
         return int(reply.get("status") or 502), str(reply.get("body") or "")
 
     # ------------------------------------------------------------------ local plumbing

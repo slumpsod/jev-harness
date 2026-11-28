@@ -113,7 +113,7 @@ class Hub:
         # sign-in and the user's other computers (jevh/accounts.py, jevh/devices/hub.py); every harness the Hub makes uses them
         self.accounts = Accounts(cfg.workspace / "accounts.db")
         self.devices = DeviceHub(self.accounts, jev_url=lambda: self.harness.cfg.jev.get("url", "http://127.0.0.1:33001"),
-                                 env=self._device_env, publish=self.publish)
+                                 env=self._device_env, publish=self.publish, jev_here=self._no_jev)
         self.devices.here = platform.node()
         self.harness = self._factory(self.publish)
         self._adopt(self.harness)
@@ -164,6 +164,11 @@ class Hub:
         harness.browser_dock = True   # a watched browser shows in the Browser panel, not a window
         harness.devices = self.devices
         harness.live_picture = lambda: self.dock.frame()   # "how's it going?" answered with the page it is on (jevh/show_work.py)
+
+    def _no_jev(self) -> bool:
+        """jev.mode: none for the current harness: a device's tool questions go to the task's model, not to jev.url."""
+        from .. import light as lightmod
+        return lightmod.no_jev(getattr(getattr(self.harness, "jev", None), "light", None) or {})
 
     def _device_env(self) -> dict:
         """What a device's browser and desktop tools need to know of this hub's settings (never a key: a device's Jev
