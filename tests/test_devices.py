@@ -325,6 +325,40 @@ def test_the_devices_jev_questions_go_through_the_hub(live):
         urllib.request.urlopen(url + "/v1/anything-else", data=b"{}", timeout=10)
 
 
+def test_with_no_jev_a_devices_tool_questions_go_to_the_calling_tasks_model(live):
+    """Flag 26: in jev.mode none the hub forwarded a device's tool picks to jev.url (a dead adapter), so every
+    browser.do/read/click on a device failed. They go to the task's model of the call they belong to now."""
+    hub, agent, _ = live
+    from jevh.decide import SystemOneClient, noul
+    hub.devices.jev_here = lambda: True
+    seen_before = len(FakeJevHTTP.seen)
+    asked = []
+
+    def on_host(name, *a, **k):   # the worker's handlers["jev"]: the task's model answers (light.ask)
+        asked.append((name, a))
+        return {"model": "worker", "answers": {"done": {"type": "noul", "noul": 0.9}}}
+
+    def run(op, args=None, kwargs=None, call=None):   # a device tool that asks Jev while the call runs
+        if op == "test.pick":
+            r = SystemOneClient(os.environ["JEVH_JEV_URL"], "semif", timeout=20).ask({"page": "y"},
+                                                                                    {"done": noul("Is it done?")})
+            return {"done": r["done"].noul}
+        return Ops.run(agent.ops, op, args, kwargs, call)
+    agent.ops.run = run
+    got = hub.devices.call("testbox", "test.pick", on_host=on_host)
+    assert got["done"] == pytest.approx(0.9)
+    assert asked and asked[0][0] == "jev" and asked[0][1][0] == {"page": "y"} and "done" in asked[0][1][1]
+    assert len(FakeJevHTTP.seen) == seen_before                                # jev.url was never asked
+    # with no call to answer for, it says so instead of trying the adapter
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(urllib.request.Request(os.environ["JEVH_JEV_URL"] + "/v1/systemone", data=b"{}"),
+                               timeout=10)
+    assert e.value.code == 503 and "jev.mode: none" in e.value.read().decode()
+    hub.devices.jev_here = lambda: False   # and with Jev on, the adapter answers as before
+    r = SystemOneClient(os.environ["JEVH_JEV_URL"], "semif", timeout=20).ask({"page": "x"}, {"done": noul("Is it done?")})
+    assert r["done"].noul == pytest.approx(0.77)
+
+
 def test_pausing_the_device_refuses_calls_and_a_stop_cancels_one(live, cfg):
     hub, agent, _ = live
     from jevh.devices.hub import DeviceError

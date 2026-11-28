@@ -50,7 +50,7 @@ sequenceDiagram
 | Each click and field on the device | Jev, as on the hub (the browser and desktop tools run there unchanged) | `ops.Ops.tool` |
 | A shell command needs a yes | code: `ops.RISKY` (delete, kill, format, shutdown, force-push...) | `ops.Ops.sh` |
 | Delete / overwrite | code: always undoable (trash/, backups/ on the device) | `ops.Ops._keep` |
-| What a device may ask the hub | code: `look` and `ask_user` only (`hub.HOST_NAMES`); Jev on `/v1/systemone` and `/health` only | `hub.DeviceHub._answer_host/_answer_jev` |
+| What a device may ask the hub | code: `look` and `ask_user` only (`hub.HOST_NAMES`); Jev on `/v1/systemone` and `/health` only (no Jev: the calling task's model) | `hub.DeviceHub._answer_host/_answer_jev` |
 | Who gets in from another device | code: a signed-in session (accounts exist) or the launch key (none yet) | `server.guard` |
 
 ## "This computer": where a message was written
@@ -85,7 +85,11 @@ worker answered "Which one is DESKTOP-AUIDSM2?". With no device online `_devices
   with code 4401. The agent stops trying on 4401, and retries any other close with backoff (2 s doubling to 60 s).
 - **Jev stays on the hub.** The browser and desktop tools build their Jev client from `JEVH_JEV_URL`. On a device that
   is the agent's proxy, which forwards over the connection. So a device needs no Jev and no GPU, and its decisions use
-  the same backend as the hub's.
+  the same backend as the hub's. With no Jev (`jev.mode: none`, `DeviceHub.jev_here`) the hub does not forward them to
+  `jev.url`: the agent sends the id of the call in progress with each question, and the hub asks that call's
+  `on_host("jev", ...)`, the worker's own `jev()`, so the task's model answers as it does for the hub's REPL tools.
+  (Before 2026-11-28 they went to the adapter anyway, and every `browser.do`/`read`/`click` on a device failed with
+  "semif bridge unreachable": flag 26.) An older agent that sends no call id gets its one call in progress.
 - **The device's own tools, unchanged.** `ops.Ops.tool` imports `jevh.tools.browser` / `desktop` on the device and calls
   the function asked for (public functions only). A result's path to a file the tool made (a screenshot) is sent as
   the file, and the harness writes it into the task's folder.
