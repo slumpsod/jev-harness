@@ -222,3 +222,20 @@ def test_none_in_one_round_of_a_split_choice_is_no_preference_not_a_failure():
     assert out["_r0"]["probabilities"] == {"0": 0.5, "1": 0.5} and out["_r1"]["choice"] == "2"
     with pytest.raises(SystemOneError):
         light.parse('{"_r0": {"answer": "none", "p": 0.9}}', {"_r0": rounds["_r0"]})
+
+
+def test_another_rounds_option_in_a_split_choice_is_no_preference_not_a_failure():
+    """Live (bilbo, File Explorer's held-out "make a new folder"): the model answered _r0 with "option 49", an option of
+    _r1, and the whole request was thrown away (2 of 3 runs). An option no round has is still no answer."""
+    ask = "Which control should the next action act on?"
+    rounds = {"_r0": {"type": "choice", "instructions": ask, "criteria": {"0": "button 'Back'", "1": "button 'Up'"}},
+              "_r1": {"type": "choice", "instructions": ask, "criteria": {"49": "button 'New'", "50": "button 'Sort'"}}}
+    out = light.parse('{"_r0": {"answer": "option 49", "p": 0.9}, "_r1": {"answer": "49", "p": 0.9}}', rounds)
+    assert out["_r0"]["probabilities"] == {"0": 0.5, "1": 0.5} and out["_r1"]["choice"] == "49"
+    out = light.parse('{"_r0": {"answer": "button \'New\'", "p": 0.9}, "_r1": {"answer": "option 49", "p": 0.9}}', rounds)
+    assert out["_r0"]["probabilities"] == {"0": 0.5, "1": 0.5} and out["_r1"]["choice"] == "49"
+    with pytest.raises(SystemOneError):   # in no round at all
+        light.parse('{"_r0": {"answer": "option 77", "p": 0.9}, "_r1": {"answer": "49", "p": 0.9}}', rounds)
+    other = {"_r0": rounds["_r0"], "_q": {"type": "choice", "instructions": "a different question", "criteria": {"49": "x", "7": "y"}}}
+    with pytest.raises(SystemOneError):   # (a different question's options are not this one's rounds)
+        light.parse('{"_r0": {"answer": "49", "p": 0.9}, "_q": {"answer": "7", "p": 0.9}}', other)

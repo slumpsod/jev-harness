@@ -159,13 +159,16 @@ def parse(text: str, questions: Mapping[str, Mapping[str, Any]]) -> dict[str, di
             continue
         names = list(q["criteria"]) if kind == "choice" else [str(i) for i in range(len(q.get("criteria") or []))]
         pick = _option(ans, names, q.get("criteria") if kind == "choice" else None)
-        rounds = sum(1 for other in questions.values() if str(other.get("type", "")).lower() == "choice"
-                     and other.get("instructions") == q.get("instructions"))
-        if not pick and kind == "choice" and rounds > 1 and NONE_OF.match(str(ans or "").strip()):
+        siblings = [other for k, other in questions.items() if k != key and str(other.get("type", "")).lower() == "choice"
+                    and other.get("instructions") == q.get("instructions")]
+        elsewhere = not pick and kind == "choice" and any(
+            _option(ans, list(o.get("criteria") or {}), o.get("criteria")) for o in siblings)
+        if not pick and kind == "choice" and siblings and (elsewhere or NONE_OF.match(str(ans or "").strip())):
             # (only in rounds of one question: alone, a flat answer would make the tool act on the first option)
             # "none" where none is an option: no preference. Live: File Explorer's controls come in rounds (_r0, _r1, ...)
             # and the model said "option none" for the round without the New button: that one answer threw the whole
-            # request away (3/3), the rounds that had it included
+            # request away (3/3), the rounds that had it included. Naming another round's option is the same answer (live,
+            # bilbo 2026-11-27, held-out "make a new folder": "option 49" for _r0, whose options end before 49: 2 of 3 runs)
             out[key] = {"type": "choice", "choice": names[0], "probabilities": {o: round(1 / len(names), 4) for o in names},
                         "confidence": round(1 / len(names), 4)}
             continue
