@@ -29,7 +29,7 @@ from PIL import Image
 
 from . import hotkey as hotkeys
 from . import orb_art, orb_chat_art
-from .orb_art import settle
+from .orb_art import on_screen, settle
 from .orb_chat import ChatState
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -187,6 +187,24 @@ def windows_theme() -> str:
             return "light" if winreg.QueryValueEx(k, "AppsUseLightTheme")[0] else "dark"
     except OSError:
         return "dark"
+
+
+def monitor_areas() -> list[tuple[int, int, int, int]]:
+    """The work area (screen minus taskbar) of every monitor attached now."""
+    areas: list[tuple[int, int, int, int]] = []
+    proc = ctypes.WINFUNCTYPE(ctypes.c_int, wintypes.HANDLE, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
+
+    def one(mon, dc, rect, data):
+        mi = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+        if user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
+            r = mi.rcWork
+            areas.append((r.left, r.top, r.right, r.bottom))
+        return 1
+    try:
+        user32.EnumDisplayMonitors(None, None, proc(one), 0)
+    except OSError:
+        pass
+    return areas
 
 
 class _Placeholder:
@@ -388,8 +406,8 @@ class Orb:
         self._bubble = _Layer("JevhOrbBubble", hinst, quiet)
         self.hwnd = self._orb.hwnd
         w, h = self.size
-        if self.pos:
-            x, y = self.pos
+        if self.pos:   # (back on a screen if the one it was saved on has gone)
+            x, y = on_screen(int(self.pos[0]), int(self.pos[1]), w, h, monitor_areas())
         else:   # bottom right of the main screen
             left, top, right, bottom = work_area(0, 0)
             x, y = settle(right, bottom - h - 40, w, h, (left, top, right, bottom))
@@ -558,9 +576,19 @@ class Orb:
         if not self.visible:
             self._summoned = True
             self.visible = True
+            self._back_on_screen()
             self._paint()
             self._orb.show()
         self._open_bar()
+
+    def _back_on_screen(self) -> None:
+        """A monitor was unplugged while the orb sat on it: it comes back onto one that is there."""
+        x, y = self._orb.pos
+        w, h = self.size
+        nx, ny = on_screen(x, y, w, h, monitor_areas())
+        if (nx, ny) != (x, y):
+            self._move(nx, ny)
+            self.on_moved(nx, ny)
 
     def _register_hotkey(self, text: str) -> None:
         """(the windows' thread) Swap the global hotkey for `text` ("" none). Another app holding it: said in _hk."""
@@ -665,6 +693,7 @@ class Orb:
                 return
             if cmd[0] == "show" and not self.visible:
                 self.visible = True
+                self._back_on_screen()
                 self._paint()
                 self._orb.show()
                 if self.chat.bubble and self.chat.bubble_open:

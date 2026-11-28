@@ -52,6 +52,17 @@ def test_it_settles_against_the_nearer_side():
     assert x < MARGIN and y == 1040 - 100                               # left half, and back above the taskbar
 
 
+def test_an_orb_saved_on_a_monitor_that_is_gone_comes_back_onto_one_that_is_there():
+    from jevh.orb_art import on_screen
+    laptop = [(0, 0, 1920, 1032)]
+    assert on_screen(1780, 400, 150, 126, laptop) == (1780, 400)                    # on screen: left where it was
+    x, y = on_screen(7516, 432, 150, 126, laptop)                                  # saved beside a big monitor (live, 2026-11-28)
+    assert 1920 - 150 <= x + 75 <= 1920 and y == 432                                # the right edge of the laptop's screen
+    x, y = on_screen(-3000, 5000, 150, 126, [(0, 0, 1920, 1032), (1920, 0, 4480, 1400)])
+    assert x < 200 and y == 1032 - 126                                              # the nearer screen, above the taskbar
+    assert on_screen(5, 5, 150, 126, []) == (5, 5)                                  # (no screens known: as it was)
+
+
 def rules(k, q, s):
     if k == "persona":
         return choice_ans("daily_assistant", 0.9, q["criteria"])
