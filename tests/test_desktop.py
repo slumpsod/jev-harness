@@ -350,6 +350,19 @@ def test_do_fills_by_label_and_clicks_what_jev_picks():
     assert r["actions"][0].startswith("typed into text field 'Name'") and r["jev_calls"] >= 1
 
 
+def test_a_form_is_submitted_only_when_the_goal_says_so():
+    # live, bilbo 2026-11-27 (no Jev): "set the Country ... and select the Large size radio" set both, then clicked Submit,
+    # the worker model scoring Submit "wanted" 1.0. Here Jev calls Submit wanted every time too.
+    for goal in ("fill in the name", "fill in the name and don't submit it"):
+        s, ui, app = session(jev=jev_for("text field 'Name'", "button 'Submit'"))
+        r = s.do(goal, window="Lab", values={"Name": "Ana"})
+        assert app.fields["Name"] == "Ana" and "Submit" not in app.clicks, (goal, r, ui.log)
+    for goal in ("fill in the name and submit", "fill in the name, then press Submit", "post the name"):
+        s, ui, app = session(jev=jev_for("text field 'Name'", "button 'Submit'", done_when=lambda st: "Submit" in str(st)))
+        s.do(goal, window="Lab", values={"Name": "Ana"})
+        assert app.clicks == ["Submit"], (goal, ui.log)
+
+
 def test_do_stops_before_a_hard_to_undo_click_unless_the_goal_asks_for_it():
     s, ui, app = session(jev=jev_for("button 'Delete all'"))
     r = s.do("tidy up", window="Lab")

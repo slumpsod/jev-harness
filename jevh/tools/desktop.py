@@ -40,7 +40,8 @@ from pathlib import Path
 
 from jevh.decide import noul
 from jevh.tools._pick import choose, client_from_env, pick_passages, prefilter
-from jevh.tools.browser import QUOTED, SECRET, SET_TO, SUBMIT_WORDS, _same_text, _words, click_label, field_matches
+from jevh.tools.browser import (FORM_SEND, QUOTED, SECRET, SEND_GOAL, SET_TO, SUBMIT_WORDS, _same_text, _words, click_label,
+                                field_matches)
 
 ARTIFACTS = Path(os.environ.get("JEVH_ARTIFACTS", "artifacts"))
 TEXT_CHARS = 2000           # window text per decision; semif's latency grows with state size
@@ -90,6 +91,8 @@ REMOVE_GOAL = re.compile(r"^\s*(?:please\s+)?(?:remove|delete|close|dismiss|clea
 SET_CLAUSE = re.compile(r"\b(?:set|change|enter|type|put|write)\s+(?:the\s+|my\s+)?([A-Za-z][\w ]{1,28}?)\s+(?:to|as|=)\s+"
                         r"(\"[^\"]{1,80}\"|'[^']{1,80}'|\S+?)(?=\s*(?:[,;.](?:\s|$)|$|\s+and\b|\s+then\b))", re.I)   # (a dot inside a value stays: sam@fernmail.example)
 SEND_LIKE = re.compile(IRREVERSIBLE.pattern + r"|\b(save|submit|apply|confirm|book|order|check ?out)\b", re.I)   # a button that must not fire twice by mistake
+POST_GOAL = re.compile(r"\b(post|publish|reply)\b", re.I)   # goals that send, in words SUBMIT_WORDS lacks ("post it")
+NO_SEND = re.compile(r"\b(?:don'?t|do not|never|without|not)\s+(?:\w+\s+){0,2}?(?:submit|send|sav|post|confirm|apply)", re.I)
 REPEAT_GOAL = re.compile(r"\b(twice|again|times|each|every|all|both|two|three|four|five)\b", re.I)                # ... unless the goal asks for it
 
 
@@ -1115,6 +1118,12 @@ class Session:
             irreversible = res["irreversible"].noul >= 0.6 and not asked
         self.button_log.append({"goal": goal, "element": describe(target), **{k: round(res[k].noul, 3) for k in qs}})
         wanted = res["wanted"].noul >= WANTED_MIN
+        # a form is sent only when the goal says so, as in the browser tool (live, bilbo 2026-11-27, no Jev: "set the Country
+        # dropdown to Kenya and select the Large size radio" set both, then clicked Submit; the worker model scored Submit
+        # 1.0 "wanted" 5 of 5 replays, Laya 0.11). A goal that names the button still clicks it (do()'s `named`).
+        if FORM_SEND.search(label) and (NO_SEND.search(goal) or not (SUBMIT_WORDS.search(goal) or SEND_GOAL.search(goal)
+                                                                     or POST_GOAL.search(goal))):
+            wanted = False
         return irreversible, ("pending" not in qs or res["pending"].noul < 0.8), wanted
 
     def _pick_target(self, state, els, options, extra, pseudo=None):
