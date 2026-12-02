@@ -24,5 +24,6 @@ skills_allowed: [learned-*, nango-*, python-*, github-*, windows-system-admin, l
                  kanban-orchestrator, tailscale-funnel, webhook-subscriptions, touchdesigner-mcp,
                  cyberpunk-2077-modding, dlss5-game-injection, minecraft-modpack-server]
 tools: [project, web, browser, desktop, devices, nango]
+mcp: ["rea.*"]   # REA reverse-engineering MCP server (config.local.yaml)
 can_request: [front_end_designer, comfyui_manager]
-max_steps: 80
+max_steps: 300

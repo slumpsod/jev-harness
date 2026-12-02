@@ -11,7 +11,7 @@ measured yet: `evals/bench/deepseek_serve.py` was written for that and has not b
 | Model | DeepSeek-V4.1-Flash-1017 **GSQ-RCO Coder IQ2_XXS** (ISTA-DASLab). Pruned to 192 of 384 experts, 6 active per token, 40 layers. Experts are IQ1_M / IQ2_XXS / IQ2_XS (66 GB); the shards total 72 GB. Shard 6 is the 110 GB Engram IQ4_NL table, read from the SSD a row at a time. Vision through the BF16 mmproj. |
 | Engine | **tandem.cpp v0.4.0** (github.com/ewhacc/tandem.cpp, 2026-11-18): llama.cpp (base f5222f25) plus an expert cache. Experts used often stay on the GPUs; a miss is split between CPU and GPU. Built natively on Windows: `llama-bin/deepseek/build-tandem-windows.ps1`. |
 | Placement | Every layer on the GPUs (`-ngl 99`) except the experts. Experts for layers 29–31 go on the 4080 and 32–39 on the 3090; the rest stay in RAM behind the cache (`--moe-cache-mib auto --moe-cache-margin-mib 1500`, `LLAMA_MOE_UBATCH=2048`). About 21 GB of RAM stays free. |
-| Context | 131072, one slot, flash attention |
+| Context | 131072, one slot, flash attention. A **256K** choice (`deepseek-256k`, port 8087, `-c 262144`) is in Settings too: the model is trained to 1M (YaRN from 64K) and its KV cache is small (one KV head, compressed layers). The bigger window takes VRAM from the expert cache. **Not yet loaded or measured.** |
 | Where | `config.local.yaml`: provider `deepseek` (port 8085) with an `engine:` block, and `models.strong` pointing at it. The harness starts it when a call finds it down (`jevh/engine.py`). |
 | Request settings | DeepSeek's own: temperature 1.0, top_p 1.0. Thinking depth `chat_template_kwargs.reasoning_effort` (1–100 or low/medium/high/max). |
 

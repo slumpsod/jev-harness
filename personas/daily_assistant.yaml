@@ -17,4 +17,4 @@ skills_allowed: [daily-*, appointment-*, email-*, gmail-*, google-workspace*, gw
 tools: [web, browser, desktop, devices, nango, newsroom]
 mcp: ["*"]
 can_request: ["*"]
-max_steps: 80
+max_steps: 300
