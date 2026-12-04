@@ -32,6 +32,17 @@ def test_a_level_becomes_the_requests_reasoning_effort(level, extra):
     assert out.get("extra") == extra
 
 
+def test_a_providers_effort_map_renames_the_level():
+    prov = {"q4": {"type": "openai", "base_url": "http://127.0.0.1:8083/v1",
+                   "reasoning_effort_map": {"medium": "high", "high": "xhigh"}}}
+    block = {"provider": "q4", "model": "q"}
+    assert with_thinking(block, "medium", prov)["extra"] == {"reasoning_effort": "high"}
+    assert with_thinking(block, "high", prov)["extra"] == {"reasoning_effort": "xhigh"}
+    assert with_thinking(block, "low", prov)["extra"] == {"reasoning_effort": "low"}
+    assert with_thinking(block, "none", prov)["extra"] == {"reasoning_effort": "none",
+                                                           "chat_template_kwargs": {"enable_thinking": False}}
+
+
 def test_a_hosted_server_gets_no_local_only_field_and_a_claude_model_gets_its_effort():
     assert with_thinking({"provider": "hosted", "model": "o"}, "none", PROVIDERS)["extra"] == {"reasoning_effort": "none"}
     assert with_thinking({"provider": "claude", "model": "c"}, "low", PROVIDERS)["effort"] == "low"

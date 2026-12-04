@@ -551,7 +551,9 @@ def with_thinking(block: dict[str, Any], level: str, providers: dict[str, dict[s
     ctk = dict(extra.get("chat_template_kwargs") or {})
     if "reasoning_effort" in extra or "reasoning" in extra or "enable_thinking" in ctk or "reasoning_effort" in ctk:
         return block
-    extra["reasoning_effort"] = level
+    # A server whose template names its levels otherwise (Qwen4 on llama.cpp: off, low, high, xhigh, and a 400 for
+    # medium) gets them through the provider's `reasoning_effort_map`, e.g. {medium: high, high: xhigh}.
+    extra["reasoning_effort"] = str((prov.get("reasoning_effort_map") or {}).get(level, level))
     if level == "none" and _LOCAL_URL.match(str(prov.get("base_url", ""))):
         extra["chat_template_kwargs"] = {**ctk, "enable_thinking": False}   # (llama.cpp and LM Studio read this one)
     out["extra"] = extra

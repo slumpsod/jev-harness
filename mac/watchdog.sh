@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run every 5 minutes by launchd (ai.jevh.watchdog, mac/install_autostart.sh): checks that Strata, light Jev and the
-# dashboard answer, and restarts one that has not answered on 3 checks in a row (15 minutes: room for Strata's model load).
+# Run every 5 minutes by launchd (ai.jevh.watchdog, mac/install_autostart.sh): checks that the model server (Qwen4 on llama.cpp), light Jev and the
+# dashboard answer, and restarts one that has not answered on 3 checks in a row (15 minutes: room for the model load).
 # A crashed one launchd restarts by itself; this catches one that is running but stuck. Log: ~/.jevh/workspace/watchdog.log
 set -uo pipefail
 STATE="$HOME/.jevh/workspace/watchdog"
@@ -20,7 +20,7 @@ check() {   # label, url
     fi
   fi
 }
-check ai.jevh.strata http://127.0.0.1:8083/v1/models
+check ai.jevh.qwen4 http://127.0.0.1:8083/v1/models
 check ai.jevh.laya http://127.0.0.1:33004/health
 check ai.jevh.jev-adapter http://127.0.0.1:33001/health
 check ai.jevh.dashboard http://127.0.0.1:8740/
