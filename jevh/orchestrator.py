@@ -264,7 +264,9 @@ class Harness:
         self.memory = Memory(self.cfg.workspace / "memory")
         self.mcp = McpHub(self.cfg.mcp_servers)
         self.project: str | None = None             # the user's project folder, if one is open
-        self.learning = bool(self.cfg.raw.get("learning", True))
+        # JEVH_NO_LEARN=1: batch jobs (jev-design's pipelines) skip the after-turn facts/skill call, which cost
+        # ~4 min of thinking per job on Qwen4 and learns nothing worth keeping from a repeated job.
+        self.learning = bool(self.cfg.raw.get("learning", True)) and os.environ.get("JEVH_NO_LEARN") != "1"
         self.learn_sync = False                     # tests: learn inline instead of on a thread
         self.session = session or time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
         self.session_dir = self.cfg.workspace / "sessions" / self.session
