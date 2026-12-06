@@ -411,7 +411,7 @@ class Verifier:
         html = [Path(a) for a in artifacts if Path(a).suffix.lower() in (".html", ".htm") and Path(a).is_file()]
         if html and self.settings.get("render_html", True):
             for page in html:
-                probs, note = self._render(page)
+                probs, note = self._render(page, project)
                 v.problems += probs
                 v.checks[f"render {page.name}"] = note
         if project and changed:
@@ -509,29 +509,48 @@ class Verifier:
         if ext in (".html", ".htm"):
             # the page's own tags, not what its scripts build (live: href="${esc(m.url)}" in a template string was
             # reported as a missing file, twice, on a page that worked)
+            # (a copy in the artifact store: its neighbours are where it was made - live, a menu page saved with
+            # save_artifact was sent back for "app.js, style.css don't exist" while they sat beside the original)
+            from .page_server import origin_of
+            origin = origin_of(p) if self.settings.get("serve_pages", True) else None   # (off: the old check)
             markup = re.sub(r"(<script\b[^>]*>).*?(</script\s*>)", r"\1\2", text, flags=re.S | re.I)
             missing = sorted({ref for ref in re.findall(r'(?:src|href)\s*=\s*["\']([^"\'#?]+)', markup, re.I)
                               if not re.match(r"^(?:[a-z]+:|//|/|#)", ref, re.I) and "${" not in ref and "{{" not in ref
-                              and not (p.parent / ref).exists()})
+                              and not (p.parent / ref).exists() and not (origin and (origin.parent / ref).exists())})
             if missing:
                 problems.append(f"{p.name} links to files that don't exist next to it: {', '.join(missing[:6])}. "
                                 f"Save them as artifacts, or inline them.")
         return problems
 
-    def _render(self, page: Path) -> tuple[list[str], str]:
+    def _render(self, page: Path, project: str | None = None) -> tuple[list[str], str]:
+        """Open the page in a headless browser: script errors, a blank page, files it asks for that aren't there.
+        It is served over http on localhost (page_server.py), not opened from disk: from file://, module scripts,
+        fetch() and root-absolute paths fail on pages that work (live: every Jev Design film was "broken")."""
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:
             return [], "skipped: Playwright not installed"
+        from contextlib import nullcontext
+        from .page_server import PageServer
+        serve = bool(self.settings.get("serve_pages", True))
         errors: list[str] = []
         try:
-            with sync_playwright() as pw:
+            with sync_playwright() as pw, (PageServer(page, Path(project) if project else None) if serve
+                                           else nullcontext()) as server:
                 browser = pw.chromium.launch(headless=True)
                 ctx = browser.new_context(viewport={"width": 1280, "height": 900})
                 tab = ctx.new_page()
                 tab.on("pageerror", lambda e: errors.append(str(e).splitlines()[0][:200]))
-                tab.on("console", lambda m: errors.append(m.text[:200]) if m.type == "error" else None)
-                tab.goto(page.resolve().as_uri(), wait_until="load", timeout=15000)
+                # (a file that isn't there is named below from the server's own list: the console's "Failed to load
+                # resource: ... 404" doesn't say which file)
+                tab.on("console", lambda m: errors.append(m.text[:200])
+                       if m.type == "error" and not (server and m.text.startswith("Failed to load resource")) else None)
+                tab.goto(server.url if server else page.resolve().as_uri(), wait_until="load", timeout=15000)
+                if server:   # a module script's top-level await (fonts, data) can run past "load"
+                    try:
+                        tab.wait_for_load_state("networkidle", timeout=4000)
+                    except Exception:  # noqa: BLE001 - a page that keeps polling is still checked
+                        pass
                 tab.wait_for_timeout(600)
                 body = tab.evaluate("() => ({text: (document.body?.innerText || '').trim().length,"
                                     " media: document.querySelectorAll('img,canvas,svg,video').length})")
@@ -540,11 +559,19 @@ class Verifier:
             return [], f"skipped: {type(e).__name__}"
         problems = []
         errors = [e for e in errors if "favicon" not in e.lower()]
+        missing = sorted(set(server.resolver.missing)) if server else []
+        if missing:
+            problems.append(f"{page.name} asks for files that aren't there: {', '.join(missing[:6])}.")
         if errors:
             problems.append(f"{page.name} throws errors when opened in a browser: " + " | ".join(errors[:4]))
         if body["text"] < 20 and body["media"] == 0:
             problems.append(f"{page.name} renders as a blank page.")
-        return problems, "pass" if not problems else "fail"
+        note = "pass" if not problems else "fail"
+        if server and server.resolver.origin:
+            note += f" (from where it was made: {server.resolver.origin.parent.name})"
+        if server and server.resolver.assumed:   # what was guessed about where its root-absolute paths live
+            note += " (served " + ", ".join(f"{k} from {v}" for k, v in server.resolver.assumed.items()) + ")"
+        return problems, note
 
     # -- project -----------------------------------------------------------------------
     def _project_gate(self, project: str) -> tuple[list[str], str]:

@@ -276,7 +276,8 @@ interject:
 verify:
   enabled: true
   max_bounces: 2           # times a worker is sent back to fix problems; after that, accepted with a warning
-  render_html: true        # open HTML artifacts in a headless browser (script errors, blank page)
+  render_html: true        # open HTML artifacts in a headless browser (script errors, blank page, missing files)
+  serve_pages: true        # ... served on localhost, not opened from disk (file:// broke ES modules, fetch(), "/x" paths)
   check_answer: true       # Jev: does the answer hold up against the work log?
   review: true             # risky project changes (Jev's first pass) get a full review by the strong model
   review_tier: auto        # the reviewer: auto (Jev: strong if a mistake could be severe - access, secrets,

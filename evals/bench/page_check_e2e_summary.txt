@@ -1,0 +1,19 @@
+Page check, full turns on the live main model: old (file://) vs new (served)
+
+  film  old: delivered 2/2, sent back by the page check in 2/2, 'Not verified' 0/2, cut off 0, median 13.2 min, steps [33, 40]
+  film  new: delivered 2/2, sent back by the page check in 0/2, 'Not verified' 0/2, cut off 0, median 7.3 min, steps [21, 30]
+  menu  old: delivered 2/2, sent back by the page check in 2/2, 'Not verified' 0/2, cut off 0, median 15.3 min, steps [38, 42]
+  menu  new: delivered 2/2, sent back by the page check in 0/2, 'Not verified' 0/2, cut off 0, median 4.8 min, steps [11, 17]
+
+  film old r0: film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Acce
+  menu old r0: index.html throws errors when opened in a browser: Access to script at 'file:///C:/Users/me/Projects/jev-design/workspace/films/_page_check/menu__old__r0/app.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only  | Failed to load resource: net::ERR_FAILED
+  film old r1: film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Acce
+  menu old r1: index.html throws errors when opened in a browser: Failed to load resource: net::ERR_FILE_NOT_FOUND | Access to script at 'file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/e2e/menu__old__r1/ws/sessions/20261206-114841-b545/artifacts/app.js' from origin 'null' has been block
+  film old r0 render notes: render film.html: fail ; render film.html: fail
+  film new r0 render notes: render film.html: pass (from where it was made: film__new__r0) (served /motion/ from library, /film/ from the page's folder) ; render film.html: pass (from where it was made: film__new__r0) (served /motion/ from library, /film/ from the page's folder)
+  menu old r0 render notes: render index.html: fail ; render index.html: pass ; render index.html: pass
+  menu new r0 render notes: render index.html: pass ; render index.html: pass
+  film old r1 render notes: render film.html: fail ; render film.html: fail ; render film.html: pass
+  film new r1 render notes: render film.html: pass (from where it was made: film__new__r1) (served /motion/ from library, /film/ from the page's folder) ; render film.html: pass (from where it was made: film__new__r1) (served /motion/ from library, /film/ from the page's folder)
+  menu old r1 render notes: render index.html: fail ; render index.html: pass ; render index.html: pass
+  menu new r1 render notes: render index.html: pass (from where it was made: menu__new__r1) ; render index.html: pass (from where it was made: menu__new__r1)

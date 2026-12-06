@@ -23,7 +23,7 @@ sequenceDiagram
     V->>FS: exists, non-empty, image magic, .py compiles, .json parses,<br/>placeholders, missing local links
   end
   opt HTML artifacts and verify.render_html
-    V->>FS: open in headless Chromium: script errors, blank page
+    V->>FS: serve it on localhost (page_server.py, verify.serve_pages),<br/>open in headless Chromium: script errors, blank page, files it asks for that aren't there
   end
   opt worker changed project files
     V->>PT: verify.project_command or detected (npm test / pytest -q -x)
@@ -85,7 +85,16 @@ uncut evidence for grounding: everything the worker was shown, but not its own r
 | `.py` | compiles |
 | `.json` | parses |
 | `.html .htm .svg .md .txt .css .js .csv` | no placeholder text (lorem ipsum, TODO, `[Your Company]`, `{{ x }}`, example.com…); HTML visible text only |
-| `.html .htm` | no `src`/`href` to local files that don't exist; renders without script errors or a blank body (`_render`, `verify.py:307`) |
+| `.html .htm` | no `src`/`href` to local files that don't exist; served over http on localhost (`jevh/page_server.py`; `verify.serve_pages: false` opens it from disk as before), it renders without script errors or a blank body and asks for no file that isn't there (`_render`). A root-absolute path is looked for next to the page, in the folders above it up to the project, one folder inside those (a library served at `/`), and in the page's folder without its first part (a prefix mount); what was assumed is in the check's note |
+
+Measured 2026-12-06 (`evals/bench/page_check.py`, Qwen4 35B A3B on llama-server): on real pages in headless Chromium
+the old check (from disk, the copy alone) was right on 42/87 checks, the new one on 84/87. Old: every page that only
+works when served (Jev Design films, ES modules, fetch(), a site rooted above the page, copies in the artifact store)
+was "broken"; both catch every broken page (script error, blank, missing module / fetch / file, a film that throws).
+Both still call a page that adds its text 1.5 s after load blank (unchanged). Full turns (2 per case and arm): a film,
+old sent back by the page check 2/2, median 13.2 min, 33-40 steps; new 0/2, 7.3 min, 21-30 steps. A module + JSON
+menu page, old 2/2 sent back (one worker then embedded the data as a fallback to get past it), 15.3 min; new 0/2,
+4.8 min. Only 2 turns per arm: rates are rough.
 
 ## Risky project changes
 

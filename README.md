@@ -43,6 +43,7 @@ python evals/routing_cases.py --sweep   # live routing/collab accuracy + thresho
 python evals/skill_cases.py            # live skill-picking accuracy + sweep (--offline to re-sweep)
 python evals/skill_tier_cases.py       # tiers (jevh/tiers.py), old vs new on the same requests: home assignment, picks, moved-back skills and personas, 420 skills at once; --holdout, --offline, --stage real --real DIR (your own skills and requests), --stage e2e (full turns)
 python evals/bench/training_capture.py # training data (jevh/training.py), capture off vs on: masking, cost, whether answers change, small vs strong labels; --stage e2e for full turns, --holdout, --offline
+python evals/bench/page_check.py      # the final gate's page check, served on localhost (new) vs opened from disk (old): real Jev Design films, pages that only work when served, broken pages that must still fail (no model); --part e2e for full turns on the main model (a film, a module + JSON page); --holdout, --offline
 python evals/memory_cases.py           # live memory-gating accuracy + sweep
 python evals/tier_cases.py             # live fast/strong tier accuracy + sweep
 python evals/tool_cases.py             # live tool-guide picking accuracy + sweep
