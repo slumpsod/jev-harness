@@ -10,7 +10,7 @@ import pytest
 from jevh import settings as st
 from jevh.config import SETTINGS_FILE
 from jevh.jev import Jev
-from jevh.llm import OpenAICompat, thinking_level, with_thinking
+from jevh.llm import OpenAICompat, nearest_effort, thinking_level, with_thinking
 from jevh.orchestrator import Harness
 
 from conftest import FakeSystemOne, ScriptedLLM
@@ -26,7 +26,8 @@ PROVIDERS = {"strata": {"type": "openai", "base_url": "http://127.0.0.1:8083/v1"
     ("none", {"reasoning_effort": "none", "chat_template_kwargs": {"enable_thinking": False}}),
     ("low", {"reasoning_effort": "low"}),
     ("medium", {"reasoning_effort": "medium"}),
-    ("high", {"reasoning_effort": "high"})])
+    ("high", {"reasoning_effort": "high"}),
+    ("xhigh", {"reasoning_effort": "xhigh"})])
 def test_a_level_becomes_the_requests_reasoning_effort(level, extra):
     out = with_thinking({"provider": "strata", "model": "q"}, level, PROVIDERS)
     assert out.get("extra") == extra
@@ -36,6 +37,7 @@ def test_a_hosted_server_gets_no_local_only_field_and_a_claude_model_gets_its_ef
     assert with_thinking({"provider": "hosted", "model": "o"}, "none", PROVIDERS)["extra"] == {"reasoning_effort": "none"}
     assert with_thinking({"provider": "claude", "model": "c"}, "low", PROVIDERS)["effort"] == "low"
     assert with_thinking({"provider": "claude", "model": "c"}, "none", PROVIDERS)["thinking"] is False
+    assert with_thinking({"provider": "claude", "model": "c"}, "xhigh", PROVIDERS)["effort"] == "max"
 
 
 def test_a_models_own_setting_wins():
@@ -52,9 +54,10 @@ def test_an_unknown_level_is_auto():
 
 
 class Server:
-    """An OpenAI-style server on localhost that records each request body and answers "ok"."""
+    """An OpenAI-style server on localhost that records each request body and answers "ok". `levels`: the
+    reasoning_effort values it takes, refusing others the way llama.cpp does (Qwen4's template)."""
 
-    def __init__(self):
+    def __init__(self, levels=None):
         self.bodies = []
         me = self
 
@@ -64,6 +67,16 @@ class Server:
 
             def do_POST(self):  # noqa: N802
                 me.bodies.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                effort = me.bodies[-1].get("reasoning_effort")
+                if levels and effort and effort not in levels:
+                    msg = json.dumps({"error": {"code": 400, "type": "invalid_request_error", "message":
+                        f'reasoning_effort "{effort}" is not supported by the chat template, supported levels: {", ".join(levels)}'}}).encode()
+                    self.send_response(400)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(msg)))
+                    self.end_headers()
+                    self.wfile.write(msg)
+                    return
                 chunk = {"choices": [{"delta": {"content": "ok"}, "finish_reason": "stop"}]}
                 data = f"data: {json.dumps(chunk)}\n\ndata: [DONE]\n\n".encode()
                 self.send_response(200)
@@ -95,6 +108,28 @@ def test_a_turn_sends_the_level_and_a_quick_side_question_still_turns_thinking_o
         h.reload_settings()
         h.turn("hi again", force="daily_assistant")
         assert "reasoning_effort" not in srv.bodies[-1]
+    finally:
+        srv.srv.shutdown()
+
+
+def test_nearest_effort_steps_to_a_level_the_model_has():
+    assert nearest_effort("medium", ["low", "high", "xhigh"]) == "high"      # a tie goes up
+    assert nearest_effort("xhigh", ["none", "low", "medium", "high"]) == "high"
+    assert nearest_effort("none", ["low", "high", "xhigh", "off"]) == "off"
+    assert nearest_effort("medium", ["fast"]) is None and nearest_effort("bogus", ["low"]) is None
+
+
+def test_a_level_the_server_refuses_is_swapped_for_its_nearest_and_kept():
+    srv = Server(levels=["low", "high", "xhigh"])
+    try:
+        llm = OpenAICompat(srv.url, "q", extra={"reasoning_effort": "medium"})
+        assert llm.chat([{"role": "user", "content": "hi"}]).text == "ok"
+        assert [b["reasoning_effort"] for b in srv.bodies] == ["medium", "high"]
+        llm.chat([{"role": "user", "content": "again"}])                     # no second refusal: high is kept
+        assert srv.bodies[-1]["reasoning_effort"] == "high" and len(srv.bodies) == 3
+        llm = OpenAICompat(srv.url, "q", extra={"reasoning_effort": "xhigh"})
+        llm.chat([{"role": "user", "content": "hi"}])
+        assert srv.bodies[-1]["reasoning_effort"] == "xhigh" and len(srv.bodies) == 4
     finally:
         srv.srv.shutdown()
 
@@ -161,7 +196,7 @@ def test_the_chat_bar_has_a_thinking_picker_that_saves_at_once(dashboard, conf, 
         page.goto(dashboard)
         page.wait_for_selector(".hello")
         assert page.input_value("#thinking") == "auto"
-        assert page.eval_on_selector_all("#thinking option", "els => els.map(e => e.value)") ==             ["auto", "none", "low", "medium", "high"]
+        assert page.eval_on_selector_all("#thinking option", "els => els.map(e => e.value)") ==             ["auto", "none", "low", "medium", "high", "xhigh"]
         sent = []
         page.on("request", lambda r: sent.append(r.post_data) if r.method == "POST" and r.url.endswith("/api/config/thinking") else None)
         page.select_option("#thinking", "medium")                                  # no Save button: it is saved now
