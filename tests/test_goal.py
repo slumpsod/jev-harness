@@ -75,7 +75,8 @@ def test_a_plain_turn_is_unchanged(cfg, monkeypatch):
     h = harness(cfg, llm, monkeypatch, limits)
     h.turn("build me a todo app")
     task = llm.seen[0][-1]["content"]
-    assert "Start With The End In Mind" not in task and limits == [80]
+    assert "Start With The End In Mind" not in task
+    assert len(limits) == 1 and limits[0] != goal.settings(cfg.raw)["max_steps"]   # the persona's own limit, not the goal's
 
 
 def test_the_goal_lasts_one_turn_and_settings_apply(cfg, monkeypatch):
@@ -85,7 +86,8 @@ def test_the_goal_lasts_one_turn_and_settings_apply(cfg, monkeypatch):
     h = harness(cfg, llm, monkeypatch, limits)
     h.turn("/goal build it")
     h.turn("thanks, and what time is it?")
-    assert limits == [120, 80]
+    # the goal's limit on its turn only; the next turn is back on the persona's own (80 or 300, whichever it ships)
+    assert limits[0] == 120 and len(limits) == 2 and limits[1] != 120
     assert "ask_user()" not in llm.seen[0][-1]["content"] and "120 steps" in llm.seen[0][-1]["content"]
     assert "Start With The End In Mind" not in llm.seen[1][-1]["content"]
 

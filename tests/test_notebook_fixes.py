@@ -101,7 +101,9 @@ def _html_problems(tmp_path, html):
     from jevh.verify import Verifier
     p = tmp_path / "page.html"
     p.write_text(html, encoding="utf-8")
-    return [x for x in Verifier._file(Verifier.__new__(Verifier), p) if "links to files" in x]
+    v = Verifier.__new__(Verifier)
+    v.settings = {}          # (no __init__: the defaults, as with no `verify:` block in the config)
+    return [x for x in Verifier._file(v, p) if "links to files" in x]
 
 
 def test_a_link_a_script_builds_is_not_a_missing_file(tmp_path):
