@@ -520,8 +520,10 @@ def test_the_shipped_context_settings_work_together(cfg):
     assert next(cfg.workspace.rglob("history.md")).read_text(encoding="utf-8").count("## [#1]") == 1
     peak_estimate, _ = biggest({**shipped, "measure": False, "archive": False, "note_tail": False, "log_share": 0.0})
     # (24,517 with the estimate alone. The peak runs from 1.6% to 3.8% over the limit as the worker's guide grows by 1200 chars,
-    # a sawtooth with where a step ends, so a few hundred chars of guide must not fail this: measured 2026-11-02)
-    assert peak <= 16000 * 1.05 < 16000 * 1.3 < peak_estimate
+    # a sawtooth with where a step ends, so a few hundred chars of guide must not fail this: measured 2026-11-02.
+    # The prompt carries paths too: on GitHub's Windows runner, whose temp paths are longer, it peaked at 16,896, 5.6% over:
+    # measured 2026-12-07. The point is the gap to the estimate alone, still more than 20%.)
+    assert peak <= 16000 * 1.08 < 16000 * 1.3 < peak_estimate
 
 
 class _Killed(BaseException):
