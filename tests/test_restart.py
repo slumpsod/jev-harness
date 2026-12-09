@@ -94,7 +94,7 @@ def test_end_streams_ends_every_open_event_stream(cfg):
 
 
 def test_code_changed_outside_the_dashboard_needs_a_restart(cfg, repos, monkeypatch):
-    """`jevh update` in a terminal, or a git pull or merge, moves the code on disk too: the card offers Restart now."""
+    """`paragon update` in a terminal, or a git pull or merge, moves the code on disk too: the card offers Restart now."""
     user, _ = repos
     monkeypatch.setattr(update, "ROOT", user)
     client, _ = make_client(cfg)

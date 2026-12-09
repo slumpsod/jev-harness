@@ -261,7 +261,7 @@ def session_title(record: dict[str, Any]) -> str:
 
 # ---------------------------------------------------------------- the model's review
 
-PROMPT = """You are reviewing one session of an AI assistant harness (jev-harness: a router picks an assistant \
+PROMPT = """You are reviewing one session of an AI assistant harness (Paragon: a router picks an assistant \
 persona, the worker model acts by running Python in a REPL with tools, hands work to other personas, and \
 calls final() with its answer; a gate checks the answer before it goes out). The user flagged this session \
 for review and wrote the notes below about what they think went wrong. Read the whole session, find the \
@@ -509,7 +509,7 @@ def main(argv: list[str] | None = None) -> int:
     from .config import load_config
     from .failures import FailureLog
     from .memory import Memory
-    ap = argparse.ArgumentParser(prog="jevh review", description="Flag sessions for review.")
+    ap = argparse.ArgumentParser(prog="paragon review", description="Flag sessions for review.")
     ap.add_argument("--config")
     ap.add_argument("--status", choices=STATUSES)
     ap.add_argument("-n", type=int, default=30)

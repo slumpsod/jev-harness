@@ -1,6 +1,6 @@
 # 24 Tiers: what Jev reads first
 
-Status: built (`jevh/tiers.py`) and benched live on Laya, the CPU Jev. Not benched on semif. Off until `jevh assign` has run once.
+Status: built (`jevh/tiers.py`) and benched live on Laya, the CPU Jev. Not benched on semif. Off until `paragon assign` has run once.
 Numbers: see [Measured](#measured).
 
 The problem: every learned skill matched `learned-*` in every persona's `skills_allowed`, so routing first saved nothing.
@@ -46,15 +46,15 @@ draft. Ownership would hide it from every other persona, and a draft has no tool
 browser would be stuck with a persona that has none. A misfit whose draft does not go live stays in everyone's second tier.
 A skill a persona lists by its exact name is never a misfit.
 
-Not done on a turn: a stock skill or an old skill is only looked at by `jevh assign` (or `/assign`); a skill learned on a turn gets
+Not done on a turn: a stock skill or an old skill is only looked at by `paragon assign` (or `/assign`); a skill learned on a turn gets
 its home straight after that turn, in the learning thread.
 
 ## Commands
 
-    jevh assign --dry-run     # where each skill would go; writes nothing, drafts nothing, no worker model
-    jevh assign               # assign the ones not looked at yet, and draft personas for misfits
-    jevh assign --fresh       # look at them all again (after adding personas)
-    jevh assign --no-create   # misfits stay in the second tier
+    paragon assign --dry-run     # where each skill would go; writes nothing, drafts nothing, no worker model
+    paragon assign               # assign the ones not looked at yet, and draft personas for misfits
+    paragon assign --fresh       # look at them all again (after adding personas)
+    paragon assign --no-create   # misfits stay in the second tier
 
 In the CLI: `/assign [dry] [fresh]`, and `/tiers` shows what each persona reads first. `tiers.enabled: false` turns it all off.
 

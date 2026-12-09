@@ -245,7 +245,7 @@ class DeviceHub:
         known = self.accounts.device(ref)
         if known is not None:
             ago = f"last seen {time.strftime('%Y-%m-%d %H:%M', time.localtime(known.seen))}" if known.seen else "never connected"
-            raise DeviceError(f"{known.name} is offline ({ago}): the device app or `jevh device run` must be running on it")
+            raise DeviceError(f"{known.name} is offline ({ago}): the device app or `paragon device run` must be running on it")
         if self.here and ref.lower() == self.here.lower():
             raise DeviceError(f"{ref} is the hub itself: use the ordinary tools (project, browser, desktop, start_job) "
                               f"for this computer")
@@ -256,7 +256,7 @@ class DeviceHub:
              timeout: float = DEFAULT_TIMEOUT, cancel: threading.Event | None = None,
              on_host: Callable[..., Any] | None = None) -> Any:
         if self.loop is None:
-            raise DeviceError("devices need the dashboard (jevh dashboard / jevh app): it holds their connections")
+            raise DeviceError("devices need the dashboard (paragon dashboard / paragon app): it holds their connections")
         link = self.find(ref)
         if link.paused:
             raise DeviceError(f"{link.device.name} is paused by its user: ask them to resume it (tray icon) and try again")

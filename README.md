@@ -1,4 +1,4 @@
-# jev-harness
+# Paragon
 
 A lightweight multi-persona agent harness. A System One decision model (**Jev**: run locally with
 [`openjev/`](openjev/README.md), or hosted) is the gatekeeper for everything a worker model sees.
@@ -31,19 +31,19 @@ On a Mac, Linux, or with the hosted Jev instead of a local one: see [SETUP.md](S
 settings (models, Jev, paths) go in `config.local.yaml`, laid over `config.yaml` and ignored by git. The model and the web search
 engine can also be changed from the dashboard's **Settings** page (saved in `workspace/settings.yaml`, which wins over those files).
 
-The `jevh` command works from any folder once installed (see [the `jevh` command](#the-jevh-command)).
+The `paragon` command works from any folder once installed (see [the `paragon` command](#the-paragon-command)).
 
 ```bash
 openjev\start_semif.bat & openjev\start_systemone.bat   # the local Jev on :33003 + :33001 (openjev/README.md)
 jevh                                 # chat; /help for commands
-jevh dashboard                       # the dashboard (see Dashboard)
+paragon dashboard                       # the dashboard (see Dashboard)
 jevh --as fitness_coach -c "plan my week"   # one-shot, pinned persona
 python -m pytest -q                  # offline tests (fake Jev + scripted LLMs, a fake MCP server)
 python evals/routing_cases.py --sweep   # live routing/collab accuracy + threshold sweep
 python evals/skill_cases.py            # live skill-picking accuracy + sweep (--offline to re-sweep)
 python evals/skill_tier_cases.py       # tiers (jevh/tiers.py), old vs new on the same requests: home assignment, picks, moved-back skills and personas, 420 skills at once; --holdout, --offline, --stage real --real DIR (your own skills and requests), --stage e2e (full turns)
 python evals/bench/training_capture.py # training data (jevh/training.py), capture off vs on: masking, cost, whether answers change, small vs strong labels; --stage e2e for full turns, --holdout, --offline
-python evals/bench/page_check.py      # the final gate's page check, served on localhost (new) vs opened from disk (old): real Jev Design films, pages that only work when served, broken pages that must still fail (no model); --part e2e for full turns on the main model (a film, a module + JSON page); --holdout, --offline
+python evals/bench/page_check.py      # the final gate's page check, served on localhost (new) vs opened from disk (old): real Pantheon films, pages that only work when served, broken pages that must still fail (no model); --part e2e for full turns on the main model (a film, a module + JSON page); --holdout, --offline
 python evals/memory_cases.py           # live memory-gating accuracy + sweep
 python evals/tier_cases.py             # live fast/strong tier accuracy + sweep
 python evals/tool_cases.py             # live tool-guide picking accuracy + sweep
@@ -140,11 +140,11 @@ python evals/thinking_watch_cases.py   # when to pause a long think and test the
 #   workspace/evals/<jev backend>/ (outside git), never over the committed ones beside the eval; --out DIR (or
 #   JEVH_EVAL_OUT) picks the folder, and with --offline re-sweeps that folder (`--offline --out workspace/evals/semif`:
 #   your last run); --save-committed writes the committed files, for a run that should become the reference
-jevh failures                          # logged failures; `export out.jsonl` to study them
-jevh review                            # flagged sessions; `flag <session> "note"`, `run <id>` (a model's verdict)
-jevh cron                              # cron jobs (tasks done on a schedule): `add "name" "request" -s "weekdays at 8:30"`, `run`, `runs`, `pause`, `resume`, `rm`
-jevh newsroom                          # the Newsroom board (widgets that follow news and posts; ask in the chat to add one)
-jevh notebook                          # your notebook; `idea "..."`, `problem "..."`, `done <id>`, `-q words`
+paragon failures                          # logged failures; `export out.jsonl` to study them
+paragon review                            # flagged sessions; `flag <session> "note"`, `run <id>` (a model's verdict)
+paragon cron                              # cron jobs (tasks done on a schedule): `add "name" "request" -s "weekdays at 8:30"`, `run`, `runs`, `pause`, `resume`, `rm`
+paragon newsroom                          # the Newsroom board (widgets that follow news and posts; ask in the chat to add one)
+paragon notebook                          # your notebook; `idea "..."`, `problem "..."`, `done <id>`, `-q words`
 ```
 
 CLI commands: `/as <persona>`, `/auto`, `/tier auto|fast|strong`, `/project <path>` (or `--project`),
@@ -157,24 +157,24 @@ While a task runs, what you type is added to its prompt (see Talking to a runnin
 progress, which is answered on the side. `/queue <text>` holds a message for after, `/btw <question>` asks, `/stop`
 stops, `/steer <text>` always adds.
 
-## The `jevh` command
+## The `paragon` command
 
 | Command | Does |
 |---|---|
-| `jevh` | chat in the terminal (`jevh --help` for its options) |
-| `jevh dashboard` | the dashboard in your browser |
-| `jevh update` | update the harness from GitHub |
-| `jevh home` | where your own things are; `jevh home move` moves them out of the checkout |
-| `jevh failures`, `jevh review` | the failure log, flagged sessions |
-| `jevh notebook` | your notebook of ideas and problems |
-| `jevh newsroom` | the Newsroom board from a terminal: `kinds`, `add`, `refresh`, `notes`, `rm` (see [docs/newsroom.md](docs/newsroom.md)) |
-| `jevh cron` | cron jobs from a terminal: `add`, `run`, `runs`, `pause`, `resume`, `rm` (see [docs/architecture/23-cron.md](docs/architecture/23-cron.md)) |
-| `jevh context` | the context window each model is loaded with, and where the harness will condense its steps |
-| `jevh app` | the desktop app: the dashboard in a window, a tray icon, and while it is minimized a floating orb you click to chat; on another computer, it also lets the assistant use it (see [docs/devices.md](docs/devices.md)) |
-| `jevh users` | accounts that sign in to the dashboard from other devices: `add`, `list`, `password`, `remove` |
-| `jevh device` | let a hub's assistant use this computer: `pair <hub> <code>`, `run`, `status`, `pause`, `resume`, `activity`, `forget` |
+| `paragon` | chat in the terminal (`paragon --help` for its options) |
+| `paragon dashboard` | the dashboard in your browser |
+| `paragon update` | update the harness from GitHub |
+| `paragon home` | where your own things are; `paragon home move` moves them out of the checkout |
+| `paragon failures`, `paragon review` | the failure log, flagged sessions |
+| `paragon notebook` | your notebook of ideas and problems |
+| `paragon newsroom` | the Newsroom board from a terminal: `kinds`, `add`, `refresh`, `notes`, `rm` (see [docs/newsroom.md](docs/newsroom.md)) |
+| `paragon cron` | cron jobs from a terminal: `add`, `run`, `runs`, `pause`, `resume`, `rm` (see [docs/architecture/23-cron.md](docs/architecture/23-cron.md)) |
+| `paragon context` | the context window each model is loaded with, and where the harness will condense its steps |
+| `paragon app` | the desktop app: the dashboard in a window, a tray icon, and while it is minimized a floating orb you click to chat; on another computer, it also lets the assistant use it (see [docs/devices.md](docs/devices.md)) |
+| `paragon users` | accounts that sign in to the dashboard from other devices: `add`, `list`, `password`, `remove` |
+| `paragon device` | let a hub's assistant use this computer: `pair <hub> <code>`, `run`, `status`, `pause`, `resume`, `activity`, `forget` |
 
-`pip install -e .` inside the venv puts `jevh` on the PATH while that venv is active. To have it in every
+`pip install -e .` inside the venv puts `paragon` on the PATH while that venv is active. To have it in every
 terminal with no venv to activate, install it once with [pipx](https://pipx.pypa.io)
 (`brew install pipx` on a Mac, `py -m pip install --user pipx` on Windows, then `pipx ensurepath` and open a new terminal):
 
@@ -183,23 +183,23 @@ pipx install -e ".[web,browser]"       # from the repo folder; -e keeps it point
 pipx run --spec playwright playwright install chromium   # the browser tool's Chromium, if not installed yet
 ```
 
-Because it's editable, it always runs this folder's code: `jevh update` (or a `git pull`) updates the
+Because it's editable, it always runs this folder's code: `paragon update` (or a `git pull`) updates the
 global command too, and memory, logs and `config.local.yaml` stay in this folder whichever folder you start
 it from. Every command also still works as `python -m jevh.cli`, `python -m jevh.web` and so on.
 
 ## Updating
 
 ```bash
-jevh update            # or /update in the chat, or the Harness version card in the dashboard's Settings, Updates
-jevh update --check    # only list what's new on GitHub
-jevh update --test     # also run the test suite on the new version; undo the update if it fails
-jevh update --undo     # back to the version before the last update (/update undo, or "Undo update")
-jevh update --set-channel main     # every change as it lands, instead of stable (default: stable)
-jevh update --snapshots            # data snapshots taken before updates; --restore-data <name> puts one back
+paragon update            # or /update in the chat, or the Harness version card in the dashboard's Settings, Updates
+paragon update --check    # only list what's new on GitHub
+paragon update --test     # also run the test suite on the new version; undo the update if it fails
+paragon update --undo     # back to the version before the last update (/update undo, or "Undo update")
+paragon update --set-channel main     # every change as it lands, instead of stable (default: stable)
+paragon update --snapshots            # data snapshots taken before updates; --restore-data <name> puts one back
 ```
 
 **Channels.** Every push to `main` runs the tests on GitHub (`.github/workflows/stable.yml`); when
-they pass, the `stable` branch moves to that commit. `jevh update` follows `stable` by default, so a
+they pass, the `stable` branch moves to that commit. `paragon update` follows `stable` by default, so a
 commit that breaks the tests never reaches you. `--set-channel main` (or the channel menu in the
 dashboard) follows `main` instead; `--channel main` does it for one update.
 
@@ -224,12 +224,12 @@ An update either works or leaves everything as it was:
   the CLI starts and in the dashboard's Settings, Status) instead of stopping the harness.
 
 The fewer of your own things live in the checkout, the less an update has to work around: see
-[Your things, outside the checkout](docs/your-data.md) (`jevh home move` does the moving).
+[Your things, outside the checkout](docs/your-data.md) (`paragon home move` does the moving).
 
 Copies stay in git as `refs/jevh/pre-update` (the old version) and `refs/jevh/pre-update-edits` (your
 edits, `git stash apply refs/jevh/pre-update-edits`). Local commits that aren't on GitHub stop the update
 (`git pull` merges them). Restart the CLI or dashboard afterwards to load the new code: in the dashboard, **Restart now**
-in Settings, Updates does it (also after a `jevh update` or `git pull` made in a terminal). The dashboard won't update or
+in Settings, Updates does it (also after a `paragon update` or `git pull` made in a terminal). The dashboard won't update or
 restart during a turn.
 
 ## Adding things
@@ -320,8 +320,8 @@ Lessons from getting there (all handled in code now):
 ## Dashboard
 
 ```bash
-jevh dashboard                     # http://127.0.0.1:8740/ opens in your browser
-jevh dashboard --no-browser --port 8740 --model lmstudio:ornith-1.5-35b-a3b
+paragon dashboard                     # http://127.0.0.1:8740/ opens in your browser
+paragon dashboard --no-browser --port 8740 --model lmstudio:ornith-1.5-35b-a3b
 ```
 
 The chat is the whole screen. Everything else is one click away on the left rail. The **panels** (Inspector to
@@ -372,14 +372,14 @@ message shows in the turn with what became of it. On a phone the same box and th
 - It refuses POSTs from other origins, which blocks CSRF from websites you visit.
 - It serves files only from the workspace. HTML artifacts get a CSP sandbox, so a generated page can't reach the dashboard.
 
-**Your other computers, and signing in:** a computer that runs `jevh app` (or `jevh device run`) and is paired in the
+**Your other computers, and signing in:** a computer that runs `paragon app` (or `paragon device run`) and is paired in the
 **Devices** section of Settings becomes one the assistant can use: its files, a shell, its screen, its browser and its apps ("what's in
 the Downloads folder on my laptop?"). Making an account there replaces the per-launch link below with a sign-in that lasts.
 Verified live across two computers, the desktop tool on the other one included (the app's window not yet); see [docs/devices.md](docs/devices.md).
 
 **From your phone (Tailscale):** the dashboard stays bound to 127.0.0.1; `tailscale serve` is the way in, and it is
 tailnet-only (never `funnel`). Run `tailscale serve --bg --https=10000 http://127.0.0.1:8740`, then
-`jevh dashboard --no-browser --allow-host <this-machine>.<tailnet>.ts.net:10000`. It prints a link ending
+`paragon dashboard --no-browser --allow-host <this-machine>.<tailnet>.ts.net:10000`. It prints a link ending
 `?key=...`; open it once on the phone, which keeps a cookie. The page carries the API token, so the key is what
 stops other devices on your tailnet from fetching it. The key is new each launch, so keep the link private; opening a
 new launch's link replaces the cookie the phone kept from the last one.
@@ -400,7 +400,7 @@ task's work log, and the failures already logged. It lists the problems it found
 each bears on, the evidence) and says **failure** or **not a failure**; you can overrule it either way. A
 failure verdict is written to the failure log as `review_failure` (source `review`), so `jevh.refine` can
 work on it; overruling it with "not a failure" marks that row ignored. Flags and notes live in
-`workspace/reviews.db`; `jevh review` does the same from a terminal, for any session
+`workspace/reviews.db`; `paragon review` does the same from a terminal, for any session
 (`sessions` lists them).
 
 ### Newsroom
@@ -432,7 +432,7 @@ works), and press Ctrl+Enter. Entries can be marked done (a problem: solved), pi
 deleted, filtered by kind and searched. An entry remembers the session it was written in; for a problem
 that was really a session going wrong, **Flag session** sends it to the Review tab with the entry as the
 note. In the CLI: `/idea`, `/problem` and `/jot` write an entry, and `/notebook [ideas|problems|notes|done|all|words]`
-lists them (`/notebook done|reopen|pin|unpin|rm|show <id>`); `jevh notebook` does the same from a terminal.
+lists them (`/notebook done|reopen|pin|unpin|rm|show <id>`); `paragon notebook` does the same from a terminal.
 The notebook is only for you, so nothing in it reaches a worker or Jev. It lives in `workspace/notebook.db`.
 
 ## Fast tier: Jev picks the model per task
@@ -582,7 +582,7 @@ accepting. Compaction didn't fire in that run (about 5k tokens per step even wit
 The harness asks LM Studio what context length each model is loaded with (the value set in LM Studio's load settings,
 not the model's maximum) before every step, and condenses older steps once the prompt passes `context.compact_at` (80%)
 of it, keeping room for the reply (a quarter of the window for a model that thinks without limit). It used to be one number for every model, `limits.compact_tokens`. Change the context in
-LM Studio and the harness follows from the next step. `jevh context` shows what it sees:
+LM Studio and the harness follows from the next step. `paragon context` shows what it sees:
 
 ```
   qwen3.8-27b                        loaded with   100,096   supports   262,144   parallel 2
@@ -611,7 +611,7 @@ A model LM Studio has not loaded yet has no window until it does (`limits.compac
 
 A provider with an `engine:` block names the command that serves it. When a call finds the server down, the harness
 starts it, waits until `/health` answers, and leaves it running (a dashboard restart keeps a warm model). Two workers
-that find it down at once start it once. `jevh engine status | start | stop | restart [provider]`.
+that find it down at once start it once. `paragon engine status | start | stop | restart [provider]`.
 
 ```yaml
 providers:
@@ -806,8 +806,8 @@ missed pick costs one `help(name)`, not the capability. The Inspector shows the 
   model also filled and submitted the whole demoqa form and BlazeDemo's passenger details. Both miss
   play2048 (a canvas game) and Booking.com (its search button didn't take the chosen dates); every miss
   was reported as one, with where it stopped.
-- **devices**: the user's other computers, paired in the dashboard (Settings, Devices) and connected to it (`jevh app` or
-  `jevh device run` on each; guide: [docs/devices.md](docs/devices.md), architecture:
+- **devices**: the user's other computers, paired in the dashboard (Settings, Devices) and connected to it (`paragon app` or
+  `paragon device run` on each; guide: [docs/devices.md](docs/devices.md), architecture:
   [docs/architecture/22-devices.md](docs/architecture/22-devices.md)). `pc = devices.get("laptop")`, then `pc.files.*`
   (list, find, read, write, move, copy, delete to the device's trash, `fetch` here, `send` there), `pc.sh(cmd)`,
   `pc.screenshot()`, and `pc.browser.*` / `pc.desktop.*`: the browser and desktop tools running on that computer, with
@@ -995,7 +995,7 @@ false` turns it all off.
 ## Tiers: what Jev reads first
 
 So that the number of skills and personas does not slow every turn (`jevh/tiers.py`, design in
-`docs/architecture/24-tiers.md`). Run `jevh assign` once (`--dry-run` first to see it): Jev gives each skill a home persona, and a
+`docs/architecture/24-tiers.md`). Run `paragon assign` once (`--dry-run` first to see it): Jev gives each skill a home persona, and a
 persona is drafted for a skill that fits none. A persona then reads only its own skills that are in use. A skill or persona not used
 for a while (`tiers.skill_idle_days`, `persona_idle_days`) moves back a tier and comes forward when it is used again. Jev reads the
 second tier only where an entry shares a word with the request, and those entries compete in the same Choice as the first tier. Nothing
@@ -1007,7 +1007,7 @@ Measured live on Laya v6: on 40 real requests the skill step went from 3.6 calls
 
 Off by default, and nothing leaves your computer (`jevh/training.py`, design in `docs/architecture/25-training.md`). With
 `training.enabled` on, each decision is kept with who answered it and how the turn went. When the computer is idle, the strong model
-answers what the small one decided, and `jevh training export out.jsonl` writes the result in the shape the training code reads.
+answers what the small one decided, and `paragon training export out.jsonl` writes the result in the shape the training code reads.
 It keeps your requests word for word: keys and passwords are masked when written, and personal details when exported, but patterns
 can't find every name, so treat an export as private.
 
@@ -1074,7 +1074,7 @@ gone. Rows have a triage `status` (open / reviewed / fixed / ignored) and a note
 
 Where you see them: new failures show in the CLI and the dashboard's activity feed as they happen;
 `/failures [n|kind]` in the CLI; `GET /api/failures` and `POST /api/failures/status` on the dashboard
-server; and `jevh failures` (list, `--kind`, `export out.jsonl`, `status <id> fixed "note"`, and
+server; and `paragon failures` (list, `--kind`, `export out.jsonl`, `status <id> fixed "note"`, and
 `add <kind> "<summary>" --workdir <task folder>` for a failure no detector caught: it reads the request,
 persona, work log and answer from the task's checkpoint).
 

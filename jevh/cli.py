@@ -1,19 +1,19 @@
-"""Terminal chat for the harness, and the `jevh` command.
+"""Terminal chat for the harness, and the `paragon` command.
 
     jevh [--as persona] [--project path] [--watch] [--verbose] [--config path]   # chat
-    jevh dashboard [--port 8740] [--no-browser]    # the dashboard (python -m jevh.web)
-    jevh update [--check]                          # update from GitHub (python -m jevh.update)
-    jevh failures | jevh review                    # the failure log, flagged sessions
-    jevh skills consolidate [--apply] | jevh skills unmerge <name>  # merge skills that are one job (jevh/consolidate.py)
-    jevh notebook                                  # your notebook of ideas and problems
-    jevh newsroom                                  # the Newsroom: widgets that follow news and posts (docs/newsroom.md)
-    jevh cron                                      # cron jobs: tasks done on a schedule (docs/architecture/23-cron.md)
-    jevh home [move]                               # move your own things out of the checkout
-    jevh app                                       # the desktop app: the dashboard in a window, a tray icon (docs/devices.md)
-    jevh users add|list|password|remove            # accounts that sign in to the dashboard from other devices
-    jevh device pair|run|status|pause|resume       # let a hub's assistant use this computer (docs/devices.md)
+    paragon dashboard [--port 8740] [--no-browser]    # the dashboard (python -m jevh.web)
+    paragon update [--check]                          # update from GitHub (python -m jevh.update)
+    paragon failures | paragon review                    # the failure log, flagged sessions
+    paragon skills consolidate [--apply] | paragon skills unmerge <name>  # merge skills that are one job (jevh/consolidate.py)
+    paragon notebook                                  # your notebook of ideas and problems
+    paragon newsroom                                  # the Newsroom: widgets that follow news and posts (docs/newsroom.md)
+    paragon cron                                      # cron jobs: tasks done on a schedule (docs/architecture/23-cron.md)
+    paragon home [move]                               # move your own things out of the checkout
+    paragon app                                       # the desktop app: the dashboard in a window, a tray icon (docs/devices.md)
+    paragon users add|list|password|remove            # accounts that sign in to the dashboard from other devices
+    paragon device pair|run|status|pause|resume       # let a hub's assistant use this computer (docs/devices.md)
 
-(`python -m jevh.cli` works the same as `jevh` without installing it.)
+(`python -m jevh.cli` works the same as `paragon` without installing it.)
 
 Ctrl-C during a turn stops it (model, running code, hand-offs); a worker's question is
 asked right here in the terminal. What you type while a task runs is added to its prompt (jevh/interject.py);
@@ -27,7 +27,7 @@ from the end and each step is tested, with up to 600 steps (goal.max_steps). Ben
 /enhance [on|off] turns the prompt enhancer on for the session (jevh/enhance.py): before the worker starts, the
 model that will do the task takes one look at your message - clear messages go to it untouched, a vague one is
 rewritten from what the conversation already says, and a request that could be two different things is asked about
-first. `*` before a message skips the look once. What you typed stays what the turn records. `jevh --enhance` starts
+first. `*` before a message skips the look once. What you typed stays what the turn records. `paragon --enhance` starts
 the session with it on (not saved); /enhance on|off is saved (settings.yaml) for the next session too.
 
 Commands: /as <persona> (pin), /auto (let Jev route), /tier auto|fast|strong, /enhance [on|off],
@@ -387,7 +387,7 @@ def tier_lines(h) -> list[str]:
 
 def read_answer(q: dict, console) -> str:
     """The reply typed at the terminal for a question (hidden when it is a secret one), or "(no answer)" when nobody
-    is at the terminal: `jevh -c` started by a script has no terminal, and the EOF there must not kill the turn."""
+    is at the terminal: `paragon -c` started by a script has no terminal, and the EOF there must not kill the turn."""
     try:
         reply = getpass.getpass("answer (hidden) › ") if q.get("secret") else input("answer › ")
     except EOFError:
@@ -397,8 +397,8 @@ def read_answer(q: dict, console) -> str:
 
 
 def assign_main(argv: list[str]) -> int:
-    """`jevh assign [--dry-run] [--fresh] [--no-create]`: give every skill its home persona."""
-    ap = argparse.ArgumentParser(prog="jevh assign", description=assign_main.__doc__)
+    """`paragon assign [--dry-run] [--fresh] [--no-create]`: give every skill its home persona."""
+    ap = argparse.ArgumentParser(prog="paragon assign", description=assign_main.__doc__)
     ap.add_argument("--dry-run", action="store_true", help="say where each would go; write nothing and draft no persona")
     ap.add_argument("--fresh", action="store_true", help="look at every skill again, not just the new ones")
     ap.add_argument("--no-create", action="store_true", help="leave a skill that fits nothing in the second tier, no new persona")
@@ -451,7 +451,7 @@ def main(argv: list[str] | None = None) -> int | None:
     argv = sys.argv[1:] if argv is None else argv
     if argv and (sub := subcommand(argv[0])):
         return sub(argv[1:])
-    ap = argparse.ArgumentParser(prog="jevh", epilog="other commands: jevh dashboard | app | users | device | update | home | failures | review | skills | context | engine "
+    ap = argparse.ArgumentParser(prog="paragon", epilog="other commands: paragon dashboard | app | users | device | update | home | failures | review | skills | context | engine "
                                                       "(each takes --help)")
     ap.add_argument("--config")
     ap.add_argument("--as", dest="pin", help="pin a persona (skip routing)")
@@ -465,7 +465,7 @@ def main(argv: list[str] | None = None) -> int | None:
     ap.add_argument("--enhance", nargs="?", const="on", default=None, choices=["on", "off"], metavar="on|off",
                     help="the prompt enhancer (jevh/enhance.py): the task's model takes one look at your message "
                          "before the worker starts. This run only: /enhance on|off saves it for the next session")
-    ap.add_argument("--update", action="store_true", help="same as: jevh update")
+    ap.add_argument("--update", action="store_true", help="same as: paragon update")
     a = ap.parse_args(argv)
     if a.update:
         return update.main([])
@@ -550,7 +550,7 @@ def main(argv: list[str] | None = None) -> int | None:
         h.wait_learning()
         return
 
-    console.print(f"[bold]jev harness[/] · session {h.session} · personas: {', '.join(h.personas)}"
+    console.print(f"[bold]Paragon[/] · session {h.session} · personas: {', '.join(h.personas)}"
                   f" · skills: {len(h.roster)}  [dim](/help for commands)[/]")
     show_problems(h)
     while True:

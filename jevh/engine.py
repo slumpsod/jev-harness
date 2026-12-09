@@ -2,7 +2,7 @@
 
 A local model that takes the whole machine (DeepSeek V4.1 Flash on both GPUs and most of the RAM) should not need a
 separate launcher, keeper or terminal window. With an `engine:` block on its provider, the harness starts the server
-when a call finds it down, waits until it answers, and records what it started so `jevh engine stop` can end it:
+when a call finds it down, waits until it answers, and records what it started so `paragon engine stop` can end it:
 
     providers:
       deepseek:
@@ -27,13 +27,13 @@ when a call finds it down, waits until it answers, and records what it started s
                                                # launcher that keeps the server in its own job (default: kill the tree)
 
 The server runs detached: a dashboard restart leaves a warm model in place. Its pid and command are kept in
-<workspace>/engines/<provider>.json (`jevh engine status`). Starting is serialized per provider across processes
+<workspace>/engines/<provider>.json (`paragon engine status`). Starting is serialized per provider across processes
 (a lock file), so two workers that find the server down at once start it once.
 
-    jevh engine status [provider]      what each managed engine is doing
-    jevh engine start  [provider]      start it now (and wait until it answers)
-    jevh engine stop   [provider]      end it (only a process this harness started)
-    jevh engine restart [provider]
+    paragon engine status [provider]      what each managed engine is doing
+    paragon engine start  [provider]      start it now (and wait until it answers)
+    paragon engine stop   [provider]      end it (only a process this harness started)
+    paragon engine restart [provider]
 """
 from __future__ import annotations
 
@@ -372,11 +372,11 @@ def statuses(providers: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-# -- jevh engine ----------------------------------------------------------------------------------------------------
+# -- paragon engine ----------------------------------------------------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> int:
     from .config import load_config
-    ap = argparse.ArgumentParser(prog="jevh engine", description="model servers the harness starts itself (a provider's engine: block)")
+    ap = argparse.ArgumentParser(prog="paragon engine", description="model servers the harness starts itself (a provider's engine: block)")
     ap.add_argument("action", choices=["status", "start", "stop", "restart"], nargs="?", default="status")
     ap.add_argument("provider", nargs="?", help="default: every provider with an engine block")
     ap.add_argument("--config")

@@ -16,9 +16,9 @@ measured yet: `evals/bench/deepseek_serve.py` was written for that and has not b
 | Request settings | DeepSeek's own: temperature 1.0, top_p 1.0. Thinking depth `chat_template_kwargs.reasoning_effort` (1–100 or low/medium/high/max). |
 
 ```
-jevh engine status            # running? pid, command, how long it took to load
-jevh engine stop deepseek     # frees both GPUs and ~45 GB of RAM
-jevh engine start deepseek    # or just use the harness: the first call starts it (about 20 s warm, minutes cold)
+paragon engine status            # running? pid, command, how long it took to load
+paragon engine stop deepseek     # frees both GPUs and ~45 GB of RAM
+paragon engine start deepseek    # or just use the harness: the first call starts it (about 20 s warm, minutes cold)
 ```
 
 **Swapping with the Qwen coder:** in the dashboard, go to Settings > Model, pick

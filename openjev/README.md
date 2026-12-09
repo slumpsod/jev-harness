@@ -1,11 +1,11 @@
 # The local Jev
 
-jev-harness asks every decision (which assistant, which skills, memory, tools, the final() checks...) of **Jev**, a
+Paragon asks every decision (which assistant, which skills, memory, tools, the final() checks...) of **Jev**, a
 System One decision model: typed yes/no, choice and score answers with probabilities. Run it on your own GPU with the
 two small servers in this folder, or use the hosted Jev instead (SETUP.md).
 
 ```
-jev-harness ──POST /v1/systemone──► systemone.py (:33001) ──► semif_bridge.py (:33003) ──► Qwen3.5-4B on your GPU
+Paragon ──POST /v1/systemone──► systemone.py (:33001) ──► semif_bridge.py (:33003) ──► Qwen3.5-4B on your GPU
               config.yaml jev.url    the adapter               the model (SemIf direct readout)
 ```
 
@@ -120,7 +120,7 @@ collaborators: 90-97% agreement) and weak on the reasoning-heavy checks (rules, 
 checks: 40-80%).
 
 ```
-jev-harness ──► systemone.py (:33001) ──"model": "laya"──► laya_bridge.py (:33004) ──► the Laya checkpoint (GPU or CPU)
+Paragon ──► systemone.py (:33001) ──"model": "laya"──► laya_bridge.py (:33004) ──► the Laya checkpoint (GPU or CPU)
                                        └─"model": "semif"─► semif_bridge.py (:33003)
 ```
 

@@ -1,4 +1,4 @@
-"""The notebook: entries and their states, search, the `jevh notebook` command and the chat commands."""
+"""The notebook: entries and their states, search, the `paragon notebook` command and the chat commands."""
 import pytest
 
 from jevh.cli import notebook_chat

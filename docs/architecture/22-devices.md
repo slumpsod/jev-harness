@@ -3,10 +3,10 @@
 Other computers the worker can use (files, a shell, the screen, the browser and desktop tools), connected to the
 dashboard, and the accounts that sign in to it from anywhere on the tailnet. User guide: [../devices.md](../devices.md).
 
-Files: `jevh/accounts.py` (accounts, sign-in sessions, devices, pairing codes; `jevh users`), `jevh/devices/hub.py` (the
-connections, a worker's call), `jevh/devices/agent.py` (the device's side; `jevh device`), `jevh/devices/ops.py` (what a
+Files: `jevh/accounts.py` (accounts, sign-in sessions, devices, pairing codes; `paragon users`), `jevh/devices/hub.py` (the
+connections, a worker's call), `jevh/devices/agent.py` (the device's side; `paragon device`), `jevh/devices/ops.py` (what a
 device does), `jevh/devices/wire.py` (the messages, files inside them), `jevh/tools/devices.py` (the worker's tool),
-`jevh/app.py` (`jevh app`: window, tray, agent), `jevh/web/server.py` (the guard, `/login`, `/auth/*`, `/api/devices*`,
+`jevh/app.py` (`paragon app`: window, tray, agent), `jevh/web/server.py` (the guard, `/login`, `/auth/*`, `/api/devices*`,
 the WebSocket), `jevh/web/static/login.html`, the Devices section of the Settings page in `index.html`. Tests: `tests/test_devices.py`. Live:
 `evals/devices_cases.py` (Jev's tool pick), `evals/bench/devices.py` (full turns).
 
@@ -97,7 +97,7 @@ worker answered "Which one is DESKTOP-AUIDSM2?". With no device online `_devices
   command there is killed. A browser or desktop step in progress finishes its current action. The call returns
   `Cancelled` at once.
 - **One app per device process.** The agent sets `JEVH_JEV_URL` for its whole process, so it must not run inside a hub
-  process: its workers would inherit it. The bench runs its device as its own `jevh device run` process for this
+  process: its workers would inherit it. The bench runs its device as its own `paragon device run` process for this
   reason.
 - **The device folder is not `~/.jevh`.** Once `~/.jevh` exists the harness reads personas and skills from it and writes
   learned skills there. A device creating it would change how a hub on the same machine behaves. Device state is in

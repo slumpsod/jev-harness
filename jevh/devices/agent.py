@@ -1,8 +1,8 @@
 """The device agent: this computer, signed in to a hub, doing what the hub's assistant asks (jevh/devices/ops.py).
 
-    jevh device pair https://<hub>.<tailnet>.ts.net:10000 ABCD-EFGH [--name laptop]
-    jevh device run                      # stays connected (the desktop app runs this for you)
-    jevh device status | pause | resume | forget
+    paragon device pair https://<hub>.<tailnet>.ts.net:10000 ABCD-EFGH [--name laptop]
+    paragon device run                      # stays connected (the desktop app runs this for you)
+    paragon device status | pause | resume | forget
 
 One connection, made by the device, out to the hub (wss through `tailscale serve`): nothing listens on this computer
 except a proxy on 127.0.0.1 that hands the browser and desktop tools' Jev questions to the hub (Jev runs beside the hub's
@@ -10,7 +10,7 @@ models, not here). The device's key is in <device home>/device.json, readable by
 and revoking the device in the dashboard ends it on the hub's side.
 
 Every call is written to <device home>/activity.jsonl (what was asked, never a password), and `on_activity` lets the
-desktop app show it. Paused (tray icon, `jevh device pause`, or `paused` in device.json), every call is refused.
+desktop app show it. Paused (tray icon, `paragon device pause`, or `paused` in device.json), every call is refused.
 """
 from __future__ import annotations
 
@@ -132,7 +132,7 @@ class Agent:
         self.hook_main = hook_main   # route the desktop tool's ask_user through __main__._call (False in tests)
         self.conf = conf or load_conf()
         if not self.conf.get("key"):
-            raise RuntimeError("this device is not paired: run `jevh device pair <hub> <code>` (the code comes from "
+            raise RuntimeError("this device is not paired: run `paragon device pair <hub> <code>` (the code comes from "
                                "Settings, Devices in the dashboard)")
         self.ops = ops or Ops()
         self.ops.paused = bool(self.conf.get("paused"))
@@ -377,7 +377,7 @@ class Agent:
                 pass
 
     def _reread_conf(self) -> None:
-        """`jevh device pause` from another terminal edits device.json: follow it."""
+        """`paragon device pause` from another terminal edits device.json: follow it."""
         try:
             m = conf_path().stat().st_mtime
         except OSError:
@@ -442,10 +442,10 @@ def recent_activity(n: int = 200) -> list[dict]:
     return out
 
 
-# ---------------------------------------------------------------------- jevh device ...
+# ---------------------------------------------------------------------- paragon device ...
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(prog="jevh device", description="Let a hub's assistant use this computer.")
+    ap = argparse.ArgumentParser(prog="paragon device", description="Let a hub's assistant use this computer.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("pair", help="pair this computer with a hub, using a code from its dashboard (Settings, Devices)")
     p.add_argument("hub", help="the hub's address, e.g. https://desktop.tailnet.ts.net:10000")
@@ -461,7 +461,7 @@ def main(argv: list[str] | None = None) -> None:
     conf = load_conf()
     if a.cmd == "pair":
         conf = pair(a.hub, a.code, a.name)
-        print(f"Paired as {conf['name']} with {conf['hub']}. Run `jevh device run` (or `jevh app`) to connect.")
+        print(f"Paired as {conf['name']} with {conf['hub']}. Run `paragon device run` (or `paragon app`) to connect.")
     elif a.cmd == "status":
         if not conf.get("key"):
             print("Not paired.")

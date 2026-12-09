@@ -1,6 +1,6 @@
 # The dashboard's look
 
-`jevh dashboard` is one page, `jevh/web/static/index.html`: markup, styles and script together. This page covers
+`paragon dashboard` is one page, `jevh/web/static/index.html`: markup, styles and script together. This page covers
 how it is laid out, what you can change from the browser, and how to add a theme for everyone. (What each panel shows is in
 the [README](../README.md#dashboard).)
 
@@ -32,7 +32,7 @@ Each run is a turn of its own in a new session, so it never touches the chat; **
 why it failed) with **Open in chat** to carry on that session. **Run now** runs it at once without moving its schedule; **Stop** ends a run. A
 finished run shows a toast and puts a count on the rail's clock until you open the job's runs. Jobs only run while the dashboard is open; one
 whose time passed while it was closed (or while you were mid-turn for more than 10 minutes) is listed as *missed*, not run late. How it works:
-[architecture/23-cron.md](architecture/23-cron.md). The same from a terminal: `jevh cron`.
+[architecture/23-cron.md](architecture/23-cron.md). The same from a terminal: `paragon cron`.
 
 ## The chat bar
 
@@ -116,7 +116,7 @@ the top on a phone; the arrow keys move between them) are:
 | Models and search | the choices below |
 | Devices | your other computers the assistant can use (pair one with a code, rename it, remove it), and signing in: accounts, invite links, passwords. In the desktop app on another computer, a "This computer" card. See [devices.md](devices.md). |
 | Status | each model server (LM Studio, a llama.cpp server), the Jev adapter and backend, ComfyUI, the GPUs, add-ons that were skipped, and LM Studio's model swaps. The three dots at the top of the chat show the same at a glance and open this section. |
-| Updates | the harness version on disk, the update channel, new commits on GitHub, **Update now** and **Undo update**. A count on the Settings icon (and on this section) says how many commits are new. Once the code on disk is not what is running (an update or undo here, or `jevh update`, a `git pull` or a merge in a terminal), **Restart now** starts the harness again on it: see below. |
+| Updates | the harness version on disk, the update channel, new commits on GitHub, **Update now** and **Undo update**. A count on the Settings icon (and on this section) says how many commits are new. Once the code on disk is not what is running (an update or undo here, or `paragon update`, a `git pull` or a merge in a terminal), **Restart now** starts the harness again on it: see below. |
 
 Settings opens on the section it was last on. **Models and search** holds the few choices that are easy to get wrong in YAML.
 Appearance is about this screen and stays in your browser; these belong to the harness, so they are saved on this machine and
@@ -149,7 +149,7 @@ same command line again, in the same folder with the same environment. The page 
 turn can start once it has begun.
 
 - In the **desktop app** the whole app restarts: its window closes and opens again (in the tray if that is where it was).
-- **`jevh dashboard` in a terminal** comes back in a new console window (Windows). Started hidden, or on Linux or macOS, it
+- **`paragon dashboard` in a terminal** comes back in a new console window (Windows). Started hidden, or on Linux or macOS, it
   comes back in the background, its output in `workspace/restart-output.log` (the last restart's). `workspace/restart.log`
   says what each restart did and how long the old process took to exit: usually under a second, longer while a request is
   still running (the Status section's probes can take 15 s), since the server finishes what it is doing first.

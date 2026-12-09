@@ -1,4 +1,4 @@
-# Setting up jev-harness on a Mac (hosted Jev + LM Studio)
+# Setting up Paragon on a Mac (hosted Jev + LM Studio)
 
 This gets the harness running on macOS (Apple Silicon) with:
 - **Jev** (every routing/gating decision, and the browser tool's clicks) on the hosted Typesafe API, so
@@ -25,8 +25,8 @@ pip install -e ".[web,browser,desktop,dev]"   # (desktop: the tool that operates
 python -m playwright install chromium
 ```
 
-This gives you the `jevh` command while the venv is active. To use `jevh` from any terminal without
-activating anything, also install it with pipx: see [the `jevh` command](README.md#the-jevh-command).
+This gives you the `paragon` command while the venv is active. To use `paragon` from any terminal without
+activating anything, also install it with pipx: see [the `paragon` command](README.md#the-paragon-command).
 
 ## 3. LM Studio
 
@@ -57,12 +57,12 @@ export TYPESAFE_API_KEY="your-key-here"
 
 ```bash
 python -m pytest -q                               # offline tests (no models needed), about a minute or two
-jevh -c "what's 17 * 23? use code"   # one real turn: Jev + your LM Studio model
+paragon -c "what's 17 * 23? use code"   # one real turn: Jev + your LM Studio model
 jevh                                # chat in the terminal
-jevh dashboard                      # the dashboard: http://127.0.0.1:8740/
+paragon dashboard                      # the dashboard: http://127.0.0.1:8740/
 ```
 
-Browser check: `jevh -c "open news.ycombinator.com in the browser and tell me the top story"`.
+Browser check: `paragon -c "open news.ycombinator.com in the browser and tell me the top story"`.
 To watch the browser work, type `/watch` in the CLI chat (or tick "Watch browser" in the dashboard).
 
 ## Connected accounts (Nango)
@@ -140,7 +140,7 @@ Sheets), once for all of them:
 5. In Nango's dashboard, **Integrations > Set up** the app (key e.g. `google-mail`) with that ID, secret and
    scopes (e.g. `https://www.googleapis.com/auth/gmail.readonly`), then **Connections > Add** and sign in.
 
-Check: `jevh -c "what's on my calendar tomorrow?"`.
+Check: `paragon -c "what's on my calendar tomorrow?"`.
 
 ## Good to know
 

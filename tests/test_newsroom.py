@@ -630,7 +630,7 @@ def test_asking_in_the_chat_puts_a_widget_on_the_board(cfg, feed, monkeypatch):
     assert w["title"] == "Wire" and w["alert"]["keywords"] == ["earnings", "guidance"] and len(room.items(w["id"])) == 2
 
 
-# ---------------------------------------------------------------- jevh newsroom
+# ---------------------------------------------------------------- paragon newsroom
 
 def test_the_command_line_adds_looks_lists_and_removes(cfg, feed, monkeypatch, capsys):
     from jevh import cli

@@ -89,7 +89,7 @@ browser.goto(step["url"])
   credentials, 2-step codes or card details.
 - Google says "This browser or app may not be secure" or blocks the sign-in: STOP. Don't retry or work around
   it. Say so, and carry on by hand with `nango.open_page(url)` in their own browser.
-- One outcome per `browser.do("...", values={"App name": "Jev harness"})`, then check with `browser.read()`.
+- One outcome per `browser.do("...", values={"App name": "Paragon"})`, then check with `browser.read()`.
   Redirect URI: exactly `g["callback_url"]`. A billing, card or paid-plan page: stop and tell the user (none of
   this costs money).
 - The ID and secret show once the client is created: `print(nango.setup("google-mail", access="read",

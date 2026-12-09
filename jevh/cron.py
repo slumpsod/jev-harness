@@ -16,13 +16,13 @@ The dashboard's `Runner` checks every `tick` seconds. A job whose time has come 
 models serve one task well, not several). It waits while a turn of yours is running, as long as `grace_minutes`; past that
 the run is recorded as MISSED and not made up later (a job due every morning that finds the dashboard off at 8:30 should
 not run at noon). Two dashboards on one workspace do not both run a job: whoever moves `next_run` on gets the run.
-Without a dashboard running nothing runs; `jevh cron run <id>` runs one job by hand.
+Without a dashboard running nothing runs; `paragon cron run <id>` runs one job by hand.
 
-    jevh cron                                    # the jobs
-    jevh cron add "Morning mail" "Summarize my unread mail" --schedule "weekdays at 8:30"
-    jevh cron run 1                              # run it now, here
-    jevh cron runs 1                             # what it did
-    jevh cron pause 1 | resume 1 | rm 1
+    paragon cron                                    # the jobs
+    paragon cron add "Morning mail" "Summarize my unread mail" --schedule "weekdays at 8:30"
+    paragon cron run 1                              # run it now, here
+    paragon cron runs 1                             # what it did
+    paragon cron pause 1 | resume 1 | rm 1
 
 A SCHEDULE is a cron expression (`minute hour day-of-month month day-of-week`, local time: `*/15 * * * *`, `30 8 * * 1-5`,
 `@daily`) or a plain phrase `from_text` understands ("every 15 minutes", "hourly", "daily at 9am", "weekdays at 8:30",
@@ -748,7 +748,7 @@ def _line(j: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="jevh cron", description="Jobs the assistant does on a schedule (docs/architecture/23-cron.md)")
+    ap = argparse.ArgumentParser(prog="paragon cron", description="Jobs the assistant does on a schedule (docs/architecture/23-cron.md)")
     sub = ap.add_subparsers(dest="cmd")
     add = sub.add_parser("add", help="add a job")
     add.add_argument("name")
@@ -767,7 +767,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd in (None, "list"):
             rows = jobs.jobs()
-            print("\n".join(_line(j) for j in rows) if rows else "no cron jobs yet (jevh cron add ..., or the dashboard's Cron page)")
+            print("\n".join(_line(j) for j in rows) if rows else "no cron jobs yet (paragon cron add ..., or the dashboard's Cron page)")
         elif args.cmd == "add":
             j = jobs.add(args.name, args.prompt, args.schedule, persona=args.persona)
             print(f"job {j['id']}: {j['name']} - {j['human']}")
@@ -791,7 +791,7 @@ def main(argv: list[str] | None = None) -> int:
             print(out["answer"] or out["error"])
             return 0 if out["status"] == "ok" else 1
     except CronError as e:
-        print(f"jevh cron: {e}", file=sys.stderr)
+        print(f"paragon cron: {e}", file=sys.stderr)
         return 2
     return 0
 

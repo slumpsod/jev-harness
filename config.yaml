@@ -1,4 +1,4 @@
-# Jev harness configuration. Paths are relative to this file.
+# Paragon configuration. Paths are relative to this file.
 
 jev:
   url: http://127.0.0.1:33001     # the System One adapter (openjev/systemone.py; openjev/README.md)
@@ -133,7 +133,7 @@ limits:
   batch_rounds: 1               # 1: a Choice too big for the backend sends all its rounds in one request (as the REPL tools
                                 # do), then the final; 0: one call per round (memory: 3.4 a turn; one MCP server: 18)
 
-# The model's context window, as LM Studio loaded it (jevh/context.py; `jevh context` shows what the harness sees).
+# The model's context window, as LM Studio loaded it (jevh/context.py; `paragon context` shows what the harness sees).
 context:
   detect: true       # ask LM Studio what each model is loaded with, before each step; false: never ask
   compact_at: 0.8    # older steps condense once the prompt is this share of the window (the reply's room is kept:
@@ -193,21 +193,21 @@ learning: true                  # remember facts and learn skills after successf
 
 # Training data for the next small Jev (jevh/training.py, docs/architecture/25-training.md): every decision, who answered it
 # and how the turn ended, in <workspace>/training.db. Stays on this computer. Off until you turn it on, because it keeps what
-# you ask for, word for word. `jevh training stats`, `judge`, `export`.
+# you ask for, word for word. `paragon training stats`, `judge`, `export`.
 training:
   enabled: false
   max_mb: 2048                   # past this the oldest rows go
   max_state_chars: 40000         # a bigger state isn't kept
   scrub_words: []                # names `export` should mask (emails, phones, addresses and keys it finds itself)
   judge:                         # the strong model's opinion of what the small model decided
-    auto: false                  # the dashboard runs it inside `hours`; else run `jevh training judge`
+    auto: false                  # the dashboard runs it inside `hours`; else run `paragon training judge`
     hours: [1, 6]                # local time, first hour to the hour it stops
     idle_minutes: 20             # judging replaces a one-slot server's prompt: only after this long with nothing going on
     per_night: 1500
     max_prompt_chars: 16000
     # model: {provider: strata, model: ...}   # default: models.strong
 
-# What Jev reads first (jevh/tiers.py, evals/skill_tier_cases.py). Nothing is tiered until `jevh assign` has run once.
+# What Jev reads first (jevh/tiers.py, evals/skill_tier_cases.py). Nothing is tiered until `paragon assign` has run once.
 # A persona reads its own skills that are in use; the rest of what it may be offered waits behind them.
 tiers:
   enabled: true
@@ -249,7 +249,7 @@ goal:
 # it once. One extra model call per turn when on (a side call costs a one-slot server the worker's prompt cache, so it
 # runs before the worker's first request, never in the middle of its conversation).
 enhance:
-  enabled: false   # the toggle: the dashboard's chat bar chip, `jevh --enhance`, /enhance on|off (settings.yaml keeps it)
+  enabled: false   # the toggle: the dashboard's chat bar chip, `paragon --enhance`, /enhance on|off (settings.yaml keeps it)
   max_tokens: 700  # one short line of JSON, no thinking (jevh/light.py asks its side questions the same way)
 
 # A message sent while a task runs (jevh/interject.py, docs/architecture/16-interjection.md) is added to the task's prompt;

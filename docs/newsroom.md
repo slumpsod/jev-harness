@@ -53,7 +53,7 @@ The assistant puts the widget on the board, takes a first look, and tells you wh
 | `arxiv` | `query` | arXiv's API (newest first) |
 | `web` | `query`, `n` | a DuckDuckGo search, for what news sites don't cover; a page is "new" when it is in the results on two looks in a row (the bottom places shuffle between identical searches), so it is noticed one look late |
 
-`jevh newsroom kinds` prints this from the code, and the dashboard's **Add widget** form is generated from it too.
+`paragon newsroom kinds` prints this from the code, and the dashboard's **Add widget** form is generated from it too.
 
 ## Notifications
 
@@ -76,8 +76,8 @@ the page, and, if you press *Desktop alerts* and allow it, as a **desktop notifi
 background. They are kept until you mark them read or clear them. Nothing leaves your machine: there is no email or
 phone push.
 
-Widgets are refreshed **while the dashboard is running** (`jevh dashboard`). With it closed they keep what they have; the
-next start catches up (one look per widget, then its own timer). `jevh newsroom refresh` does one pass by hand.
+Widgets are refreshed **while the dashboard is running** (`paragon dashboard`). With it closed they keep what they have; the
+next start catches up (one look per widget, then its own timer). `paragon newsroom refresh` does one pass by hand.
 
 ## The summary on each tile
 
@@ -92,7 +92,7 @@ persona's; usage shows it as `newsroom`). It **only starts a summary when no tur
 serves one request at a time, and a background call at the wrong moment delays your next message (flag #13,
 2026-10-21). A worker that adds a tile from the chat makes its first look in its own process; that look only asks for a
 summary, and the dashboard writes it. If the model is down, the tile shows its items without a summary, and the next look
-tries again. `jevh newsroom items ID` prints the summary and its sources above the items. Code: `summary_prompt`,
+tries again. `paragon newsroom items ID` prints the summary and its sources above the items. Code: `summary_prompt`,
 `parse_summary`, `summarize_with` and `Summarizer` in `jevh/newsroom.py`; `Hub._summarize` in `jevh/web/server.py`.
 
 Live, 2026-10-24 (`python evals/bench/newsroom_summary.py`, Qwen3.8-Flash-Next on Strata, 15 cases x 3 repeats):
@@ -154,7 +154,7 @@ feed_kind("lobsters", "Lobsters", "Stories tagged with a topic on Lobsters.",
 ```
 
 or a `Kind(...)` with its own `fetch(params) -> [{title, url, source, published, summary, author, uid}]` for an API.
-Nothing else changes: the Add widget form, `jevh newsroom kinds`, `newsroom.kinds()` and the validation come from the
+Nothing else changes: the Add widget form, `paragon newsroom kinds`, `newsroom.kinds()` and the validation come from the
 registry. Add the kind to the guide in `jevh/tools/__init__.py` (a test fails if it is missing) and a line to `SOURCES` in
 the bench so a real feed is checked.
 
@@ -181,7 +181,7 @@ python evals/bench/newsroom.py --model lmstudio:qwen3.8-27b@q6_k --reps 3     # 
 | ... `--stage dashboard` | chat -> widget -> a new story -> exactly one notification and the page event -> no repeat -> remove in the chat | same |
 
 The cases are authored, not taken from real runs (there are none yet): use `--export` once your board has run for a day to
-score real items, and `jevh failures export` for requests that went wrong. Targets in each file are first guesses.
+score real items, and `paragon failures export` for requests that went wrong. Targets in each file are first guesses.
 **What would mean the feature is wrong:** Jev offering the tool for one-off news questions (a widget is made for a lookup),
 a second look that finds new items on a real feed (it would notify on every refresh), X widgets never created because the
 worker stops at "X isn't set up", the new description pulling requests from other personas, `about` notifying on every

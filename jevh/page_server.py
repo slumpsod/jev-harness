@@ -2,7 +2,7 @@
 
 Opened straight from disk (file://), a page that is meant to be served looks broken when it isn't: module scripts are
 blocked ("Access to script at 'file:///...' from origin 'null'"), fetch() of its own files fails, and a root-absolute
-path ("/motion/core/motion.js") points at the drive's root. Live (Jev Design films, 2026-12-06): every film a worker
+path ("/motion/core/motion.js") points at the drive's root. Live (Pantheon films, 2026-12-06): every film a worker
 made was reported as "throws errors ... renders as a blank page", the answer was sent back, and one turn spent 40
 minutes trying to make the film open from disk before the hour ran out.
 

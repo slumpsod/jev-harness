@@ -9,7 +9,7 @@
 Needs what a normal turn needs: the models in config.yaml / config.local.yaml (LM Studio or llama-server) and a Jev backend.
 No browser, Nango or network: every job works on files and arithmetic. It runs in a throwaway workspace, never yours.
 
-What it checks (jevh/cron.py `run_job`, the same function the dashboard's Cron page and `jevh cron run` use):
+What it checks (jevh/cron.py `run_job`, the same function the dashboard's Cron page and `paragon cron run` use):
   jobs    - a plain job finishes `ok`, in a new session folder, with the file or number it was asked for;
           - a job that tempts the worker to ask the user something (a vague request, a missing file) does not hang waiting:
             the question is answered by the harness ("nobody is here"), and the run ends within the time limit;

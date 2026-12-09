@@ -7,7 +7,7 @@ const H = { hidden: true };
 const SCENES = [
 // ------------------------------------------------------------------ 0 intro
 { key: "intro", nodes: [
-  N("title", 360, 300, 1200, "Jev Harness", "how a request becomes a checked answer", "title"),
+  N("title", 360, 300, 1200, "Paragon", "how a request becomes a checked answer", "title"),
   N("user", 120, 430, 300, "You", "a request", "ui", H),
   N("jev", 810, 200, 340, "Jev", "small decision model", "jev", H),
   N("worker", 810, 580, 340, "Worker model", "any LLM", "model", H),
@@ -15,7 +15,7 @@ const SCENES = [
   N("answer", 1460, 200, 360, "Checked answer", "+ files", "ui", H),
   N("qs", 1210, 360, 600, "yes or no → probability\npick one → distribution\nrate it → level", null, "note", Object.assign({ c: "jev" }, H)),
  ], beats: [
-  { say: "This is a walkthrough of Jev Harness: how a request becomes an answer, and how the harness keeps its models on track.", acts: [] },
+  { say: "This is a walkthrough of Paragon: how a request becomes an answer, and how the harness keeps its models on track.", acts: [] },
   { say: "Everything rests on one idea. A large worker model does the work, but a small, fast decision model called Jev decides what that worker gets to see.",
     acts: [{ hide: ["title"] }, { show: ["jev", "worker"], at: 0.15 }, { link: ["jev", "worker", "only what Jev lets through"], at: 0.55 }] },
   { say: "Jev answers typed questions in a fraction of a second: yes or no, pick one of these, or rate this on a scale.",
@@ -444,9 +444,9 @@ const SCENES = [
 
 // ------------------------------------------------------------------ outro
 { key: "outro", nodes: [
-  N("title", 360, 300, 1200, "Jev Harness", "docs/architecture · the Atlas page", "title"),
+  N("title", 360, 300, 1200, "Paragon", "docs/architecture · the Atlas page", "title"),
  ], beats: [
-  { say: "That's Jev Harness: a small decision model deciding what a big model sees, a worker that acts in code, checks before anything is accepted, and a loop that learns from its own failures.", acts: [] },
+  { say: "That's Paragon: a small decision model deciding what a big model sees, a worker that acts in code, checks before anything is accepted, and a loop that learns from its own failures.", acts: [] },
   { say: "The architecture docs and the Atlas page have every diagram and code reference from this video.", acts: [] },
  ] },
 ];

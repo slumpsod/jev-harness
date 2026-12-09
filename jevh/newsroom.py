@@ -12,18 +12,18 @@ workspace/newsroom.db
 Two processes use it: the worker's REPL (adds and changes widgets, takes a first look so it can say what it
 found) and the dashboard (shows the board, and its `Runner` looks again every widget's `every` minutes).
 SQLite in WAL mode lets both write. Without the dashboard running, widgets keep what they have but are not
-refreshed (`jevh newsroom refresh` does one pass by hand).
+refreshed (`paragon newsroom refresh` does one pass by hand).
 
 A KIND is the template for a widget: a name, the settings it takes, and one function that fetches items. To
 add a source, add a kind (a few lines; `feed_kind` makes one from a feed's URL). The dashboard's "Add widget"
-form, the worker's guide and `jevh newsroom kinds` are all generated from the registry, so nothing else changes.
+form, the worker's guide and `paragon newsroom kinds` are all generated from the registry, so nothing else changes.
 
-    jevh newsroom                              # the board: widgets and what is new
-    jevh newsroom kinds                        # what a widget can follow, and the settings each takes
-    jevh newsroom add news topic="solid-state batteries" --alert "breakthrough, recall"
-    jevh newsroom refresh [id]                 # look now (all widgets, or one)
-    jevh newsroom notes                        # the notifications
-    jevh newsroom rm 3
+    paragon newsroom                              # the board: widgets and what is new
+    paragon newsroom kinds                        # what a widget can follow, and the settings each takes
+    paragon newsroom add news topic="solid-state batteries" --alert "breakthrough, recall"
+    paragon newsroom refresh [id]                 # look now (all widgets, or one)
+    paragon newsroom notes                        # the notifications
+    paragon newsroom rm 3
 """
 from __future__ import annotations
 
@@ -1048,11 +1048,11 @@ def worker_env(cfg) -> dict[str, str]:
 
 
 def export_env(cfg) -> None:
-    """The same settings for a process that uses the store itself (the dashboard's runner, `jevh newsroom`)."""
+    """The same settings for a process that uses the store itself (the dashboard's runner, `paragon newsroom`)."""
     os.environ.update(worker_env(cfg))
 
 
-# ---------------------------------------------------------------- the `jevh newsroom` command
+# ---------------------------------------------------------------- the `paragon newsroom` command
 
 def describe(w: dict) -> str:
     state = "paused" if w["paused"] else (f"failing: {w['error']}" if w["error"] else f"looked {ago(w['last_ok'])}" if w["last_ok"] else "not looked at yet")
@@ -1062,7 +1062,7 @@ def describe(w: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="jevh newsroom", description="The Newsroom board: widgets that follow news and posts.")
+    ap = argparse.ArgumentParser(prog="paragon newsroom", description="The Newsroom board: widgets that follow news and posts.")
     ap.add_argument("action", nargs="?", default="list", choices=["list", "kinds", "add", "refresh", "notes", "rm", "items"])
     ap.add_argument("rest", nargs="*", help="add: KIND key=value ...; refresh/rm/items: the widget id")
     ap.add_argument("--alert", help='keywords that notify, comma separated; "all" for every new item')
@@ -1084,7 +1084,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"           NOT SET UP: {k['needs']}")
         elif a.action == "add":
             if not a.rest:
-                ap.error("add needs a kind (see `jevh newsroom kinds`)")
+                ap.error("add needs a kind (see `paragon newsroom kinds`)")
             params = dict(kv.split("=", 1) for kv in a.rest[1:] if "=" in kv)
             alert = True if a.alert == "all" else a.alert
             w = room.add_widget(a.rest[0], params, title=a.title, every=a.every, alert=alert)
@@ -1114,9 +1114,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             ws = room.widgets()
             print("\n".join(describe(w) for w in ws) if ws else
-                  "The board is empty. Ask in the chat (\"keep an eye on ...\") or: jevh newsroom add news topic=\"...\"")
+                  "The board is empty. Ask in the chat (\"keep an eye on ...\") or: paragon newsroom add news topic=\"...\"")
             if room.unread_notes():
-                print(f"\n{room.unread_notes()} unread notifications (jevh newsroom notes)")
+                print(f"\n{room.unread_notes()} unread notifications (paragon newsroom notes)")
     except NewsroomError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

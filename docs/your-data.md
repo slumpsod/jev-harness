@@ -17,11 +17,11 @@ The home folder is `~/.jevh` (or wherever `JEVH_HOME` points). It is used only i
 ## Moving to it
 
 ```bash
-jevh home          # where your things are now, and what moving would do (changes nothing)
-jevh home move     # do it (asks first). Stop the CLI and dashboard first, and restart them after.
+paragon home          # where your things are now, and what moving would do (changes nothing)
+paragon home move     # do it (asks first). Stop the CLI and dashboard first, and restart them after.
 ```
 
-`jevh home move` doesn't delete anything. It moves things into the home folder, or copies them there
+`paragon home move` doesn't delete anything. It moves things into the home folder, or copies them there
 before it resets a checkout file to the shipped version:
 
 | In the checkout | Goes to | Notes |
@@ -35,7 +35,7 @@ before it resets a checkout file to the shipped version:
 | Built-in personas and skills you edited | a copy in `~/.jevh/` | Yours replaces the built-in one by name, and the checkout's file is reset. Your copy no longer gets updates (see below). |
 | Edits to the code | stay | They're listed. Keep them on a git branch, or send them upstream. |
 
-To check the result, run `jevh home` again; it should say nothing of yours is left in the checkout.
+To check the result, run `paragon home` again; it should say nothing of yours is left in the checkout.
 Then `git status` in the checkout is clean, apart from code you added yourself.
 
 ## How the harness reads it
@@ -85,20 +85,20 @@ loads. An MCP server that fails to start is listed the same way.
 
 ## Updates and your data
 
-Before every update and undo, `jevh update` snapshots your data into `<workspace>/snapshots/` and keeps
+Before every update and undo, `paragon update` snapshots your data into `<workspace>/snapshots/` and keeps
 the last 5 (`jevh/snapshot.py`). A snapshot holds the workspace without its session folders, plus
 learned skills, lesson notes and config files. Undoing an update puts the old code back but leaves
 your data as it is, because it holds what you did since. If the older code can't read data the newer
 version changed, put the snapshot from before the update back:
 
 ```bash
-jevh update --snapshots
-jevh update --restore-data <name>     # with the CLI and dashboard stopped
+paragon update --snapshots
+paragon update --restore-data <name>     # with the CLI and dashboard stopped
 ```
 
 ## For agents changing this repository
 
 When a user asks you to customize their harness (a persona, a skill, a setting), make the change in
-their home folder as described above, not in tracked files. Run `jevh home` to see where things are.
-If the home folder doesn't exist yet, say so and suggest `jevh home move` rather than editing tracked
+their home folder as described above, not in tracked files. Run `paragon home` to see where things are.
+If the home folder doesn't exist yet, say so and suggest `paragon home move` rather than editing tracked
 files. Change tracked files only when the task is to change the harness itself, for everyone.

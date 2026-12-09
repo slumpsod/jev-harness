@@ -1,5 +1,5 @@
 # Runs the tests on every push to main and, when they pass, moves the `stable` branch to that commit.
-# `jevh update` follows stable by default (jevh/update.py), so a commit that breaks the tests never
+# `paragon update` follows stable by default (jevh/update.py), so a commit that breaks the tests never
 # reaches anyone who hasn't chosen the main channel.
 #
 # Linux / Python 3.11 is required for a commit to become stable. The other legs report but don't

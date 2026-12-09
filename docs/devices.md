@@ -23,14 +23,14 @@ hub. See
 
    ```bash
    tailscale serve --bg --https=10000 http://127.0.0.1:8740
-   jevh dashboard --no-browser --allow-host <this-pc>.<tailnet>.ts.net:10000
+   paragon dashboard --no-browser --allow-host <this-pc>.<tailnet>.ts.net:10000
    ```
 
-   Or use the desktop app: `jevh app`, choose **This computer is the hub**, and tick the Tailscale box (it runs the
-   `tailscale serve` line for you). `jevh app install` adds a Start menu entry.
+   Or use the desktop app: `paragon app`, choose **This computer is the hub**, and tick the Tailscale box (it runs the
+   `tailscale serve` line for you). `paragon app install` adds a Start menu entry.
 
 2. Make your account. In the dashboard on the hub computer, open **Devices**, then **Make an account**, or run
-   `jevh users add jed` in a terminal. Not at the hub? An invite link does it from any device (see Sign-in details). From then on other devices **sign in** (the account lasts across restarts), and
+   `paragon users add jed` in a terminal. Not at the hub? An invite link does it from any device (see Sign-in details). From then on other devices **sign in** (the account lasts across restarts), and
    the per-launch `?key=` link stops working. The hub computer itself (127.0.0.1) never asks.
 
 ## Add a computer
@@ -46,14 +46,14 @@ python -m playwright install chromium     # for the browser on that computer
 
 Then pair it in either of two ways:
 
-- **The app.** Run `jevh app`, choose **Connect to my hub**, and give the hub's address
+- **The app.** Run `paragon app`, choose **Connect to my hub**, and give the hub's address
   (`https://<hub>.<tailnet>.ts.net:10000`). Sign in. In **Devices**, choose **Let the assistant use this computer**.
 - **A terminal.** On the hub, **Devices** then **Add a device** shows a one-time code (valid for 10 minutes) and the
   command. On the computer, run:
 
   ```bash
-  jevh device pair https://<hub>.<tailnet>.ts.net:10000 ABCD-EFGH --name laptop
-  jevh device run
+  paragon device pair https://<hub>.<tailnet>.ts.net:10000 ABCD-EFGH --name laptop
+  paragon device run
   ```
 
 The device makes the connection itself, out to the hub. Nothing on it listens to the network. Its key is in
@@ -96,7 +96,7 @@ one): requests about "this computer" or "my home folder" written on the device, 
 **9/9** told; held out 0/6 against **6/6**. Requests that must not reach the device ("this computer" written on the hub,
 "on the hub, ..." written on the device, a sum) stayed 9/9 and 3/3 held out. Cost: a question from a device that needs no
 computer at all carries the devices guide (median 4.8 s became 8.4 s on "what's 17% of 2,340?"). Then tried by hand on
-bilbo itself (2026-10-12), in `jevh app` there: the messages showed "from Bilbo", "what's in my Downloads folder?" and
+bilbo itself (2026-10-12), in `paragon app` there: the messages showed "from Bilbo", "what's in my Downloads folder?" and
 "what's this computer's name?" were answered from bilbo, and "on the hub, ..." from the hub.
 
 ## What stays guarded
@@ -110,10 +110,10 @@ You chose "full access, keep the confirmations":
 - **The browser and desktop tools keep their own rules** on every device: orders, payments, sends and deletes ask you
   first. A password is typed only after you allow it, and the question says which computer is asking. Card numbers are
   never typed.
-- **Pausing a device.** The tray icon, or `jevh device pause`, refuses every call and stops a running command. The tray
+- **Pausing a device.** The tray icon, or `paragon device pause`, refuses every call and stops a running command. The tray
   icon shows a notice when the assistant starts using that computer, and **Activity** lists everything it did there,
   also kept in `~/.jevh-device/activity.jsonl`.
-- **Removing a device.** **Remove** in Settings, Devices ends its key at once. `jevh device forget` deletes the key on
+- **Removing a device.** **Remove** in Settings, Devices ends its key at once. `paragon device forget` deletes the key on
   the device.
 - **What a device may ask the hub.** Only to show you a question, or to let the worker's model read a screenshot. A
   device cannot hand out tasks, read your memory or use your accounts.
@@ -128,23 +128,23 @@ something that runs what your assistant decides.
 - A sign-in lasts 30 days from the last time you used that device or browser (each use starts the 30 days over), so a device you use never asks again. Changing a password signs that account out everywhere. Repeated wrong
   passwords or pairing codes from one address are refused for a few minutes.
 - **Making an account from another device: an invite link.** On the hub, **Invite to an account** in Settings, Devices (or
-  `jevh users invite --hub https://<hub>.<tailnet>.ts.net:10000`) gives a one-time link. Anyone already signed in can make
+  `paragon users invite --hub https://<hub>.<tailnet>.ts.net:10000`) gives a one-time link. Anyone already signed in can make
   one too. Open it on any device, pick a name and a password there, and you're signed in. It works once, for 30 minutes,
   and nobody passes a password along. (Before any account exists, the dashboard's key link can also make the first one.)
-- `jevh users list | add NAME | password NAME | remove NAME | invite` manages accounts from the hub's terminal.
+- `paragon users list | add NAME | password NAME | remove NAME | invite` manages accounts from the hub's terminal.
 - The hub is reachable only on your tailnet (`tailscale serve`, never `funnel`). Sign-in is the second lock.
 
 ## The desktop app
 
-`jevh app` opens the dashboard in its own window, with a tray icon. Closing the window keeps the app in the tray. On a
+`paragon app` opens the dashboard in its own window, with a tray icon. Closing the window keeps the app in the tray. On a
 device, the app also runs the device agent while it is open. The tray menu has **Open**, **Pause the assistant here**,
-**Activity**, **Start with Windows** and **Quit**. `jevh app --hidden` starts in the tray (what Start with Windows
-runs). `jevh app reset` asks the hub-or-device question again.
+**Activity**, **Start with Windows** and **Quit**. `paragon app --hidden` starts in the tray (what Start with Windows
+runs). `paragon app reset` asks the hub-or-device question again.
 
 The window has no Windows frame: the dashboard's top bar (and the side panel's header) drags it, double-click maximizes,
 and three slim buttons sit in the top right corner (close goes to the tray). It still resizes from its edges, snaps
 to the screen's sides and halves, and has the Windows shadow (`jevh/winchrome.py`, `jevh/web/static/app-chrome.js`). Its
-icon in the taskbar, the tray and the Start menu entry (`jevh app install`) is the orb.
+icon in the taskbar, the tray and the Start menu entry (`paragon app install`) is the orb.
 
 It is a Python app (pywebview with WebView2, and pystray), started from your checkout. There is no installer `.exe` yet.
 
@@ -218,7 +218,7 @@ own reply; light and dark; an error bubble. Not yet checked inside the running a
 ## What has been checked
 
 Live, 2026-10-11, Qwen3.8-27B workers with the semif Jev, on the hub machine. The device was a separate
-`jevh device run` process, paired and connected through the hub like any other.
+`paragon device run` process, paired and connected through the hub like any other.
 
 | | without devices | with devices |
 |---|---|---|
@@ -236,7 +236,7 @@ description was written against, **9/18 on held-out cases**; no lookalike on the
 `tool_cases.py` got it needlessly. When Jev misses, the worker still has the tool, and its prompt names the connected
 computers. The end-to-end tasks passed either way.
 
-**Across two computers** (2026-10-12): the hub and bilbo, a second Windows 11 PC on the tailnet running `jevh device run`,
+**Across two computers** (2026-10-12): the hub and bilbo, a second Windows 11 PC on the tailnet running `paragon device run`,
 with devices, once each: **13/13**. That covers the nine device tasks, the gate (it asked, the user said No, the folder
 stayed), and the three lookalikes with no device touched. Median 12 s a task; Chrome opened on bilbo for the browser task;
 its Jev questions went through the hub. Raw: `evals/bench/devices_bilbo_raw.json`. The run without devices was stopped

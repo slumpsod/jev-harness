@@ -16,7 +16,7 @@ What it compares, for every LLM the LM Studio in config.yaml lists:
     step, at most every 10 s per model).
 What it cannot check without changing your LM Studio: that a model reloaded with another context is noticed. That is
 covered by tests/test_context.py with a fake server; to see it live, reload a model with another context length in
-LM Studio and run `jevh context` again.
+LM Studio and run `paragon context` again.
 
 Results: context_detect_last_summary.txt in workspace/evals/<backend>/bench/ (--out DIR; --save-committed: the committed
 one beside this file; see evals/_out.py) and evals/bench/runs/context_detect/<time>/raw.json.

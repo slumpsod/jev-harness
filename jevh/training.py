@@ -6,7 +6,7 @@ What is kept:
   decisions   the state and questions as the model saw them, and the answers. `source` says who answered: jev (the backend,
               Laya in light mode), worker (a check light mode hands off: the task's model, in a fresh prompt with no
               conversation, jevh/light.py) or tool (a tool's own Jev call in the worker's REPL)
-  judgements  a second opinion from the strong model on what the small model decided (`jevh training judge`). Laya trained on
+  judgements  a second opinion from the strong model on what the small model decided (`paragon training judge`). Laya trained on
               its own answers learns nothing, and the worker never sees what Laya keeps, so without this Laya's own mistakes
               stay invisible
   turns       how each turn ended, and what the user said next: `signal` is a quick read of it (corrected, repeated) and
@@ -19,9 +19,9 @@ Things shaped like keys and passwords are masked before anything is written. `ex
 addresses, user folders and `scrub_words`. It cannot find every name: treat an export as private, and don't publish
 weights trained on it without reading what they were trained on.
 
-    jevh training stats                  # rows per decision, how many judged, how often the small model agreed
-    jevh training judge --limit 50       # ask the strong model now (only when idle)
-    jevh training export out.jsonl       # the rows with a label from another model; --all, --no-scrub, --since DAYS
+    paragon training stats                  # rows per decision, how many judged, how often the small model agreed
+    paragon training judge --limit 50       # ask the strong model now (only when idle)
+    paragon training export out.jsonl       # the rows with a label from another model; --all, --no-scrub, --since DAYS
 """
 from __future__ import annotations
 
@@ -565,7 +565,7 @@ def stat_lines(st: dict[str, Any]) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     from .config import load_config
-    ap = argparse.ArgumentParser(prog="jevh training", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(prog="paragon training", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("stats")
     j = sub.add_parser("judge")

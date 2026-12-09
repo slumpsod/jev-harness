@@ -1,6 +1,6 @@
 """Local dashboard: chat + live view of Jev's decisions, hand-offs, swaps and artifacts.
 
-    jevh dashboard [--port 8740] [--model provider:model] [--no-browser]
+    paragon dashboard [--port 8740] [--model provider:model] [--no-browser]
 
 Security (the agent runs code, so the browser must not become a remote control):
 - binds 127.0.0.1 only, and rejects any Host header but 127.0.0.1/localhost:<port>
@@ -544,7 +544,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         except Exception:  # noqa: BLE001
             pass
 
-    app = FastAPI(title="jev-harness dashboard", docs_url=None, redoc_url=None, openapi_url=None,
+    app = FastAPI(title="Paragon dashboard", docs_url=None, redoc_url=None, openapi_url=None,
                   lifespan=lifespan)
     app.state.hub, app.state.token, app.state.access_key = hub, token, access_key
 
@@ -755,7 +755,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
                                      "--allow-host <this machine>.<tailnet>.ts.net:<port> first (see the README).")
         code, expires = accounts.pair_code(request.state.user or "local")
         return {"code": code, "expires": expires, "hubs": hub_urls,
-                "command": f"jevh device pair {hub_urls[0]} {code}"}
+                "command": f"paragon device pair {hub_urls[0]} {code}"}
 
     @app.post("/api/devices/rename")
     async def devices_rename(request: Request) -> dict:
@@ -1691,7 +1691,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
 
     def restart_state() -> dict:
         """Whether the code on disk is not what this server runs: after an update here (hub.updated), or one made outside
-        it (`jevh update`, a git pull or merge); and whether it can start itself again (/api/restart)."""
+        it (`paragon update`, a git pull or merge); and whether it can start itself again (/api/restart)."""
         need = hub.updated
         disk = ((version_cache["data"] or {}).get("current") or {}).get("sha")
         if need is None and running and disk and disk != running:

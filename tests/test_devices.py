@@ -214,7 +214,7 @@ def test_pairing_needs_a_way_in_for_other_devices(cfg):
     assert r.status_code == 400 and "allow-host" in r.json()["detail"]
     c = TestClient(make_app(cfg), base_url="http://127.0.0.1:8740")
     r = c.post("/api/devices/pair-code", headers={"X-Jevh-Token": TOKEN}).json()
-    assert r["command"] == f"jevh device pair https://{REMOTE}:10000 {r['code']}"
+    assert r["command"] == f"paragon device pair https://{REMOTE}:10000 {r['code']}"
     p = c.post("/auth/pair", json={"code": r["code"], "name": "bilbo", "platform": "Windows 11"},
                headers={"Host": f"{REMOTE}:10000"})
     assert p.status_code == 200 and p.json()["key"].startswith("jevd_")

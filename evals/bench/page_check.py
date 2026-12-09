@@ -2,19 +2,19 @@
 
 Opened from disk (file://), a page that is meant to be served looked broken when it wasn't: module scripts blocked
 ("Access to script at 'file:///...' from origin 'null'"), fetch() of its own files refused, root-absolute paths
-("/motion/core/motion.js") pointing at the drive's root. Live (Jev Design films, Qwen4, 2026-12-06): every film was
+("/motion/core/motion.js") pointing at the drive's root. Live (Pantheon films, Qwen4, 2026-12-06): every film was
 reported "throws errors ... renders as a blank page" and sent back; one turn then spent 40 minutes trying to make its
 film open from disk. The new check serves the page (jevh/page_server.py) and names files that aren't there.
 
 Two parts, each old arm (verify.serve_pages: false = the previous code path) against new (true):
 
-  pages  the check alone, in real headless Chromium, on real pages: the films Qwen4 made in Jev Design and the
+  pages  the check alone, in real headless Chromium, on real pages: the films Qwen4 made in Pantheon and the
          library's example films (needs the jev-design checkout, --design), plus pages written here: ones that work
          only when served (ES modules, fetch, a site whose root is above the page, a library served at "/", a folder
          mounted under a prefix) and must pass, and broken ones that must still fail (script error, blank, a missing
          module / fetch / root-absolute file, a film with a misspelt piece, a film that throws, a film asking for a
          missing picture). No model. --repeat N (default 3) runs each case N times.
-  e2e    full harness turns on the live main model, the way the Jev Design app runs one (front_end_designer, strong
+  e2e    full harness turns on the live main model, the way the Pantheon app runs one (front_end_designer, strong
          tier, --project jev-design): a 30 s explainer film (the real brief from the 2026-12-06 run), and a small
          café menu page with an ES module and a JSON file (a plain web page the old check also broke). Measures
          bounces from the page check, "Not verified" answers, minutes, steps, and whether the film was rendered.
@@ -112,7 +112,7 @@ SELF = {
         "index.html": "<!doctype html><h1>Our café</h1><p>Find us on the corner of the market square.</p>"
                       "<img src='/images/cafe-front.jpg' alt='The café'>"}),
 }
-# films Qwen4 made in Jev Design, and the library's example films: must pass
+# films Qwen4 made in Pantheon, and the library's example films: must pass
 FILMS = {"halden-1": ("workspace/films/halden-1", False), "halden-sub": ("workspace/films/halden-sub", False),
          "showreel": ("library/motion/films/showreel", False), "halden-sub-2": ("workspace/films/halden-sub-2", True),
          "explainer": ("library/motion/films/explainer", True)}

@@ -1,4 +1,4 @@
-"""`jevh -c` run where nobody sits at the terminal (a script, stdin closed or not a tty): a question the assistant
+"""`paragon -c` run where nobody sits at the terminal (a script, stdin closed or not a tty): a question the assistant
 asks gets the "(no answer)" default instead of an EOFError traceback that kills the turn. Offline."""
 from rich.console import Console
 
@@ -6,7 +6,7 @@ from jevh import cli
 
 
 def test_nobody_is_at_the_terminal(monkeypatch):
-    def no_terminal(prompt=""): raise EOFError   # (what input() does when stdin is closed: `jevh -c ... < /dev/null`)
+    def no_terminal(prompt=""): raise EOFError   # (what input() does when stdin is closed: `paragon -c ... < /dev/null`)
     monkeypatch.setattr("builtins.input", no_terminal)
     assert cli.read_answer({"question": "Which folder?"}, Console()) == "(no answer)"
 

@@ -10,7 +10,7 @@ and the answer. Source: [jevh/cron.py](../../jevh/cron.py). Function names are g
 ```mermaid
 flowchart LR
   PAGE["Cron page<br/>index.html: renderCron, crOpenDialog"] -->|"POST /api/cron/add, update, run, stop, delete"| API["web/server.py<br/>cron_* routes"]
-  CLI["jevh cron<br/>cron.main"] --> STORE
+  CLI["paragon cron<br/>cron.main"] --> STORE
   API --> STORE[("workspace/cron.db<br/>jobs, runs")]
   TIMER["Runner.once<br/>every cron.tick seconds"] -->|"due / claim"| STORE
   TIMER -->|"queue (one at a time)"| WORK["Runner._work"]
@@ -63,7 +63,7 @@ or `skipped`. `keep_runs` per job are kept.
 `run_now` (the Run now button) queues a run by hand and leaves the schedule alone. `stop_run` sets the run's Stop event.
 
 Each tick also refreshes a `beat` on this process's runs, and `reap` ends as `interrupted` any run whose beat is older than three
-minutes: the dashboard that owned it was closed or crashed. With no dashboard running nothing starts; `jevh cron run <id>` runs one job by hand.
+minutes: the dashboard that owned it was closed or crashed. With no dashboard running nothing starts; `paragon cron run <id>` runs one job by hand.
 
 ## One run
 
@@ -81,7 +81,7 @@ Events (`cron`, `cron_done`) go to the page, which shows a toast and a count on 
 
 - It does not run while the dashboard is off, and does not catch up after.
 - It does not notify you outside the dashboard (no push, no e-mail).
-- Jobs are created on the page or with `jevh cron`. Asking for one in the chat ("every morning, ...") is not built: a worker tool like `newsroom` would be the way.
+- Jobs are created on the page or with `paragon cron`. Asking for one in the chat ("every morning, ...") is not built: a worker tool like `newsroom` would be the way.
 - A job's tools run unattended: an assistant with the `desktop` or `devices` tool can act on your computers with nobody watching. Pin a job to a conservative assistant, and read its first runs.
 
 ## Checking it

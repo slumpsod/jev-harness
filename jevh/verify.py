@@ -525,7 +525,7 @@ class Verifier:
     def _render(self, page: Path, project: str | None = None) -> tuple[list[str], str]:
         """Open the page in a headless browser: script errors, a blank page, files it asks for that aren't there.
         It is served over http on localhost (page_server.py), not opened from disk: from file://, module scripts,
-        fetch() and root-absolute paths fail on pages that work (live: every Jev Design film was "broken")."""
+        fetch() and root-absolute paths fail on pages that work (live: every Pantheon film was "broken")."""
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:

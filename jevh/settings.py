@@ -340,7 +340,7 @@ def save_thinking(cfg: Config, level: Any) -> str:
 
 @_one_at_a_time
 def save_enhance(cfg: Config, enabled: Any) -> bool:
-    """Save the enhancer's toggle at once (the chat bar's chip, `jevh --enhance`, /enhance on|off): it changes no model
+    """Save the enhancer's toggle at once (the chat bar's chip, `paragon --enhance`, /enhance on|off): it changes no model
     and starts nothing, so it needs no Save and no idle hub - the next message is what it applies to. -> the new state."""
     layer = read_settings(cfg.workspace)
     layer["enhance"] = _clean_enhance(layer.get("enhance"), enabled)

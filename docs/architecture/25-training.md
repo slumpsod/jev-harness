@@ -14,10 +14,10 @@ flowchart LR
   J["Jev._ask<br/>every decision"] -->|"source jev or worker"| D[("training.db<br/>decisions")]
   T["SystemOneClient.ask<br/>in a worker's REPL"] -->|"source tool"| D
   H["Harness.turn"] --> U[("turns<br/>how it ended, what was said next")]
-  D --> N["jevh training judge<br/>or the night shift, only when idle"]
+  D --> N["paragon training judge<br/>or the night shift, only when idle"]
   N --> G[("judgements")]
   N --> U
-  F[("failures.db")] --> E["jevh training export"]
+  F[("failures.db")] --> E["paragon training export"]
   D --> E
   G --> E
   U --> E
@@ -57,9 +57,9 @@ It keeps what you ask for, word for word, which is why it is off until you turn 
 
 ## Commands
 
-    jevh training stats                  # rows per decision, how many judged, how often the small model agreed
-    jevh training judge --limit 50       # ask the strong model now (only when idle)
-    jevh training export out.jsonl       # state, questions, answers (the label), label, own, outcome; --all, --no-scrub, --since DAYS
+    paragon training stats                  # rows per decision, how many judged, how often the small model agreed
+    paragon training judge --limit 50       # ask the strong model now (only when idle)
+    paragon training export out.jsonl       # state, questions, answers (the label), label, own, outcome; --all, --no-scrub, --since DAYS
 
 The export has the shape `data/*_labelled.jsonl` has in the training code: `state`, `questions`, `answers`.
 

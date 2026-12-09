@@ -89,7 +89,7 @@ uncut evidence for grounding: everything the worker was shown, but not its own r
 
 Measured 2026-12-06 (`evals/bench/page_check.py`, Qwen4 35B A3B on llama-server): on real pages in headless Chromium
 the old check (from disk, the copy alone) was right on 42/87 checks, the new one on 84/87. Old: every page that only
-works when served (Jev Design films, ES modules, fetch(), a site rooted above the page, copies in the artifact store)
+works when served (Pantheon films, ES modules, fetch(), a site rooted above the page, copies in the artifact store)
 was "broken"; both catch every broken page (script error, blank, missing module / fetch / file, a film that throws).
 Both still call a page that adds its text 1.5 s after load blank (unchanged). Full turns (2 per case and arm): a film,
 old sent back by the page check 2/2, median 13.2 min, 33-40 steps; new 0/2, 7.3 min, 21-30 steps. A module + JSON

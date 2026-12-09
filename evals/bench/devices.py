@@ -470,8 +470,8 @@ def main() -> None:
     if a.remote:
         code, _ = hub.accounts.pair_code("bench")
         hosts = a.allow_host or [f"<this machine>:{port}"]
-        print(f"On {a.remote}, run:\n  jevh device pair https://{hosts[0]} {code} --name {a.remote}\n  jevh device run\nWaiting...")
-    else:   # a device of its own (a `jevh device run` process with its own folder): reached exactly as a remote one is.
+        print(f"On {a.remote}, run:\n  paragon device pair https://{hosts[0]} {code} --name {a.remote}\n  paragon device run\nWaiting...")
+    else:   # a device of its own (a `paragon device run` process with its own folder): reached exactly as a remote one is.
         # (Not in this process: an agent points the process's JEVH_JEV_URL at its proxy, which the hub's workers would inherit.)
         import subprocess
         from jevh.devices import agent as ag

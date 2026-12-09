@@ -1,11 +1,11 @@
 """Sign-in for the dashboard and the devices paired to it (workspace/accounts.db).
 
 - Accounts: a name and a password (scrypt). Every account on a hub is an owner of it: there is one assistant, one memory,
-  one set of devices. Accounts are made on the hub machine itself (`jevh users add`, or the dashboard opened on this machine).
+  one set of devices. Accounts are made on the hub machine itself (`paragon users add`, or the dashboard opened on this machine).
 - Sign-in sessions: a random token in an HttpOnly cookie (`jevh_session`); only its SHA-256 is stored. They outlive a
   dashboard restart (the old per-launch `?key=` link did not), last SESSION_DAYS, and can be ended one by one.
 - Invites: a one-time link (INVITE_MINUTES long) to make an account from any device. Made on the hub computer
-  (`jevh users invite`, or the dashboard there) or by someone signed in; whoever opens it picks their own name and
+  (`paragon users invite`, or the dashboard there) or by someone signed in; whoever opens it picks their own name and
   password, so nobody has to be at the hub, and no password is ever passed along. Only the link's hash is stored.
 - Devices: a computer the assistant may use (jevh/devices). A signed-in user makes a pairing code; the device trades the
   code once, within PAIR_MINUTES, for its own key, which it sends on every connection. Only the key's hash is stored, so a
@@ -298,7 +298,7 @@ class Accounts:
         self._q("UPDATE devices SET revoked = ? WHERE id = ? AND revoked IS NULL", (time.time(), device_id))
 
 
-# ---------------------------------------------------------------------- jevh users ...
+# ---------------------------------------------------------------------- paragon users ...
 
 def main(argv: list[str] | None = None) -> None:
     import argparse
@@ -306,7 +306,7 @@ def main(argv: list[str] | None = None) -> None:
     import sys
 
     from .config import load_config
-    ap = argparse.ArgumentParser(prog="jevh users", description="Accounts that sign in to this hub's dashboard from other "
+    ap = argparse.ArgumentParser(prog="paragon users", description="Accounts that sign in to this hub's dashboard from other "
                                  "devices. Run on the hub computer; the dashboard need not be stopped.")
     ap.add_argument("--config")
     sub = ap.add_subparsers(dest="cmd", required=True)

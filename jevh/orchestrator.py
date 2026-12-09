@@ -264,7 +264,7 @@ class Harness:
         self.memory = Memory(self.cfg.workspace / "memory")
         self.mcp = McpHub(self.cfg.mcp_servers)
         self.project: str | None = None             # the user's project folder, if one is open
-        # JEVH_NO_LEARN=1: batch jobs (jev-design's pipelines) skip the after-turn facts/skill call, which cost
+        # JEVH_NO_LEARN=1: batch jobs (Pantheon's pipelines) skip the after-turn facts/skill call, which cost
         # ~4 min of thinking per job on Qwen4 and learns nothing worth keeping from a repeated job.
         self.learning = bool(self.cfg.raw.get("learning", True)) and os.environ.get("JEVH_NO_LEARN") != "1"
         self.learn_sync = False                     # tests: learn inline instead of on a thread
@@ -397,7 +397,7 @@ class Harness:
     def set_enhance(self, enabled: Any, persist: bool = True) -> bool:
         """The prompt enhancer's toggle (jevh/enhance.py): on, the next message gets one look from the model the
         worker runs on. `persist` writes it to the workspace's settings.yaml, so the next session starts with it too
-        (the dashboard's chip and the CLI's /enhance on|off); `jevh --enhance` sets it for this run only. It changes no
+        (the dashboard's chip and the CLI's /enhance on|off); `paragon --enhance` sets it for this run only. It changes no
         model and starts nothing, so it is safe while a turn runs - the turn already started keeps its own request.
         -> whether a message will get one look."""
         if persist:
@@ -1209,7 +1209,7 @@ class Harness:
 
     def assign_skills(self, fresh: bool = False, create: bool = True, dry_run: bool = False) -> list:
         """Jev gives every skill not yet looked at its home, and a new persona is drafted for one that fits none (CLI
-        /assign, `jevh assign`). `fresh`: look at all of them again. The first run also dates the personas from memory."""
+        /assign, `paragon assign`). `fresh`: look at all of them again. The first run also dates the personas from memory."""
         persona = self.personas.get(self.cfg.default_persona) or next(iter(self.personas.values()))
         self.learner.cancel = threading.Event()
         self._tl.turn, self._tl.persona, self._tl.task, self._tl.kind = self.turn_no, persona.name, None, "learn"
@@ -1673,8 +1673,8 @@ class Harness:
         from .devices import wire
         hub = self.devices
         if hub is None:
-            raise RuntimeError("no devices here: the user's other computers connect to the dashboard (jevh dashboard / "
-                               "jevh app), not to the command line")
+            raise RuntimeError("no devices here: the user's other computers connect to the dashboard (paragon dashboard / "
+                               "paragon app), not to the command line")
         if op == "list":
             return hub.list() + [{"name": hub.here or "this computer", "here": True, "online": True,
                                   "note": "the hub itself: use the ordinary tools for it"}]

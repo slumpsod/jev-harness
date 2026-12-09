@@ -19,9 +19,9 @@ This finds the skills that are really the same job and merges each group into on
    every original's "Use when", draft: true, merged_from: [names]). The merge is then checked mechanically:
    every code block, command and path of every original must appear in the merged body, or be listed by the model
    under DROPS: as a deliberate drop with a reason. A merge that fails the check is retried once, then skipped.
-4. Safety: `jevh skills consolidate` is a dry run by default and writes nothing. --apply writes each merged skill
+4. Safety: `paragon skills consolidate` is a dry run by default and writes nothing. --apply writes each merged skill
    and MOVES its originals to skills/learned/_merged/<date>/ - out of the roster, because the loader skips folders
-   starting with "_" (jevh/skills.py) - and records the move in manifest.json there, so `jevh skills unmerge <name>`
+   starting with "_" (jevh/skills.py) - and records the move in manifest.json there, so `paragon skills unmerge <name>`
    puts them back. The usage and homes the originals had in tiers.db carry over to the merged skill (uses summed,
    newest date, every home: jevh/tiers.py:carry_over), so a merge never demotes a skill the worker uses.
 
@@ -558,12 +558,12 @@ def report_lines(out: dict) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`jevh skills consolidate [--apply] [--all] [--shipped] [--min-cos 0.22] [--max-group 12] [--limit N]
-    [--model provider:model] [--config path]` - a dry run unless --apply; `jevh skills unmerge <name>` puts a merge
+    """`paragon skills consolidate [--apply] [--all] [--shipped] [--min-cos 0.22] [--max-group 12] [--limit N]
+    [--model provider:model] [--config path]` - a dry run unless --apply; `paragon skills unmerge <name>` puts a merge
     back. (jevh/cli.py:subcommand wires "skills" to this.)"""
     from .config import load_config
     from .tiers import Tiers
-    ap = argparse.ArgumentParser(prog="jevh skills", description="Merge skills that are really one job.")
+    ap = argparse.ArgumentParser(prog="paragon skills", description="Merge skills that are really one job.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     co = sub.add_parser("consolidate", help="find skills that are the same job and merge each group")
     co.add_argument("--apply", action="store_true", help="write each merged skill and move its originals to "
@@ -599,5 +599,5 @@ def main(argv: list[str] | None = None) -> int:
               "until you commit it")
     print("\n".join(report_lines(out)))
     print(f"\n{'applied' if a.apply else 'dry run: nothing written'}; "
-          f"an applied merge is undone by jevh skills unmerge <name>")
+          f"an applied merge is undone by paragon skills unmerge <name>")
     return 0

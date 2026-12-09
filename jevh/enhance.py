@@ -1,5 +1,5 @@
 """enhance: before the worker starts, the task's own model looks at the user's message and either leaves it
-alone or improves it (config `enhance.enabled`, off by default; the dashboard's composer chip, `jevh --enhance`,
+alone or improves it (config `enhance.enabled`, off by default; the dashboard's composer chip, `paragon --enhance`,
 `/enhance on|off`). Idea adapted from github.com/severity1/claude-code-prompt-improver: it does not rewrite clear
 prompts, and it asks the user 1-6 questions when a prompt is genuinely vague. Its three rules carried over:
 trust the user's intent by default, read the conversation before anything else, never block the turn.
@@ -36,7 +36,7 @@ conversation so far. Thinking is off for this call and temperature is 0, the way
 Settings (config.yaml `enhance:`; workspace/settings.yaml lays over it, so the chip persists - jevh/settings.py):
 
     enhance:
-      enabled: false   # the toggle (the dashboard's chip, `jevh --enhance`, `/enhance on|off`)
+      enabled: false   # the toggle (the dashboard's chip, `paragon --enhance`, `/enhance on|off`)
       max_tokens: 700  # one short line of JSON: a thinking model spends part of it thinking
 """
 from __future__ import annotations

@@ -725,7 +725,7 @@ def _consent(session, site, jev):
 def test_values_reach_their_fields_and_a_custom_dropdown_and_nothing_wanders(session, site):
     s = _consent(session, site, scripted("button 'Next'", "audience"))
     r = s.do("fill in the app information and continue",
-             values={"App name": "Jev harness", "User support email": "jed@example.com"})
+             values={"App name": "Paragon", "User support email": "jed@example.com"})
     assert r["status"] == "done", r
     assert s.page.evaluate("window.picked") == "jed@example.com"             # the custom dropdown was opened and its option clicked
     assert s.page.url.endswith("consent.html#audience")                        # ...and Next moved the form on
@@ -744,19 +744,19 @@ def test_a_value_is_never_typed_into_a_site_wide_search_box(session, site):
 
 def test_a_filled_field_does_not_take_the_value_meant_for_another_control(session, site):
     s = _consent(session, site, scripted("text field 'App name'", "never"))   # Jev keeps wanting the App name field
-    r = s.do("set the app information", values={"App name": "Jev harness", "User support email": "jed@example.com"})
-    assert s.page.input_value("#appname") == "Jev harness", r["actions"]       # (it was typed over with the email before)
+    r = s.do("set the app information", values={"App name": "Paragon", "User support email": "jed@example.com"})
+    assert s.page.input_value("#appname") == "Paragon", r["actions"]       # (it was typed over with the email before)
     typed = [h for h in r["actions"] if h.startswith("typed into text field 'App name'")]
     assert not typed, r["actions"]                                             # (not the email, and not the same name again)
 
 
 def test_skip_links_and_learn_more_are_not_offered_and_a_link_that_leaves_the_site_goes_back(session, site):
     s = _consent(session, site, scripted("link 'Documentation'", "never"))   # Jev wants to follow a documentation link
-    r = s.do("fill in the app name", values={"App name": "Jev harness"})
+    r = s.do("fill in the app name", values={"App name": "Paragon"})
     assert "it led to another site, so it went back" in " ".join(r["actions"]), r["actions"]
     assert s.page.url.startswith(site) and "consent.html" in s.page.url        # back on the form, not on the help page
     s = _consent(session, site, scripted("link 'Skip to main content'", "never"))
-    r = s.do("fill in the app name", values={"App name": "Jev harness"})
+    r = s.do("fill in the app name", values={"App name": "Paragon"})
     assert not any("Skip to main" in h for h in r["actions"]), r["actions"]
     # a goal that names the link still gets it
     s = _consent(session, site, scripted("link 'Learn more'", "help.html"))
@@ -799,8 +799,8 @@ def test_a_value_that_could_not_be_placed_is_not_typed_into_the_field_already_fi
         if q["type"] == "noul":
             return noul_ans(0.02)
     s = _consent(session, site, FakeSystemOne(rules))
-    r = s.do("set the app information", values={"App name": "Jev harness", "User support email": "nobody@example.com"})
-    assert s.page.input_value("#appname") == "Jev harness", r["actions"]
+    r = s.do("set the app information", values={"App name": "Paragon", "User support email": "nobody@example.com"})
+    assert s.page.input_value("#appname") == "Paragon", r["actions"]
     assert any("failed: it has no option 'nobody@example.com'" in h for h in r["actions"]), r["actions"]   # said, not hidden
 
 
@@ -843,7 +843,7 @@ def test_a_click_goal_is_done_once_its_control_was_clicked(session, site):
         if q["type"] == "noul":
             return noul_ans(0.95 if k == "wanted" else 0.02)
     s = _consent(session, site, FakeSystemOne(rules))
-    s.page.fill("#appname", "Jev harness")
+    s.page.fill("#appname", "Paragon")
     r = s.do("click Next under the App Information section to go to Audience")
     assert r["status"] == "done" and r["actions"] == ["clicked button 'Next'"], r
     assert s.page.url.endswith("consent.html#audience") and s.page.evaluate("window.audience") is None
@@ -873,7 +873,7 @@ def _jev(prefer, nouls=None):
 
 
 def _to_audience(s):
-    s.page.fill("#appname", "Jev harness")
+    s.page.fill("#appname", "Paragon")
     s.page.click("#next")
 
 
