@@ -76,7 +76,7 @@ basic setup above.
 | `mac/start_strata.sh` | starts it: the OpenAI API on `http://127.0.0.1:8083/v1` (a `strata` provider in your config, as on the PC) |
 | `mac/bench_strata.py`, `mac/long_context.py` | decode and prefill speeds through the API; how long a prompt it takes, with a recall check and memory/swap watched |
 | `openjev/start_light.sh` | light Jev (the Laya bridge on the CPU and the adapter): `start_laya.bat` + `start_systemone.bat` for a Mac or Linux |
-| `mac/install_autostart.sh` | LaunchAgents: Strata, light Jev, the dashboard, a keep-awake (`caffeinate`), a watchdog that restarts what stops answering, and the Telegram bridge when it is configured. Run again after moving the folder; `--remove` takes them away. |
+| `mac/install_autostart.sh` | LaunchAgents: the model (`mac/start_qwen4.sh`, or your own `~/.jevh/start_model.sh` when there is one), light Jev, the dashboard, a keep-awake (`caffeinate`), a watchdog that restarts what stops answering, and the Telegram bridge when it is configured. Run again after moving the folder; `--remove` takes them away. |
 | `mac/connect_phone.sh` | the dashboard on your tailnet (`tailscale serve`) and a one-time sign-up link for your phone |
 | `mac/telegram_bridge.py` | chat with the assistant from Telegram (the dashboard's API: same conversation, questions as buttons, files), only from the chats you allow; sends the results of cron jobs and fixed-text reminders (`~/.jevh/reminders.json`). Settings: `~/.jevh/telegram.env` (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_CHATS`). |
 | `mac/run_as_agent.sh` | runs a command as a one-off LaunchAgent, so macOS applies the Python's own permissions (the desktop tool's bench) |

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Start the model (Qwen4-35B-A3B on llama.cpp, :8083; mac/start_qwen4.sh) and light Jev (the Laya bridge :33004 and the adapter :33001) at login, and restart them
+# Start the model (Qwen4-35B-A3B on llama.cpp, :8083; mac/start_qwen4.sh, or this Mac's own ~/.jevh/start_model.sh when
+# there is one) and light Jev (the Laya bridge :33004 and the adapter :33001) at login, and restart them
 # if they stop: three LaunchAgents in ~/Library/LaunchAgents. Run again after moving this folder.
 #   mac/install_autostart.sh            # install (or update) and start them now
 #   mac/install_autostart.sh --remove   # stop them and remove them
@@ -53,9 +54,17 @@ OJ="$REPO/openjev"
 # The model. ai.jevh.strata is still in LABELS so this removes it; to go back to Strata, swap these lines for
 #   plist ai.jevh.strata "$REPO" "$HOME/Strata-data/logs/launchd-strata.log" "HOME=$HOME" /bin/bash "$HERE/start_strata.sh"
 # and the watchdog's check (mac/watchdog.sh), and set the model in ~/.jevh/config.yaml back to qwen3.8-flash-next-coder.
+# A start script of this Mac's own, ~/.jevh/start_model.sh (or $JEVH_HOME/start_model.sh), runs instead of
+# mac/start_qwen4.sh: another server or model setup that serves the same API on :8083 (so the watchdog and
+# ~/.jevh/config.yaml still match) and survives this script being run again. Its log: ~/models/logs/launchd-model.log.
 mkdir -p "$HOME/models/logs"
-plist ai.jevh.qwen4 "$REPO" "$HOME/models/logs/launchd-qwen4.log" "HOME=$HOME" \
-  /bin/bash "$HERE/start_qwen4.sh"
+MODEL_START="$HERE/start_qwen4.sh"; MODEL_LOG="$HOME/models/logs/launchd-qwen4.log"
+if [ -f "${JEVH_HOME:-$HOME/.jevh}/start_model.sh" ]; then
+  MODEL_START="${JEVH_HOME:-$HOME/.jevh}/start_model.sh"; MODEL_LOG="$HOME/models/logs/launchd-model.log"
+  echo "model: $MODEL_START (this Mac's own start script)"
+fi
+plist ai.jevh.qwen4 "$REPO" "$MODEL_LOG" "HOME=$HOME" \
+  /bin/bash "$MODEL_START"
 plist ai.jevh.laya "$OJ" "$OJ/logs/launchd-laya.log" "LAYA_DEVICE=cpu;LAYA_THREADS=8;LAYA_CHECKPOINT=$OJ/models/laya-harness" \
   "$OJ/.venv/bin/python" laya_bridge.py
 plist ai.jevh.jev-adapter "$OJ" "$OJ/logs/launchd-adapter.log" "" \

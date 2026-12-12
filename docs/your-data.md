@@ -11,6 +11,7 @@ The home folder is `~/.jevh` (or wherever `JEVH_HOME` points). It is used only i
 ├── config.yaml     your settings, laid over the checkout's config.yaml (relative paths: relative to ~/.jevh)
 ├── personas/       your personas; one named like a built-in persona replaces it
 ├── skills/         your skills (same rule), learned skills (learned/) and lesson notes (_lessons/)
+├── start_model.sh  (Mac, optional) starts your own model server on :8083 instead of mac/start_qwen4.sh (mac/install_autostart.sh)
 └── workspace/      memory, failure log, reviews, notebook, newsroom, usage, sessions, data snapshots, your eval runs (evals/)
 ```
 
