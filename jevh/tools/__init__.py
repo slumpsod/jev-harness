@@ -199,14 +199,17 @@ on a timer, so you only set them up). Use it to follow something over time; for 
         """comfy (ComfyUI): wf = comfy.load(name); comfy.find(wf, class_type); comfy.set(wf, {"node.input": v});
 comfy.seed(); paths = comfy.run(wf) -> saved artifacts. comfy.workflows() lists the available files."""),
     "blueprint": ToolInfo(
-        "compose a project as a team of assistants on a Blueprint: cast the workers, write the part each "
-        "plays, wire the order, and save it for the user to review, edit and run on the Blueprint page; also "
-        "list, show, edit, remove and read the runs of saved teams. For 'spin up a team for X' / 'compose a "
-        "blueprint' / multi-part projects (a game, a site, a campaign) that several assistants should do in "
-        "order - not for a task you can just do in one turn, and not for running a team (that is the user's)",
+        "compose a project as a team of assistants on a Blueprint - ONLY when the user asks for a team, "
+        "never proactively: cast the workers, write the part each plays, wire the order, and save it for "
+        "the user to review, edit and run on the Blueprint page; also list, show, edit, remove and read the "
+        "runs of saved teams. For 'spin up a team for X' / 'compose a blueprint' / multi-part projects (a "
+        "game, a site, a campaign) that several assistants should do in order - not for a task you can just "
+        "do in one turn, not for running a team (that is the user's), and not on your own initiative",
         """blueprint (the user's Blueprint page: teams of assistants drawn as a node graph; you compose, the user
-runs). Use it when a project is several parts that different assistants should do in order; a task one
-assistant can do in one turn you just do yourself.
+runs). Compose ONLY when the user asks for a team - never proactively: if a project looks like it would
+benefit from one, suggest a team and wait for the user's go-ahead. When asked, and the project is several
+parts that different assistants should do in order, use it; a task one assistant can do in one turn you
+just do yourself.
 - blueprint.personas() -> [{name, description}]: the assistants you can cast. A worker with no persona
   is left to Jev to route at run time.
 - blueprint.create(name, description, workers, wires=None, is_block=False) -> {id, name, order, ...}:

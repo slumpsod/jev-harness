@@ -47,8 +47,9 @@ team can be marked **Save as block**, which makes it one node of any other bluep
 it in the wired order, with nobody there to answer their questions. Each node's dot shows its state as the team works; the run's
 answer, and every node's, is kept under **Runs**, with **Open session** to carry on that session in the chat. **Stop** ends a
 run. A blueprint used as a block by another cannot be deleted until those wires are removed. You can also have the assistant
-compose one for you in the chat ("spin up a team for X"): it casts the workers, writes the part each plays and wires the order;
-the team lands here to review, edit and run. How it works:
+compose one for you in the chat ("spin up a team for X") — teams are made by request only, never on the assistant's own
+initiative: it casts the workers, writes the part each plays and wires the order, and the team lands here to review, edit and
+run. How it works:
 [architecture/26-blueprint.md](architecture/26-blueprint.md). The same from a terminal: `paragon blueprint`.
 
 ## The chat bar

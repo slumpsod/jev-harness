@@ -62,8 +62,10 @@ the `blueprint-teams` skill, [skills/blueprint-teams/SKILL.md](../../skills/blue
 chat — "create a tower defense game called God Tower, hand-painted style, campaign about non-believers trying to take down the
 holy tower" — and the worker casts the team from `personas()` (the assistants and what each is for), writes the part each plays
 into its description (carrying your words in: the worker only sees the request, its own description, and what the nodes wired
-into it produced), wires the order, and saves with `create()`. It can also `show`, `update`, `list`, `runs` and `delete` what is
-saved — "ask the worker to edit the blueprint" is `blueprint.update`. The harness points every worker REPL at the workspace's
+into it produced), wires the order, and saves with `create()`. Composing happens **only by request**: a worker never creates
+a team on its own initiative — if a project looks like it would benefit from one, the worker suggests a team and waits for the
+user's go-ahead (the rule stands until further notice; it is in the skill and the tool's guide too). It can also `show`,
+`update`, `list`, `runs` and `delete` what is saved — "ask the worker to edit the blueprint" is `blueprint.update`. The harness points every worker REPL at the workspace's
 store (`blueprint.worker_env`: `JEVH_BLUEPRINT_DB`), so what a worker saves is what the page shows (its `rev` poll picks it up)
 and what you save is what the worker sees. Running stays the user's: the page's Run button or the command line below — a
 composed team is a draft until you submit it, and you can edit any node on the page first.

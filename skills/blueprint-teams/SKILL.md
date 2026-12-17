@@ -1,6 +1,6 @@
 ---
 name: blueprint-teams
-description: Composing a project as a team of assistants on a Blueprint - when the user asks for a multi-part build (a game, a site, a campaign) that several assistants should do in order, design the team, write the part each worker plays, wire the order, and save it for the user to review, edit and run.
+description: Composing a project as a team of assistants on a Blueprint - ONLY when the user asks for a team, never proactively - when the user asks for a multi-part build (a game, a site, a campaign) that several assistants should do in order, design the team, write the part each worker plays, wire the order, and save it for the user to review, edit and run.
 ---
 # Composing a blueprint team
 
@@ -8,9 +8,11 @@ A blueprint is a team drawn as a graph: each node is an assistant (or a saved bl
 node) with a title and a description of the part it plays; wires say who works after whom. The
 dashboard's Blueprint page draws it; the user runs it with a request. You compose; they submit.
 
-- **When**: the project is several parts done by different assistants in an order - a game (research
-  -> story -> build -> test), a site (copy -> design -> code), a review pipeline. **Not** for a task
-  one assistant can do in one turn: do that yourself.
+- **When - by request only**: compose a team ONLY when the user asks for one. Never proactively: if a
+  project looks like it would benefit from a team, suggest one and wait for the user's go-ahead
+  (this stands until further notice). Then: the project is several parts done by different assistants
+  in an order - a game (research -> story -> build -> test), a site (copy -> design -> code), a review
+  pipeline. **Not** for a task one assistant can do in one turn: do that yourself.
 - **Cast**: `blueprint.personas()` lists the assistants and what each is for. Pick by description; a
   worker with no persona is left to Jev to route at run time. Reuse a saved team as one node with
   `{"title": ..., "block": <id or name>}`.
