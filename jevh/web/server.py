@@ -42,6 +42,7 @@ from .. import cron
 from .. import settings as usersettings
 from .. import training
 from .. import newsroom as nr
+from .. import blueprint as bpmod
 from .. import restart as restarter
 from .. import update as updater
 from ..bus import jsonable, task_json
@@ -151,6 +152,26 @@ class Hub:
             on_change=lambda: self.publish("cron", {"rev": self.cron.rev()}),
             on_done=lambda job, run: self.publish("cron_done", {"job": job["name"], "id": job["id"], "status": run["status"],
                                                                "error": run.get("error") or "", "answer": (run.get("answer") or "")[:200]}))
+        # blueprints (jevh/blueprint.py): workflows of assistants drawn as a node graph; the page runs them on demand
+        self.blueprint_cfg = bpmod.settings(cfg.raw)
+        self.blueprints = bpmod.Blueprints(cfg.workspace / "blueprint.db", self.blueprint_cfg)
+        self.blueprint_runner = bpmod.Runner(
+            self.blueprints, self._run_blueprint,
+            on_change=lambda: self.publish("blueprint", {"rev": self.blueprints.rev()}),
+            on_done=lambda bp_, run: self.publish("blueprint_done", {"bp": bp_["name"], "id": bp_["id"], "status": run["status"],
+                                                                    "error": run.get("error") or "", "answer": (run.get("answer") or "")[:200]}))
+
+    def _run_blueprint(self, bp: dict, request: str, cancel: threading.Event) -> dict:
+        """Do one blueprint on a harness of its own: the whole team works in one fresh session (History lists it)."""
+        def make(on_event):
+            h = self._factory(on_event)
+            h.devices = self.devices
+            return h
+        def on_step(step):
+            self.publish("blueprint_step", {"bp": bp["id"], **{k: step.get(k) for k in ("id", "title", "status")}})
+        return bpmod.run_blueprint(bp, request, self.blueprints.get, make, cancel,
+                                   float(self.blueprint_cfg["timeout_minutes"]) * 60, on_step=on_step,
+                                   cfg=self.blueprint_cfg)
 
     def _run_cron_job(self, job: dict, cancel: threading.Event, on_session) -> dict:
         """Do one cron job on a harness of its own: a new session that is no part of the chat (History lists it)."""
@@ -531,6 +552,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
                 hub.newsroom_summaries.start()
         if hub.cron_cfg["enabled"]:
             hub.cron_runner.start()
+        hub.blueprint_runner.start()
         nightly = training.Nightly(hub.harness.cfg)   # judging what the small model decided (training.judge.auto)
         nightly.start()
         yield
@@ -538,6 +560,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         hub.newsroom_runner.stop()
         hub.newsroom_summaries.stop()
         hub.cron_runner.stop()
+        hub.blueprint_runner.stop()
         try:   # the dashboard is going away: so is the browser the session kept open
             from ..tools.browser import close_kept
             await asyncio.to_thread(close_kept, Path(hub.harness.session_dir))
@@ -1264,6 +1287,64 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         hub.publish("cron", {"rev": hub.cron.rev()})
         return {"ok": True}
 
+    # -- Blueprints: workflows of assistants drawn as a node graph (jevh/blueprint.py) ---------------------
+    def blueprint_call(fn, *a, **kw):
+        try:
+            return fn(*a, **kw)
+        except bpmod.BlueprintError as e:
+            raise HTTPException(400, str(e)) from None
+
+    @app.get("/api/blueprint")
+    def blueprint_board(rev: int = -1) -> dict:
+        """The blueprints. With `rev` equal to the current one, only says nothing changed (a page polls with it)."""
+        if rev == hub.blueprints.rev():
+            return {"unchanged": True}
+        return {"rev": hub.blueprints.rev(), "blueprints": hub.blueprints.blueprints(),
+                "running": hub.blueprint_runner.running()}
+
+    @app.get("/api/blueprint/one")
+    def blueprint_one(id: int) -> dict:
+        return {"blueprint": blueprint_call(hub.blueprints.need, id), "runs": hub.blueprints.runs(id, 10)}
+
+    @app.post("/api/blueprint/save")
+    async def blueprint_save(request: Request) -> dict:
+        """Make or change a blueprint: name, description, nodes (assistants and blocks), edges, is_block."""
+        body = await request.json()
+        b = blueprint_call(hub.blueprints.save, body.get("name"), body.get("nodes") or [], body.get("edges") or [],
+                           description=body.get("description") or "", is_block=bool(body.get("is_block")),
+                           bid=num(body, "id") if body.get("id") else None)
+        hub.publish("blueprint", {"rev": hub.blueprints.rev()})
+        return {"blueprint": b}
+
+    @app.post("/api/blueprint/delete")
+    async def blueprint_delete(request: Request) -> dict:
+        body = await request.json()
+        bid = num(body, "id")
+        hub.blueprint_runner.stop_run(bid)
+        if not blueprint_call(hub.blueprints.delete, bid):
+            raise HTTPException(404, "no such blueprint")
+        hub.publish("blueprint", {"rev": hub.blueprints.rev()})
+        return {"ok": True}
+
+    @app.post("/api/blueprint/run")
+    async def blueprint_run(request: Request) -> dict:
+        """Run a blueprint with a request. It runs in the background; the page sees each node start and end."""
+        body = await request.json()
+        request_text = str(body.get("request") or "").strip()
+        if not request_text:
+            raise HTTPException(400, "the team needs something to work on: write the request")
+        return {"run": blueprint_call(hub.blueprint_runner.run_now, num(body, "id"), request_text[:2000])}
+
+    @app.post("/api/blueprint/stop")
+    async def blueprint_stop(request: Request) -> dict:
+        body = await request.json()
+        return {"stopped": hub.blueprint_runner.stop_run(num(body, "id"))}
+
+    @app.get("/api/blueprint/runs")
+    def blueprint_runs(id: int, limit: int = 20) -> dict:
+        blueprint_call(hub.blueprints.need, id)
+        return {"runs": hub.blueprints.runs(id, max(1, min(limit, 100)))}
+
     # -- Settings page: the model, the quick model and the web search engine (jevh/settings.py) ---------------------------
     def settings_payload(fresh: bool = False) -> dict:
         return {**usersettings.view(hub.cfg), "options": usersettings.model_options(hub.cfg, fresh=fresh),
@@ -1751,6 +1832,8 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         try:
             if hub.cron.running():
                 raise HTTPException(409, "a scheduled job is running: wait for it to finish")
+            if hub.blueprint_runner.running():
+                raise HTTPException(409, "a blueprint team is running: wait for it to finish")
             cmd = getattr(app.state, "restart_cmd", None)
             restarter.schedule(port, hub.cfg.workspace / "restart.log", cmd() if callable(cmd) else cmd)
         except HTTPException:

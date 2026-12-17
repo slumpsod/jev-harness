@@ -10,7 +10,7 @@ The left rail (a bar along the bottom on a phone) opens two kinds of view:
 
 - **Panels** (Inspector, Artifacts, Memory, Browser, History, Review, Notebook) open beside the chat, which stays in view.
   The same tab again, Esc or the X closes one.
-- **Pages** (Newsroom and Cron, below the rail's divider, and Settings, the sliders icon above Appearance) take the place of the chat
+- **Pages** (Newsroom, Cron and Blueprint, below the rail's divider, and Settings, the sliders icon above Appearance) take the place of the chat
   and its panel, so they can use the whole width: the Newsroom's tiles fill as many columns as fit (a Large tile takes two),
   and Settings has its sections in a column of their own. **Chat** at the top of a page, Esc (outside a text field) or the
   page's rail button again goes back to the chat as you left it, scrolled where you were, with the panel that was open. A
@@ -33,6 +33,21 @@ why it failed) with **Open in chat** to carry on that session. **Run now** runs 
 finished run shows a toast and puts a count on the rail's clock until you open the job's runs. Jobs only run while the dashboard is open; one
 whose time passed while it was closed (or while you were mid-turn for more than 10 minutes) is listed as *missed*, not run late. How it works:
 [architecture/23-cron.md](architecture/23-cron.md). The same from a terminal: `paragon cron`.
+
+
+## Blueprint
+
+The node icon below the divider opens **Blueprint**: workflows of assistants, drawn as a node graph. **New blueprint** opens the
+editor: **+ Assistant** and **+ Block** place nodes on the canvas, drag to place them, click a node to describe its part in the
+inspector (title, which assistant plays it, what it should do), and click a node's right dot then another node to wire the order
+— each worker sees the request, its own description and what the nodes wired into it produced. **Save** keeps the drawing; a
+team can be marked **Save as block**, which makes it one node of any other blueprint.
+
+**Run** asks what the team should work on and starts it: the whole team works in one session of its own, each worker a turn of
+it in the wired order, with nobody there to answer their questions. Each node's dot shows its state as the team works; the run's
+answer, and every node's, is kept under **Runs**, with **Open session** to carry on that session in the chat. **Stop** ends a
+run. A blueprint used as a block by another cannot be deleted until those wires are removed. How it works:
+[architecture/26-blueprint.md](architecture/26-blueprint.md). The same from a terminal: `paragon blueprint`.
 
 ## The chat bar
 

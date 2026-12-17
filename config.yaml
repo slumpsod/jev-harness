@@ -189,6 +189,17 @@ cron:
   keep_runs: 30          # runs kept per job
   max_jobs: 40
 
+# Blueprints (jevh/blueprint.py, docs/architecture/26-blueprint.md): workflows of assistants drawn as a node graph on the
+# dashboard's Blueprint page. Each run is a team at work: one fresh session, each node a turn of it, pinned to its
+# assistant. Runs happen when you ask (the page, or `paragon blueprint run`); nothing is scheduled.
+blueprint:
+  timeout_minutes: 60    # a run still going after this long is stopped
+  keep_runs: 30          # runs kept per blueprint
+  max_blueprints: 60     # how many blueprints a workspace keeps
+  max_nodes: 30          # (the graph itself is capped at 40 nodes in jevh/blueprint.py)
+  answer_cap: 2000       # characters of one node's answer handed to the nodes wired into it
+  context_cap: 8000      # characters of upstream answers a node is shown in total
+
 learning: true                  # remember facts and learn skills after successful turns (jevh/learn.py)
 
 # Training data for the next small Jev (jevh/training.py, docs/architecture/25-training.md): every decision, who answered it
