@@ -143,7 +143,7 @@ python evals/thinking_watch_cases.py   # when to pause a long think and test the
 paragon failures                          # logged failures; `export out.jsonl` to study them
 paragon review                            # flagged sessions; `flag <session> "note"`, `run <id>` (a model's verdict)
 paragon cron                              # cron jobs (tasks done on a schedule): `add "name" "request" -s "weekdays at 8:30"`, `run`, `runs`, `pause`, `resume`, `rm`
-paragon blueprint                         # blueprints (workflows of assistants as a node graph): `show`, `run <id> "request"`, `runs`, `block`, `rm`
+paragon blueprint                         # blueprints (workflows of assistants as a node graph): `show`, `run <id> "request"`, `runs`, `block`, `rm` (ask in the chat to compose one)
 paragon newsroom                          # the Newsroom board (widgets that follow news and posts; ask in the chat to add one)
 paragon notebook                          # your notebook; `idea "..."`, `problem "..."`, `done <id>`, `-q words`
 ```
@@ -170,7 +170,7 @@ stops, `/steer <text>` always adds.
 | `paragon notebook` | your notebook of ideas and problems |
 | `paragon newsroom` | the Newsroom board from a terminal: `kinds`, `add`, `refresh`, `notes`, `rm` (see [docs/newsroom.md](docs/newsroom.md)) |
 | `paragon cron` | cron jobs from a terminal: `add`, `run`, `runs`, `pause`, `resume`, `rm` (see [docs/architecture/23-cron.md](docs/architecture/23-cron.md)) |
-| `paragon blueprint` | blueprints from a terminal: `show`, `run`, `runs`, `block`, `rm` (see [docs/architecture/26-blueprint.md](docs/architecture/26-blueprint.md)) |
+| `paragon blueprint` | blueprints from a terminal: `show`, `run`, `runs`, `block`, `rm`; the assistant composes and edits them from the chat too (see [docs/architecture/26-blueprint.md](docs/architecture/26-blueprint.md)) |
 | `paragon context` | the context window each model is loaded with, and where the harness will condense its steps |
 | `paragon app` | the desktop app: the dashboard in a window, a tray icon, and while it is minimized a floating orb you click to chat; on another computer, it also lets the assistant use it (see [docs/devices.md](docs/devices.md)) |
 | `paragon users` | accounts that sign in to the dashboard from other devices: `add`, `list`, `password`, `remove` |

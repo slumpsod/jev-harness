@@ -3102,8 +3102,8 @@ function renderBlueprint() {
   $("bp").innerHTML = `
     ${d.blueprints.length ? `<div class="bpcards">${cards}</div>`
       : `<div class="empty">No blueprints yet. A blueprint is a team of assistants drawn as a graph: place each
-         worker, write the part it plays, wire the order, and run it with a request. <b>New blueprint</b> to draw one,
-         or ask in the chat.</div>`}
+         worker, write the part it plays, wire the order, and run it with a request. <b>New blueprint</b> to draw one, or ask in the chat to
+         compose one ("spin up a team for X").</div>`}
     <div class="kv" style="margin-top:12px">Runs happen when you ask: the page runs a team now, or
       <code>paragon blueprint run &lt;id&gt; "the request"</code> from a terminal. Every run is one session in History.</div>`;
   for (const b of d.blueprints) if (BP.open.has(b.id) && BP.runs[b.id] === undefined) bpLoadRuns(b.id);

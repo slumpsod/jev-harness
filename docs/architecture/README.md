@@ -32,7 +32,7 @@ name.
 | [23 Cron jobs](23-cron.md) | The dashboard's Cron page: requests the assistant carries out on a schedule, each in a session of its own; the schedule, the timer (waits while you work, missed runs, two dashboards), one run with nobody to answer (unverified; bench: `evals/bench/cron.py`) |
 | [24 Tiers](24-tiers.md) | What Jev reads first: each skill's home persona, skills and personas moving back a tier when unused and forward when used, the fallback, `paragon assign` |
 | [25 Training data](25-training.md) | Keeping real decisions for the next small Jev: who answered each one, what happened after, the strong model judging when idle, masking, and the export. Off by default. |
-| [26 Blueprints](26-blueprint.md) | The dashboard's Blueprint page: workflows of assistants drawn as a node graph — place them, describe their part, wire the order, run the team in one session; a saved team is a block another blueprint can use as one node |
+| [26 Blueprints](26-blueprint.md) | The dashboard's Blueprint page: workflows of assistants drawn as a node graph — place them, describe their part, wire the order, run the team in one session; a saved team is a block another blueprint can use as one node. The assistant composes and edits them from the chat too (the `blueprint` worker tool, the `blueprint-teams` skill) |
 | [18 Session history](18-session-history.md) | The dashboard's History tab: past sessions, each put by Jev in the category of the assistant whose field it is about (asked once per session in the background; live check: `evals/bench/history.py`, eval: `evals/session_category_cases.py`) |
 
 Keeping them current: [tools/](tools/README.md) re-anchors every `file:line` after the code moves, checks

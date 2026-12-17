@@ -9,6 +9,7 @@ Function names are given instead of line numbers: search for them.
 flowchart LR
   PAGE["Blueprint page<br/>index.html: renderBlueprint, renderBpEditor"] -->|"POST /api/blueprint/save, run, stop, delete"| API["web/server.py<br/>blueprint_* routes"]
   CLI["paragon blueprint<br/>blueprint.main"] --> STORE
+  WORKER["a worker in the chat<br/>tools/blueprint.py: create, update, ..."] -->|"JEVH_BLUEPRINT_DB: the workspace's store"| STORE
   API --> STORE[("workspace/blueprint.db<br/>blueprints, runs, meta")]
   API -->|"run_now: queue"| RUN["Runner (one blueprint at a time)"]
   RUN -->|"Hub._run_blueprint"| RB["blueprint.run_blueprint"]
@@ -54,6 +55,19 @@ whole team is measured against `blueprint.timeout_minutes` from its own start; S
 logged as cancelled. `Runner` runs one blueprint at a time on a thread of its own (local models serve one team well, not
 several); queued runs wait their turn, and `stop_run` ends the running one.
 
+## Composing from the chat
+
+The assistant composes blueprints too, with the `blueprint` worker tool ([jevh/tools/blueprint.py](../../jevh/tools/blueprint.py);
+the `blueprint-teams` skill, [skills/blueprint-teams/SKILL.md](../../skills/blueprint-teams/SKILL.md), teaches it when). Ask in the
+chat — "create a tower defense game called God Tower, hand-painted style, campaign about non-believers trying to take down the
+holy tower" — and the worker casts the team from `personas()` (the assistants and what each is for), writes the part each plays
+into its description (carrying your words in: the worker only sees the request, its own description, and what the nodes wired
+into it produced), wires the order, and saves with `create()`. It can also `show`, `update`, `list`, `runs` and `delete` what is
+saved — "ask the worker to edit the blueprint" is `blueprint.update`. The harness points every worker REPL at the workspace's
+store (`blueprint.worker_env`: `JEVH_BLUEPRINT_DB`), so what a worker saves is what the page shows (its `rev` poll picks it up)
+and what you save is what the worker sees. Running stays the user's: the page's Run button or the command line below — a
+composed team is a draft until you submit it, and you can edit any node on the page first.
+
 ## The page
 
 The rail's blueprint icon opens the page. **New blueprint** opens a dialog (name, what the team is for) and goes straight into
@@ -90,6 +104,7 @@ paragon blueprint rm 3                           # remove it
 ## Checking it
 
 `tests/test_blueprint.py` (offline: the graph is checked, a run is a team in one session with each worker a pinned turn, blocks
-run recursively, the queue serializes and stops, the API and the command line work) and `tests/test_blueprint_ui.py` (the page in
-a real browser: draw, wire, run, read, block, delete). Live models: not yet benched — the honest check is drawing a two-node
+run recursively, the queue serializes and stops, the API and the command line work), `tests/test_blueprint_tool.py` (the worker's
+tool: the cast, composing and editing, the refusals, the store the harness gives worker REPLs, the skill) and
+`tests/test_blueprint_ui.py` (the page in a real browser: draw, wire, run, read, block, delete). Live models: not yet benched — the honest check is drawing a two-node
 team and running it with a request you can verify by hand.

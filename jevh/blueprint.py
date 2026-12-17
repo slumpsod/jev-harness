@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import queue
 import sqlite3
 import sys
@@ -48,6 +49,20 @@ KINDS = ("agent", "block")
 
 def settings(raw: dict | None) -> dict:
     return {**DEFAULTS, **((raw or {}).get("blueprint") or {})}
+
+
+def default_path() -> Path:
+    """The store for this process: JEVH_BLUEPRINT_DB (set by the harness for worker REPLs), else the workspace's."""
+    if os.environ.get("JEVH_BLUEPRINT_DB"):
+        return Path(os.environ["JEVH_BLUEPRINT_DB"])
+    from .config import load_config
+    return load_config().workspace / "blueprint.db"
+
+
+def worker_env(cfg) -> dict[str, str]:
+    """Where the blueprints live, as an environment for a worker's REPL (the harness adds it to each
+    worker's own, not the process's: Harness.tool_env)."""
+    return {"JEVH_BLUEPRINT_DB": str(cfg.workspace / "blueprint.db")}
 
 
 class BlueprintError(ValueError):

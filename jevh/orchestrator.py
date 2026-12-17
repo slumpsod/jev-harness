@@ -27,6 +27,7 @@ from . import settings as user_settings
 from . import interject
 from . import show_work
 from . import light as lightmod
+from . import blueprint
 from .bus import Board, LimitError, Task
 from .config import Config, load_config
 from . import light
@@ -379,6 +380,7 @@ class Harness:
                 env[name] = str(value)
         env["JEVH_NANGO_DIR"] = str(self.cfg.workspace / "nango")   # the key/URL nango.start() keeps
         env.update(newsroom.worker_env(self.cfg))   # where the Newsroom board lives (jevh/newsroom.py)
+        env.update(blueprint.worker_env(self.cfg))  # where the Blueprint teams live (jevh/blueprint.py)
         env.update(training.worker_env(self.training, self.session))   # its tools' decisions are kept too
         env.update(websearch.search_env(self.cfg.raw.get("search")))   # the web search engine chosen in Settings (always set:
         return env                                                      # a stale JEVH_SEARCH_PROVIDER must not outvote the tab)

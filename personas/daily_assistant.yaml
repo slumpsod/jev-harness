@@ -13,8 +13,8 @@ model: {provider: lmstudio, model: qwen3.8-27b@q6_k, think: unlimited}
 skills_allowed: [daily-*, appointment-*, email-*, gmail-*, google-workspace*, gws-cli, maps,
                  document-tools, eco-insulation-quotes, "*payroll*", openhue, roku-ecp,
                  web-research-workflow, radon-mitigation-study, journalist, serpapi-image-search,
-                 pokemon-player, ideation, nango-*, learned-*]
-tools: [web, browser, desktop, devices, nango, newsroom]
+                 pokemon-player, ideation, nango-*, blueprint-teams, learned-*]
+tools: [web, browser, desktop, devices, nango, newsroom, blueprint]
 mcp: ["*"]
 can_request: ["*"]
 max_steps: 300
