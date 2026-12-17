@@ -198,6 +198,17 @@ on a timer, so you only set them up). Use it to follow something over time; for 
         "generate or edit images and video with ComfyUI workflows",
         """comfy (ComfyUI): wf = comfy.load(name); comfy.find(wf, class_type); comfy.set(wf, {"node.input": v});
 comfy.seed(); paths = comfy.run(wf) -> saved artifacts. comfy.workflows() lists the available files."""),
+    "calendar": ToolInfo(
+        "put a task on a day so the assistant does it then: anything for today, tomorrow, a date, a weekday or on a "
+        "repeat ('every weekday at 8:30'); the assistant's own calendar, made by it or by the user",
+        """calendar (the assistant's own calendar; the dashboard runs the tasks while it is open):
+- calendar.upcoming(7) -> the tasks on in the next 7 days, soonest first.
+- calendar.add("Morning mail", "Summarize my unread mail", on="tomorrow", at="8:30") -> the task as saved.
+  on: today, tomorrow, 2026-12-20, dec 22, friday, next friday, in 3 days. at: a time (8:30, 9am); empty: all day.
+  repeat: "daily", "weekdays at 8:30", "30 8 * * 1-5". persona: pin it to one assistant (default: Jev routes it).
+- calendar.list() -> everything, with its status. calendar.done(3) / calendar.undone(3) -> mark done / put it back.
+- calendar.remove(3); calendar.runs(3) -> drop it / what its runs did and answered.
+A task runs in a session of its own with nobody to answer it: write the request so it can be done unattended."""),
 }
 
 

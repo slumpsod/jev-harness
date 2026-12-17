@@ -7,7 +7,7 @@
     paragon skills consolidate [--apply] | paragon skills unmerge <name>  # merge skills that are one job (jevh/consolidate.py)
     paragon notebook                                  # your notebook of ideas and problems
     paragon newsroom                                  # the Newsroom: widgets that follow news and posts (docs/newsroom.md)
-    paragon cron                                      # cron jobs: tasks done on a schedule (docs/architecture/23-cron.md)
+    paragon calendar                                 # calendar: tasks the assistant does on a day (docs/architecture/23-calendar.md)
     paragon home [move]                               # move your own things out of the checkout
     paragon app                                       # the desktop app: the dashboard in a window, a tray icon (docs/devices.md)
     paragon users add|list|password|remove            # accounts that sign in to the dashboard from other devices
@@ -428,8 +428,8 @@ def subcommand(name: str):
         from .notebook import main
     elif name == "newsroom":
         from .newsroom import main
-    elif name == "cron":
-        from .cron import main
+    elif name == "calendar":
+        from .calendar import main
     elif name == "home":
         from .home import main
     elif name == "context":

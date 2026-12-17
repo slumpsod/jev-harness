@@ -1,11 +1,11 @@
 """The MCP servers a harness started stop when the harness is dropped: Hub.reset and Hub.load close the harness
-they replace, a cron job closes its own, and Harness.close is safe to call twice and never raises. All offline: each
+they replace, a calendar task closes its own, and Harness.close is safe to call twice and never raises. All offline: each
 harness's close is recorded (or a fake MCP hub's close is), nothing is started."""
 import threading
 
 import pytest
 
-from jevh import cron
+from jevh import calendar
 from jevh.jev import Jev
 from jevh.orchestrator import Harness
 from jevh.web.server import create_app
@@ -13,7 +13,7 @@ from jevh.web.server import create_app
 import jevh.tools.browser as browser_tool
 
 from conftest import FakeSystemOne, ScriptedLLM, noul_ans, py
-from test_cron import JOB, harness_for
+from test_calendar import EVENT, harness_for
 from test_web import TOKEN
 
 
@@ -78,19 +78,19 @@ def test_loading_a_past_session_closes_the_one_it_replaces(cfg, monkeypatch):
     assert out["session"] == first and closed == [first, second]
 
 
-def test_a_cron_job_closes_the_harness_of_its_own(cfg):
+def test_a_calendar_task_closes_the_harness_of_its_own(cfg):
     closed: list[str] = []
     make = harness_for(cfg, [py("p = save_artifact('note.txt', 'all quiet')\nfinal('Wrote the note.', [p])")])
 
     def factory(on_event):
         h = make(on_event)
-        h.close = lambda: closed.append(h.session)   # (the job's harness goes out of scope with the job)
+        h.close = lambda: closed.append(h.session)   # (the task's harness goes out of scope with the run)
         return h
 
-    out = cron.run_job(JOB, factory, threading.Event(), 60)
+    out = calendar.run_event(EVENT, factory, threading.Event(), 60)
     assert out["status"] == "ok" and closed == [out["session"]]
 
 
 def test_a_job_whose_harness_cannot_be_built_closes_nothing_and_reports_it(cfg):
-    out = cron.run_job(JOB, lambda on_event: (_ for _ in ()).throw(RuntimeError("no model")), threading.Event(), 60)
+    out = calendar.run_event(EVENT, lambda on_event: (_ for _ in ()).throw(RuntimeError("no model")), threading.Event(), 60)
     assert out["status"] == "error" and "RuntimeError: no model" in out["error"]   # (the finally breaks no path)

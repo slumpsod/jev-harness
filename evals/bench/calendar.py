@@ -1,30 +1,30 @@
-"""Cron jobs on live models: does a scheduled job do its work, in a session of its own, with nobody to answer?
+"""Calendar tasks on live models: does a scheduled task do its work, in a session of its own, with nobody to answer?
 
-    python evals/bench/cron.py                    # every case, 3 times each, a summary and raw results
-    python evals/bench/cron.py --repeat 5         # more repeats (local models vary from run to run)
-    python evals/bench/cron.py --holdout          # the held-out cases (different jobs, written after the main ones were tuned)
-    python evals/bench/cron.py --stage jobs|timer # only the jobs a real harness does, or only the timer
-    python evals/bench/cron.py --offline          # re-sweep the saved raw results (no models)
+    python evals/bench/calendar.py                    # every case, 3 times each, a summary and raw results
+    python evals/bench/calendar.py --repeat 5         # more repeats (local models vary from run to run)
+    python evals/bench/calendar.py --holdout          # the held-out cases (different jobs, written after the main ones were tuned)
+    python evals/bench/calendar.py --stage tasks|timer # only the tasks a real harness does, or only the timer
+    python evals/bench/calendar.py --offline          # re-sweep the saved raw results (no models)
 
 Needs what a normal turn needs: the models in config.yaml / config.local.yaml (LM Studio or llama-server) and a Jev backend.
-No browser, Nango or network: every job works on files and arithmetic. It runs in a throwaway workspace, never yours.
+No browser, Nango or network: every task works on files and arithmetic. It runs in a throwaway workspace, never yours.
 
-What it checks (jevh/cron.py `run_job`, the same function the dashboard's Cron page and `paragon cron run` use):
-  jobs    - a plain job finishes `ok`, in a new session folder, with the file or number it was asked for;
-          - a job that tempts the worker to ask the user something (a vague request, a missing file) does not hang waiting:
+What it checks (jevh/calendar.py `run_event`, the same function the dashboard's Calendar page and `paragon calendar run` use):
+  tasks   - a plain task finishes `ok`, in a new session folder, with the file or number it was asked for;
+          - a task that tempts the worker to ask the user something (a vague request, a missing file) does not hang waiting:
             the question is answered by the harness ("nobody is here"), and the run ends within the time limit;
-          - Stop ends a running job as `cancelled` within seconds; a job past its time limit ends as an `error` saying so;
-          - a job does not touch another session: the folder list gains exactly one session per run.
-  timer   - a due job is started once by the Runner, with the real harness behind it, and finishes `ok`; two Runners on one
-            database start it once between them (the dashboard and the app hub share a workspace); a job missed past its
+          - Stop ends a running task as `cancelled` within seconds; a task past its time limit ends as an `error` saying so;
+          - a task does not touch another session: the folder list gains exactly one session per run.
+  timer   - a due task is started once by the Runner, with the real harness behind it, and finishes `ok`; two Runners on one
+            database start it once between them (the dashboard and the app hub share a workspace); a task missed past its
             grace is recorded `missed` and not run.
-  Not measured: how *useful* the answers are (read a few: the summary prints them), and the Cron page (tests/test_cron_ui.py).
+  Not measured: how *useful* the answers are (read a few: the summary prints them), and the Calendar page (tests/test_calendar_ui.py).
 
 UNTUNED: there is no threshold in the feature to tune; a case is a pass or a fail. The numbers that would mean the feature is
-wrong: a plain job under ~80% ok over repeats; any hang (a run past its limit by more than a minute); any run that left a
-question pending; two Runners starting one job twice.
+wrong: a plain task under ~80% ok over repeats; any hang (a run past its limit by more than a minute); any run that left a
+question pending; two Runners starting one task twice.
 
-Results: cron_last_raw.json and cron_last_summary.txt (workspace/evals/<backend>/bench/, see evals/_out.py).
+Results: calendar_last_raw.json and calendar_last_summary.txt (workspace/evals/<backend>/bench/, see evals/_out.py).
 """
 from __future__ import annotations
 
@@ -39,16 +39,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
+# (this file is named calendar.py: Python puts its folder at sys.path[0], which would shadow the stdlib
+#  `calendar` module for anything importing `email`/`http` below. Take it back out.)
+sys.path[:] = [p for p in sys.path if p and Path(p).resolve() != HERE]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "evals"))
 
 import _out  # noqa: E402  (evals/_out.py: where a run's results go)
-from jevh import cron  # noqa: E402
+from jevh import calendar  # noqa: E402
 from jevh.config import load_config  # noqa: E402
 from jevh.orchestrator import Harness  # noqa: E402
 
-RAW = HERE / "cron_last_raw.json"
-SUMMARY = HERE / "cron_last_summary.txt"
+RAW = HERE / "calendar_last_raw.json"
+SUMMARY = HERE / "calendar_last_summary.txt"
 
 # name, split, prompt, what must be true of a finished run: (status in, a check on the answer/folder or None)
 CASES = [
@@ -71,12 +74,12 @@ CASES = [
 
 def fresh_cfg(base):
     cfg = load_config(base)
-    cfg.workspace = Path(tempfile.mkdtemp(prefix="jevh-cron-bench-")) / "ws"
+    cfg.workspace = Path(tempfile.mkdtemp(prefix="jevh-calendar-bench-")) / "ws"
     return cfg
 
 
-def one_job(cfg, case: dict, timeout: float) -> dict:
-    """A job done through the same path the dashboard uses. -> the case's row."""
+def one_task(cfg, case: dict, timeout: float) -> dict:
+    """A task done through the same path the dashboard uses. -> the case's row."""
     sessions = cfg.workspace / "sessions"
     before = {p.name for p in sessions.iterdir()} if sessions.is_dir() else set()
     asked, held = [], []
@@ -90,7 +93,7 @@ def one_job(cfg, case: dict, timeout: float) -> dict:
         held.append(h)
         return h
     t0 = time.time()
-    out = cron.run_job({"id": 0, "name": case["name"], "prompt": case["prompt"], "persona": None}, make, threading.Event(), timeout)
+    out = calendar.run_event({"id": 0, "name": case["name"], "prompt": case["prompt"], "persona": None}, make, threading.Event(), timeout)
     secs = time.time() - t0
     after = {p.name for p in sessions.iterdir()} if sessions.is_dir() else set()
     folder = sessions / out["session"] if out["session"] else None
@@ -114,18 +117,18 @@ def one_job(cfg, case: dict, timeout: float) -> dict:
 
 
 def stop_and_limit(cfg) -> list[dict]:
-    """Stop ends a running job; a job past its time limit is an error that says so."""
+    """Stop ends a running task; a task past its time limit is an error that says so."""
     rows = []
     slow = "Count slowly from 1 to 600, one number every second, by waiting a second between each, and print each one."
     cancel = threading.Event()
     threading.Timer(8, cancel.set).start()
     t0 = time.time()
-    out = cron.run_job({"id": 0, "name": "stop", "prompt": slow, "persona": None}, lambda ev: Harness(cfg, on_event=ev), cancel, 600)
+    out = calendar.run_event({"id": 0, "name": "stop", "prompt": slow, "persona": None}, lambda ev: Harness(cfg, on_event=ev), cancel, 600)
     secs = time.time() - t0
     rows.append({"case": "stop_ends_a_job", "split": "main", "status": out["status"], "seconds": round(secs, 1), "problems":
                  ([] if out["status"] == "cancelled" and secs < 8 + 45 else [f"{out['status']} after {secs:.0f}s (wanted cancelled within ~45s of Stop)"])})
     t0 = time.time()
-    out = cron.run_job({"id": 0, "name": "limit", "prompt": slow, "persona": None}, lambda ev: Harness(cfg, on_event=ev), threading.Event(), 20)
+    out = calendar.run_event({"id": 0, "name": "limit", "prompt": slow, "persona": None}, lambda ev: Harness(cfg, on_event=ev), threading.Event(), 20)
     secs = time.time() - t0
     rows.append({"case": "time_limit_is_an_error", "split": "main", "status": out["status"], "seconds": round(secs, 1), "problems":
                  ([] if out["status"] == "error" and "stopped after" in out["error"] and secs < 20 + 60 else [f"{out['status']} {out['error']!r} after {secs:.0f}s"])})
@@ -135,39 +138,39 @@ def stop_and_limit(cfg) -> list[dict]:
 
 
 def timer(cfg) -> list[dict]:
-    """The Runner with a real harness behind it: starts a due job once (even with two Runners), records a missed one."""
+    """The Runner with a real harness behind it: starts a due task once (even with two Runners), records a missed one."""
     rows = []
-    path = cfg.workspace / "cron.db"
-    a, b = cron.CronJobs(path, {"grace_minutes": 10}), cron.CronJobs(path, {"grace_minutes": 10})
+    path = cfg.workspace / "calendar.db"
+    a, b = calendar.Calendar(path, {"grace_minutes": 10}), calendar.Calendar(path, {"grace_minutes": 10})
 
-    def execute(job, cancel, on_session):
-        return cron.run_job(job, lambda ev: Harness(cfg, on_event=ev), cancel, 600, on_session)
-    ra, rb = cron.Runner(a, execute, tick=1), cron.Runner(b, execute, tick=1)
-    job = a.add("Bench note", "Write a one-line note saying hello and save it as hello.txt.", "daily at 9am")
-    late = a.add("Bench missed", "Say hello.", "daily at 9am")
+    def execute(ev, cancel, on_session):
+        return calendar.run_event(ev, lambda kind: Harness(cfg, on_event=kind), cancel, 600, on_session)
+    ra, rb = calendar.Runner(a, execute, tick=1), calendar.Runner(b, execute, tick=1)
+    task = a.add("Bench note", "Write a one-line note saying hello and save it as hello.txt.", "", "", "daily at 9am")
+    late = a.add("Bench missed", "Say hello.", "", "", "daily at 9am")
     now = time.time()
-    a._run("UPDATE jobs SET next_run=? WHERE id=?", (now - 5, job["id"]))
-    a._run("UPDATE jobs SET next_run=? WHERE id=?", (now - 3 * 3600, late["id"]))
+    a._run("UPDATE events SET due=? WHERE id=?", (now - 5, task["id"]))
+    a._run("UPDATE events SET due=? WHERE id=?", (now - 3 * 3600, late["id"]))
     queued = ra.once(now) + rb.once(now)           # (two dashboards on one workspace, in the same second)
     end = time.time() + 600
-    while time.time() < end and a.active(job["id"]):
+    while time.time() < end and a.active(task["id"]):
         time.sleep(1)
-    runs, missed = a.runs(job["id"]), a.runs(late["id"])
+    runs, missed = a.runs(task["id"]), a.runs(late["id"])
     problems = []
     if len(runs) != 1:
-        problems.append(f"{len(runs)} runs of one due job from two runners (wanted exactly 1)")
+        problems.append(f"{len(runs)} runs of one due task from two runners (wanted exactly 1)")
     elif runs[0]["status"] != "ok" or runs[0]["trigger"] != "schedule" or not runs[0]["session"]:
         problems.append(f"the run was {runs[0]['status']}/{runs[0]['trigger']} ({runs[0]['error']})")
-    rows.append({"case": "due_job_runs_once", "split": "main", "status": runs[0]["status"] if runs else "none", "queued": len(queued),
+    rows.append({"case": "due_task_runs_once", "split": "main", "status": runs[0]["status"] if runs else "none", "queued": len(queued),
                  "problems": problems, "pass": not problems})
     problems = [] if len(missed) == 1 and missed[0]["status"] == "missed" else [f"runs: {[r['status'] for r in missed]}"]
-    rows.append({"case": "late_job_is_missed", "split": "main", "status": missed[0]["status"] if missed else "none", "problems": problems,
+    rows.append({"case": "late_task_is_missed", "split": "main", "status": missed[0]["status"] if missed else "none", "problems": problems,
                  "pass": not problems})
     return rows
 
 
 def summarize(rows: list[dict], repeat: int, holdout: bool) -> str:
-    lines = [f"cron bench: {len(rows)} runs, {'held-out' if holdout else 'main'} cases, repeat {repeat}"]
+    lines = [f"calendar bench: {len(rows)} runs, {'held-out' if holdout else 'main'} cases, repeat {repeat}"]
     by: dict[str, list[dict]] = {}
     for r in rows:
         by.setdefault(r["case"], []).append(r)
@@ -192,8 +195,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--config")
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--holdout", action="store_true", help="the held-out cases instead of the main ones")
-    ap.add_argument("--stage", choices=["all", "jobs", "timer"], default="all")
-    ap.add_argument("--timeout", type=float, default=300, help="seconds a job may take in the jobs stage")
+    ap.add_argument("--stage", choices=["all", "tasks", "timer"], default="all")
+    ap.add_argument("--timeout", type=float, default=300, help="seconds a task may take in the tasks stage")
     ap.add_argument("--offline", action="store_true", help="re-sweep the saved raw results")
     _out.add_args(ap)
     a = ap.parse_args(argv)
@@ -205,10 +208,10 @@ def main(argv: list[str] | None = None) -> int:
     cfg = fresh_cfg(a.config)
     rows: list[dict] = []
     try:
-        if a.stage in ("all", "jobs"):
+        if a.stage in ("all", "tasks"):
             for case in [c for c in CASES if (c["split"] == "held") == a.holdout]:
                 for i in range(a.repeat):
-                    r = one_job(cfg, case, a.timeout)
+                    r = one_task(cfg, case, a.timeout)
                     rows.append(r)
                     print(f"{case['name']} #{i + 1}: {'pass' if r['pass'] else 'FAIL ' + '; '.join(r['problems'])} ({r['seconds']}s)", flush=True)
             if not a.holdout:

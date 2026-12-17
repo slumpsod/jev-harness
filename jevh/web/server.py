@@ -38,7 +38,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from .. import context as ctxwin
-from .. import cron
+from .. import calendar
 from .. import settings as usersettings
 from .. import training
 from .. import newsroom as nr
@@ -143,22 +143,24 @@ class Hub:
         self.newsroom_runner = nr.Runner(
             self.newsroom, on_alerts=lambda notes: self.publish("newsroom_alert", {"notes": notes}),
             on_change=lambda: (self.publish("newsroom", {"rev": self.newsroom.rev()}), self.newsroom_summaries.wake()))
-        # cron jobs (jevh/cron.py): the page lists them; the runner starts each on its schedule, in a harness of its own
-        self.cron_cfg = cron.settings(cfg.raw)
-        self.cron = cron.CronJobs(cfg.workspace / "cron.db", self.cron_cfg)
-        self.cron_runner = cron.Runner(
-            self.cron, self._run_cron_job, ready=lambda: not self.busy.locked(),   # (not while a turn of the user's runs)
-            on_change=lambda: self.publish("cron", {"rev": self.cron.rev()}),
-            on_done=lambda job, run: self.publish("cron_done", {"job": job["name"], "id": job["id"], "status": run["status"],
-                                                               "error": run.get("error") or "", "answer": (run.get("answer") or "")[:200]}))
+        # calendar tasks (jevh/calendar.py): the page lists them; the runner starts each when its day comes, in a
+        # harness of its own. The old Cron page's jobs (workspace/cron.db) come over once, as repeating tasks.
+        self.calendar_cfg = calendar.settings(cfg.raw)
+        self.calendar = calendar.Calendar(cfg.workspace / "calendar.db", self.calendar_cfg,
+                                          cron_db=cfg.workspace / "cron.db")
+        self.calendar_runner = calendar.Runner(
+            self.calendar, self._run_calendar_event, ready=lambda: not self.busy.locked(),   # (not while a turn of the user's runs)
+            on_change=lambda: self.publish("calendar", {"rev": self.calendar.rev()}),
+            on_done=lambda ev, run: self.publish("calendar_done", {"task": ev["name"], "id": ev["id"], "status": run["status"],
+                                                                   "error": run.get("error") or "", "answer": (run.get("answer") or "")[:200]}))
 
-    def _run_cron_job(self, job: dict, cancel: threading.Event, on_session) -> dict:
-        """Do one cron job on a harness of its own: a new session that is no part of the chat (History lists it)."""
+    def _run_calendar_event(self, ev: dict, cancel: threading.Event, on_session) -> dict:
+        """Do one calendar task on a harness of its own: a new session that is no part of the chat (History lists it)."""
         def make(on_event):
             h = self._factory(on_event)
             h.devices = self.devices
             return h
-        return cron.run_job(job, make, cancel, float(self.cron_cfg["timeout_minutes"]) * 60, on_session)
+        return calendar.run_event(ev, make, cancel, float(self.calendar_cfg["timeout_minutes"]) * 60, on_session)
 
     def _adopt(self, harness) -> None:
         harness.browser_dock = True   # a watched browser shows in the Browser panel, not a window
@@ -529,15 +531,15 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
             hub.newsroom_runner.start()
             if hub.newsroom_cfg["summary"]:
                 hub.newsroom_summaries.start()
-        if hub.cron_cfg["enabled"]:
-            hub.cron_runner.start()
+        if hub.calendar_cfg["enabled"]:
+            hub.calendar_runner.start()
         nightly = training.Nightly(hub.harness.cfg)   # judging what the small model decided (training.judge.auto)
         nightly.start()
         yield
         nightly.stop.set()
         hub.newsroom_runner.stop()
         hub.newsroom_summaries.stop()
-        hub.cron_runner.stop()
+        hub.calendar_runner.stop()
         try:   # the dashboard is going away: so is the browser the session kept open
             from ..tools.browser import close_kept
             await asyncio.to_thread(close_kept, Path(hub.harness.session_dir))
@@ -1185,83 +1187,85 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         hub.newsroom.clear_notes()
         return {"ok": True}
 
-    # -- Cron jobs: tasks done on a schedule (jevh/cron.py) -----------------------------------------------------------
-    def cron_call(fn, *a, **kw):
+    # -- Calendar: tasks done on a day (jevh/calendar.py) -----------------------------------------------------------
+    def calendar_call(fn, *a, **kw):
         try:
             return fn(*a, **kw)
-        except cron.CronError as e:
+        except calendar.CalendarError as e:
             raise HTTPException(400, str(e)) from None
 
-    def cron_persona(body: dict) -> str | None:
+    def calendar_persona(body: dict) -> str | None:
         pin = body.get("persona") or None
         if pin and pin not in hub.harness.personas:
             raise HTTPException(400, f"no assistant called '{pin}'")
         return pin
 
-    @app.get("/api/cron")
-    def cron_board(rev: int = -1) -> dict:
-        """The jobs. With `rev` equal to the current one, only says nothing changed (a page polls with it)."""
-        if rev == hub.cron.rev():
-            return {"rev": rev, "unchanged": True, "unseen": hub.cron.unseen()}
-        return {"rev": hub.cron.rev(), "jobs": hub.cron.jobs(), "unseen": hub.cron.unseen(), "running": hub.cron_cfg["enabled"],
-                "min_minutes": hub.cron_cfg["min_minutes"], "grace_minutes": hub.cron_cfg["grace_minutes"], "now": time.time()}
+    @app.get("/api/calendar")
+    def calendar_board(rev: int = -1) -> dict:
+        """The tasks. With `rev` equal to the current one, only says nothing changed (a page polls with it)."""
+        if rev == hub.calendar.rev():
+            return {"rev": rev, "unchanged": True, "unseen": hub.calendar.unseen()}
+        return {"rev": hub.calendar.rev(), "events": hub.calendar.events(), "unseen": hub.calendar.unseen(),
+                "running": hub.calendar_cfg["enabled"], "grace_minutes": hub.calendar_cfg["grace_minutes"],
+                "now": time.time()}
 
-    @app.post("/api/cron/check")
-    async def cron_check(request: Request) -> dict:
-        """What a schedule means and when it next runs (the form shows it as the schedule is typed)."""
+    @app.post("/api/calendar/check")
+    async def calendar_check(request: Request) -> dict:
+        """What a day, time and repeat mean and when the task is next due (the form shows it as they are typed)."""
         body = await request.json()
-        text = cron_call(cron.check, str(body.get("schedule") or ""), int(hub.cron_cfg["min_minutes"]))
-        return {"schedule": text, "human": cron.describe(text), "next": cron.CronExpr(text).next_after(time.time())}
+        return calendar_call(calendar.next_due, body.get("on"), body.get("at"), body.get("repeat"),
+                             int(hub.calendar_cfg["min_minutes"]))
 
-    @app.post("/api/cron/add")
-    async def cron_add(request: Request) -> dict:
+    @app.post("/api/calendar/add")
+    async def calendar_add(request: Request) -> dict:
         body = await request.json()
-        j = cron_call(hub.cron.add, body.get("name"), body.get("prompt"), body.get("schedule"), persona=cron_persona(body),
-                      enabled=body.get("enabled", True))
-        hub.publish("cron", {"rev": hub.cron.rev()})
-        return {"job": j}
+        e = calendar_call(hub.calendar.add, body.get("name"), body.get("prompt"), body.get("on", ""), body.get("at", ""),
+                          body.get("repeat", ""), persona=calendar_persona(body))
+        hub.publish("calendar", {"rev": hub.calendar.rev()})
+        return {"event": e}
 
-    @app.post("/api/cron/update")
-    async def cron_update(request: Request) -> dict:
+    @app.post("/api/calendar/update")
+    async def calendar_update(request: Request) -> dict:
         body = await request.json()
-        change = {k: body[k] for k in ("name", "prompt", "schedule", "enabled") if k in body}
+        change = {k: body[k] for k in ("name", "prompt", "on", "at", "repeat", "status") if k in body}
         if "persona" in body:
-            change["persona"] = cron_persona(body)
-        j = cron_call(hub.cron.update, num(body, "id"), **change)
-        hub.publish("cron", {"rev": hub.cron.rev()})
-        return {"job": j}
+            change["persona"] = calendar_persona(body)
+        e = calendar_call(hub.calendar.update, num(body, "id"), **change)
+        hub.publish("calendar", {"rev": hub.calendar.rev()})
+        return {"event": e}
 
-    @app.post("/api/cron/delete")
-    async def cron_delete(request: Request) -> dict:
+    @app.post("/api/calendar/delete")
+    async def calendar_delete(request: Request) -> dict:
         body = await request.json()
-        jid = num(body, "id")
-        hub.cron_runner.stop_run(jid)
-        if not hub.cron.delete(jid):
-            raise HTTPException(404, "no such job")
-        hub.publish("cron", {"rev": hub.cron.rev()})
+        eid = num(body, "id")
+        hub.calendar_runner.stop_run(eid)
+        if not hub.calendar.delete(eid):
+            raise HTTPException(404, "no such task")
+        hub.publish("calendar", {"rev": hub.calendar.rev()})
         return {"ok": True}
 
-    @app.post("/api/cron/run")
-    async def cron_run(request: Request) -> dict:
-        """Run a job now (its schedule is left alone). It runs in the background; the page sees it start and end."""
+    @app.post("/api/calendar/run")
+    async def calendar_run(request: Request) -> dict:
+        """Run a task now (a repeating one keeps its repeats; a one-off off the schedule does not run twice).
+        It runs in the background; the page sees it start and end."""
         body = await request.json()
-        return {"run": cron_call(hub.cron_runner.run_now, num(body, "id"))}
+        return {"run": calendar_call(hub.calendar_runner.run_now, num(body, "id"))}
 
-    @app.post("/api/cron/stop")
-    async def cron_stop(request: Request) -> dict:
+    @app.post("/api/calendar/stop")
+    async def calendar_stop(request: Request) -> dict:
         body = await request.json()
-        return {"stopped": hub.cron_runner.stop_run(num(body, "id"))}
+        return {"stopped": hub.calendar_runner.stop_run(num(body, "id"))}
 
-    @app.get("/api/cron/runs")
-    def cron_runs(id: int, limit: int = 20) -> dict:
-        cron_call(hub.cron.need, id)
-        return {"runs": hub.cron.runs(id, max(1, min(limit, 100)))}
+    @app.get("/api/calendar/runs")
+    def calendar_runs(id: int, limit: int = 20) -> dict:
+        calendar_call(hub.calendar.need, id)
+        return {"runs": hub.calendar.runs(id, max(1, min(limit, 100)))}
 
-    @app.post("/api/cron/seen")
-    async def cron_seen(request: Request) -> dict:
+    @app.post("/api/calendar/seen")
+    async def calendar_seen(request: Request) -> dict:
         body = await request.json() if await request.body() else {}
-        hub.cron.mark_seen(num(body, "id") if body.get("id") else None)
-        hub.publish("cron", {"rev": hub.cron.rev()})
+        hub.calendar.mark_seen(num(body, "id") if body.get("id") else None)
+        hub.publish("calendar", {"rev": hub.calendar.rev()})
         return {"ok": True}
 
     # -- Settings page: the model, the quick model and the web search engine (jevh/settings.py) ---------------------------
@@ -1749,8 +1753,8 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         if not hub.busy.acquire(blocking=False):
             raise HTTPException(409, "wait for the running turn to finish")
         try:
-            if hub.cron.running():
-                raise HTTPException(409, "a scheduled job is running: wait for it to finish")
+            if hub.calendar.running():
+                raise HTTPException(409, "a scheduled task is running: wait for it to finish")
             cmd = getattr(app.state, "restart_cmd", None)
             restarter.schedule(port, hub.cfg.workspace / "restart.log", cmd() if callable(cmd) else cmd)
         except HTTPException:

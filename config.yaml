@@ -177,17 +177,19 @@ newsroom:
   summary_items: 10      # the newest items a summary is written from
   summary_tokens: 700    # its reply budget
 
-# Cron jobs (jevh/cron.py, docs/architecture/23-cron.md): tasks the assistant does on a schedule, made on the dashboard's Cron page.
-# Each run is a turn of its own in a fresh session; the dashboard has to be running for jobs to start.
-# NOT VERIFIED on live models yet: run `python evals/bench/cron.py` (see docs/architecture/23-cron.md).
-cron:
+# Calendar (jevh/calendar.py, docs/architecture/23-calendar.md): tasks the assistant does on a day, made on the
+# dashboard's Calendar page, from `paragon calendar`, or by an assistant with its `calendar` tool. The old Cron
+# page's jobs (workspace/cron.db) come over once, as repeating tasks.
+# Each run is a turn of its own in a fresh session; the dashboard has to be running for tasks to start.
+# NOT VERIFIED on live models yet: run `python evals/bench/calendar.py` (see docs/architecture/23-calendar.md).
+calendar:
   enabled: true
-  tick: 20               # seconds between checks for jobs that are due
-  grace_minutes: 10      # a job whose time came while you were mid-turn waits this long; later than that the run is "missed"
-  min_minutes: 5         # the shortest time between two runs of one job
+  tick: 20               # seconds between checks for tasks whose time has come
+  grace_minutes: 10      # a task whose time came while you were mid-turn waits this long; later than that the run is "missed"
+  min_minutes: 5         # the shortest gap between two runs of one task
   timeout_minutes: 60    # a run still going after this long is stopped
-  keep_runs: 30          # runs kept per job
-  max_jobs: 40
+  keep_runs: 30          # runs kept per task
+  max_events: 200
 
 learning: true                  # remember facts and learn skills after successful turns (jevh/learn.py)
 
