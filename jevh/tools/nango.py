@@ -307,6 +307,27 @@ def summary() -> str:
     return "Connected accounts: " + ", ".join(dict.fromkeys(parts)) + "."
 
 
+def attention() -> str:
+    """The loud version of "(needs reconnecting)", for the worker's first message: which accounts Nango reports an auth
+    error on, and what to do, so it is found at the start of a task and not mid-way through one. "" when all are fine,
+    Nango is down or unset (summary() says those). Uses the connection list summary() just read (cached for a minute)."""
+    if not configured():
+        return ""
+    down = _cache.get("down")
+    if down and time.monotonic() - down[0] < 60:
+        return ""
+    try:
+        bad = [c["integration"] for c in connections(timeout=5) if not c["ok"]]
+    except NangoError:
+        return ""
+    bad = list(dict.fromkeys(bad))
+    if not bad:
+        return ""
+    return (f"ATTENTION: {', '.join(bad)} {'needs' if len(bad) == 1 else 'need'} reconnecting before "
+            f"{'it' if len(bad) == 1 else 'they'} can be used. If the task needs {'it' if len(bad) == 1 else 'one of them'}, "
+            f"say so to the user first: nango.connect_and_wait('{bad[0]}') opens the sign-in page.")
+
+
 # -- calling the APIs --------------------------------------------------------------------------------
 
 def is_read(method: str, path: str, body: Any = None) -> bool:

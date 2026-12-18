@@ -417,9 +417,12 @@ class Harness:
         with self._llm_lock:
             self._llms.clear()
 
-    def _nango_summary(self) -> str:
+    def _nango_summary(self, loud: bool = False) -> str:
+        """The accounts line; `loud` (the worker's own note) adds a warning for accounts that need reconnecting."""
         with nango.using(self.tool_env):
-            return nango.summary()
+            line = nango.summary()
+            warn = nango.attention() if loud else ""
+        return f"{line} {warn}" if warn else line
 
     def _where_it_stopped(self) -> tuple[int, str | None]:
         """(the last turn number this session used, the assistant that answered last). A turn that crashed left a task
@@ -1338,7 +1341,7 @@ class Harness:
         self.on_event("tools", {"task": task, "decision": tools})
         catalog = self.mcp.catalog() if tools.mcp else {}
         picked = [roster[s] for s in skills.skills if s in roster]
-        notes = {"nango": self._nango_summary()} if "nango" in tools.tools else {}
+        notes = {"nango": self._nango_summary(loud=True)} if "nango" in tools.tools else {}
         if "devices" in persona.tools:   # (said with the guide or, when Jev did not pick it, with its pointer line)
             notes["devices"] = self._devices_note()
         where = self._where_note("devices" in persona.tools)

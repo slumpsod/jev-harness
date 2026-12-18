@@ -88,6 +88,8 @@ def test_the_user_approves_a_change_before_it_is_sent(cfg, fake_nango):
     system = llm.seen[0][0]["content"]
     assert "nango.get(integration, path" in system
     assert "Connected accounts: google-mail, github-jed (needs reconnecting)." in system
+    assert "ATTENTION: github-jed needs reconnecting before it can be used" in system     # (said where the task starts)
+    assert "nango.connect_and_wait('github-jed')" in system
 
 
 def test_a_refused_change_is_not_sent(cfg, fake_nango):
@@ -138,3 +140,12 @@ def test_run_by_hand_in_a_terminal_it_asks_there(monkeypatch):
     pipe.isatty = lambda: False
     monkeypatch.setattr("sys.stdin", pipe)
     assert nango._ask("anyone there?") is None                       # no terminal, no REPL: still nobody to ask
+
+
+def test_attention_names_only_the_accounts_that_need_reconnecting(fake_nango, monkeypatch):
+    assert nango.attention().startswith("ATTENTION: github-jed needs reconnecting") and "google-mail" not in nango.attention()
+    monkeypatch.setattr(nango, "connections", lambda refresh=False, timeout=30: [
+        {"integration": "a", "provider": "a", "connection_id": "1", "ok": True, "created": None}])
+    assert nango.attention() == ""                                    # nothing wrong: nothing said
+    monkeypatch.delenv("NANGO_SECRET_KEY")
+    assert nango.attention() == ""                                    # not set up: summary() already says so
