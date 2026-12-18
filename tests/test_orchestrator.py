@@ -615,3 +615,26 @@ def test_a_short_task_gets_no_half_way_note(cfg):
     h.turn("build a page")
     later = [m["content"] for m in llms["high_end_dev"].seen[-1] if m["role"] == "user"]
     assert not any("steps left: plan to call final" in c for c in later) and any("Budget: up to 8 steps" in c for c in later)
+
+
+def test_the_worker_is_pointed_at_a_folder_that_outlives_sessions_and_at_the_last_sessions_folder(cfg):
+    from jevh.worker import describe_ctx
+    sessions = cfg.workspace / "sessions"
+    old, newer, empty = sessions / "s-old", sessions / "s-newer", sessions / "s-empty"
+    for d in (old, newer, empty):
+        d.mkdir(parents=True)
+    (old / "a.txt").write_text("a", encoding="utf-8")
+    (newer / "b.txt").write_text("b", encoding="utf-8")
+    import os
+    os.utime(old, (1, 1))
+    os.utime(newer, (2000, 2000))
+    h, llms = harness(cfg, team_rules("daily_assistant"), {"daily_assistant": [py("print(ctx['folders'])\nfinal('ok')")]})
+    got = h._folders()
+    assert got == {"keep": str(cfg.workspace / "keep"), "last_session": str(newer)}     # (an empty folder is not "last")
+    assert (cfg.workspace / "keep").is_dir() and (old / "a.txt").read_text(encoding="utf-8") == "a"   # nothing moved or removed
+    said = describe_ctx({"request": "x", "folders": got})
+    assert str(cfg.workspace / "keep") in said and str(newer) in said and "stays between sessions" in said
+    r = h.turn("tell me where the folders are")
+    assert r.answer == "ok"
+    first = next(m["content"] for m in llms["daily_assistant"].seen[-1] if m["role"] == "user")
+    assert "ctx['folders']['keep']" in first

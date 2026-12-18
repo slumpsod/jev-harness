@@ -556,6 +556,11 @@ def describe_ctx(ctx: dict[str, Any]) -> str:
     for k, v in ctx.items():
         if k == "request" or (isinstance(v, (list, tuple, dict, str)) and not v):
             continue
+        if k == "folders" and isinstance(v, dict):   # (paths, so they are said in full)
+            what = {"keep": "stays between sessions: put work that should outlive this session here",
+                    "last_session": "the folder of the session worked in before this one (earlier turns' files)"}
+            lines += [f"- ctx['folders'][{n!r}]: {p}  ({what.get(n, '')})" for n, p in v.items()]
+            continue
         if isinstance(v, (list, tuple)):
             size = f"list of {len(v)}"
         elif isinstance(v, str):

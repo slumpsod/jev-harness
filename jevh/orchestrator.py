@@ -417,6 +417,28 @@ class Harness:
         with self._llm_lock:
             self._llms.clear()
 
+    def _folders(self) -> dict[str, str]:
+        """Two folders a worker is pointed at (ctx['folders']): `keep`, one folder for the whole workspace that no session
+        owns, so a list or a project that goes on over many sessions has a stable place; and `last_session`, the folder of
+        the session worked in most recently before this one, where the files of the earlier turns are. Nothing here
+        moves or removes anything: `keep` is only made, `last_session` only looked up."""
+        out: dict[str, str] = {}
+        try:
+            keep = self.cfg.workspace / "keep"
+            keep.mkdir(parents=True, exist_ok=True)
+            out["keep"] = str(keep)
+        except OSError:
+            pass
+        try:
+            root = self.cfg.workspace / "sessions"
+            best = max((d for d in root.iterdir() if d.is_dir() and d.name != self.session and any(d.iterdir())),
+                       key=lambda d: d.stat().st_mtime, default=None)
+            if best is not None:
+                out["last_session"] = str(best)
+        except (OSError, ValueError):
+            pass
+        return out
+
     def _nango_summary(self, loud: bool = False) -> str:
         """The accounts line; `loud` (the worker's own note) adds a warning for accounts that need reconnecting."""
         with nango.using(self.tool_env):
@@ -1353,7 +1375,7 @@ class Harness:
         # task.text and task.current stay the user's own words for the gate, compaction and progress checks
         request = task.enhanced or task.text
         ctx = {"request": request, "memory": mem.kept, "inputs": task.inputs,
-               "skills": {s.name: s.body for s in [*picked, *index]}}
+               "skills": {s.name: s.body for s in [*picked, *index]}, "folders": self._folders()}
         env = dict(self.tool_env)   # (the REPL gets these; the process environment is left alone)
         # tools_jev: local is the shipped default, not a choice: with no Jev there is no adapter to ask anyway
         if no_jev and "JEVH_TOOLS_JEV" not in os.environ and str(self.cfg.tools.get("tools_jev", "")).strip().lower() != "cloud":
