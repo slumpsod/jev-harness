@@ -738,33 +738,65 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
   #p-settings .arow select, #p-settings .arow input, #p-devices .arow input { max-width: 100%; width: 100%; }
 }
 
-/* cron */
-.crgrid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); align-items: start; }
-.crc { margin: 0; padding: 12px 14px; min-width: 0; }
-.crc.paused { opacity: .72; }
-.crh { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.crh h3 { flex: 1; min-width: 0; margin: 0; font: 650 14px/1.3 var(--font-display); overflow-wrap: anywhere; }
-.crh .n { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--grad); color: var(--on-accent); }
-.crwhen { font-size: 13px; } .crwhen code { font-size: 11.5px; color: var(--muted); margin-left: 6px; }
-.crstat { font-size: 12px; color: var(--muted); margin: 3px 0 6px; overflow-wrap: anywhere; } .crstat.err { color: var(--bad-ink); }
-.crprompt { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.crruns { margin-top: 8px; border-top: 1px solid var(--line); }
-.crrun { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; overflow-wrap: anywhere; }
-.crrun:last-child { border-bottom: 0; }
-.crrun .m { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 11.5px; }
-.crrun pre { white-space: pre-wrap; margin: 6px 0 0; font: inherit; max-height: 220px; overflow: auto; }
-.crrun.unseen .m::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+/* calendar */
+.calwrap { display: grid; gap: 14px; align-items: start; }
+@media (min-width: 980px) { .calwrap { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); } }
+.calright { display: grid; gap: 14px; align-content: start; }
+.caltb { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.caltb .mo { font: 650 16px/1.2 var(--font-display); min-width: 170px; text-align: center; }
+.caltb .grow { flex: 1; }
+.caltb > button { padding: 4px 12px; }
+.calgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.calhead { font-size: 10.5px; font-weight: 700; color: var(--muted); text-align: center; padding: 2px 0 4px; text-transform: uppercase; letter-spacing: .05em; }
+.calcell { position: relative; min-height: 76px; padding: 4px 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer;
+  display: flex; flex-direction: column; gap: 3px; overflow: hidden; text-align: left; font: inherit; color: inherit; }
+.calcell:hover { border-color: var(--accent); }
+.calcell.dim { opacity: .45; }
+.calcell.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.calcell.today .dn { color: var(--accent); }
+.calcell.sel { outline: 2px solid var(--accent); outline-offset: -1px; }
+.calcell .dn { font-size: 12px; font-weight: 650; color: var(--muted); }
+.calev { display: block; font-size: 11px; line-height: 1.4; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calev.done { background: var(--surface3); color: var(--muted); text-decoration: line-through; }
+.calev.failed, .calev.missed { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad-ink); }
+.calev.running { background: color-mix(in srgb, var(--warn) 20%, transparent); }
+.calev.off { background: var(--surface3); color: var(--muted); }
+.calev .tm { color: var(--muted); font-weight: 650; margin-right: 4px; }
+.calmore { font-size: 10.5px; color: var(--muted); padding-left: 2px; }
+@media (max-width: 560px) { .calcell { min-height: 54px; } .caltb .mo { min-width: 0; } }
+.ceph { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.ceph h2, .ceph h3 { flex: 1; min-width: 0; margin: 0; font: 650 15px/1.3 var(--font-display); overflow-wrap: anywhere; }
+.ceph .grow { flex: 1; }
+.cec { margin: 0 0 10px; padding: 12px 14px; min-width: 0; }
+.cec:last-child { margin-bottom: 0; }
+.cec.off { opacity: .72; }
+.ceph .ic { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.ceph .n { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--grad); color: var(--on-accent); }
+.cewhen { font-size: 13px; }
+.cestat { font-size: 12px; color: var(--muted); margin: 3px 0 6px; overflow-wrap: anywhere; } .cestat.err { color: var(--bad-ink); }
+.ceprompt { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.calruns { margin-top: 8px; border-top: 1px solid var(--line); }
+.calrun { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; overflow-wrap: anywhere; }
+.calrun:last-child { border-bottom: 0; }
+.calrun .m { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 11.5px; }
+.calrun pre { white-space: pre-wrap; margin: 6px 0 0; font: inherit; max-height: 220px; overflow: auto; }
+.calrun.unseen .m::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.caluprow { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.caluprow:last-child { border-bottom: 0; }
+.caluprow .grow { flex: 1; }
 .badge.ok { background: var(--grad); border-color: transparent; color: var(--on-accent); }
 .badge.error, .badge.interrupted { background: color-mix(in srgb, var(--bad) 14%, transparent); border-color: color-mix(in srgb, var(--bad) 40%, transparent); color: var(--bad-ink); }
-.badge.queued, .badge.missed, .badge.skipped, .badge.off { background: var(--surface3); color: var(--muted); }
-.crdlg.dlg { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; }
-.crdlg form { display: grid; gap: 10px; }
-.crdlg.dlg form label { display: grid; gap: 4px; margin: 0; font-size: 12.5px; color: var(--muted); }
-.crdlg.dlg form label.inl { display: flex; align-items: center; gap: 8px; }
-.crdlg input[type=text], .crdlg select, .crdlg textarea { width: 100%; }
-.crdlg textarea { min-height: 96px; }
-.crsay { font-size: 12.5px; min-height: 1.4em; overflow-wrap: anywhere; } .crsay.err { color: var(--bad-ink); }
-.crex { display: flex; gap: 6px; flex-wrap: wrap; } .crex button { border-radius: var(--pill); font-size: 12px; padding: 3px 10px; text-align: left; }
+.badge.queued, .badge.missed, .badge.skipped, .badge.off, .badge.scheduled { background: var(--surface3); color: var(--muted); }
+.caldlg.dlg { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; }
+.caldlg form { display: grid; gap: 10px; }
+.caldlg.dlg form label { display: grid; gap: 4px; margin: 0; font-size: 12.5px; color: var(--muted); }
+.caldlg input[type=text], .caldlg input[type=date], .caldlg input[type=time], .caldlg select, .caldlg textarea { width: 100%; }
+.caldlg input:disabled { opacity: .5; }
+.caldlg textarea { min-height: 96px; }
+.caldlg .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.calsay { font-size: 12.5px; min-height: 1.4em; overflow-wrap: anywhere; } .calsay.err { color: var(--bad-ink); }
+.calex { display: flex; gap: 6px; flex-wrap: wrap; } .calex button { border-radius: var(--pill); font-size: 12px; padding: 3px 10px; text-align: left; }
 /* blueprint */
 .bpcards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); align-items: start; }
 .bpc { margin: 0; padding: 12px 14px; min-width: 0; }
@@ -1165,6 +1197,7 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
   <symbol id="i-nodes" viewBox="0 0 24 24"><circle cx="5.5" cy="6" r="2.6"/><circle cx="5.5" cy="18" r="2.6"/><circle cx="18.5" cy="12" r="2.6"/><path d="M7.8 7.2 16.2 11M7.8 16.8 16.2 13"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M8 2.5V6.5M16 2.5V6.5M3.5 10h17M8 13.5h2.5M13.5 13.5H16M8 17h2.5M13.5 17H16"/></symbol>
   <symbol id="i-news" viewBox="0 0 24 24"><path d="M5 4h11a2 2 0 0 1 2 2v13.5a1.5 1.5 0 0 0 3 0V9h-3M5 4v13.5A2.5 2.5 0 0 0 7.5 20H18M8.5 8h6M8.5 11.5h6M8.5 15h3.5"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.2L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.2l1.7-1.7M20 20v-4.5h-4.5"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0"/></symbol>
@@ -1188,7 +1221,7 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
       <button class="rbtn" data-tab="notebook" data-tip="Notebook: ideas and problems to come back to" aria-label="Notebook"><svg class="ic"><use href="#i-book"/></svg><i class="count" id="nbcount" hidden></i></button>
       <i class="rsep" aria-hidden="true"></i>
       <button class="rbtn" data-page="newsroom" data-tip="Newsroom: tiles that follow news and posts and notify you. Ask in the chat to add one" aria-label="Newsroom"><svg class="ic"><use href="#i-news"/></svg><i class="count" id="nrcount" hidden></i></button>
-      <button class="rbtn" data-page="cron" data-tip="Cron: jobs the assistant does on a schedule" aria-label="Cron"><svg class="ic"><use href="#i-clock"/></svg><i class="count" id="crcount" hidden></i></button>
+      <button class="rbtn" data-page="calendar" data-tip="Calendar: tasks the assistant does on a day" aria-label="Calendar"><svg class="ic"><use href="#i-cal"/></svg><i class="count" id="calcount" hidden></i></button>
       <button class="rbtn" data-page="blueprint" data-tip="Blueprint: workflows of assistants, drawn as a node graph" aria-label="Blueprint"><svg class="ic"><use href="#i-nodes"/></svg></button>
     </div>
     <div class="grow"></div>
@@ -1286,13 +1319,13 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
     </header>
     <div class="pagebody"><div class="pagewrap nr" id="nr"></div></div>
   </main>
-  <main class="page" id="page-cron" aria-labelledby="crtitle" hidden>
+  <main class="page" id="page-calendar" aria-labelledby="caltitle" hidden>
     <header class="pagehead">
       <button type="button" class="back" data-back title="Back to the chat (Esc)"><svg class="ic"><use href="#i-back"/></svg><span>Chat</span></button>
-      <div class="ptitle"><h1 id="crtitle" tabindex="-1">Cron</h1><span class="psub">Jobs the assistant does on a schedule, each in a session of its own</span></div>
-      <div class="pageacts" id="cracts"></div>
+      <div class="ptitle"><h1 id="caltitle" tabindex="-1">Calendar</h1><span class="psub">Tasks the assistant does on a day, each in a session of its own</span></div>
+      <div class="pageacts" id="calacts"></div>
     </header>
-    <div class="pagebody"><div class="pagewrap" id="cr"></div></div>
+    <div class="pagebody"><div class="pagewrap" id="cal"></div></div>
   </main>
   <main class="page" id="page-blueprint" aria-labelledby="bptitle" hidden>
     <header class="pagehead">
@@ -1351,19 +1384,22 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
     <div class="btnrow"><button type="button" id="nrcancel">Cancel</button><button class="primary" type="submit" id="nrok">Add widget</button></div>
   </form>
 </dialog>
-<dialog class="dlg crdlg" id="crdlg" aria-labelledby="crdlgh">
-  <form id="crform" autocomplete="off">
-    <h3 id="crdlgh">Add a cron job</h3>
-    <label>Name <input type="text" name="name" maxlength="80" placeholder="Morning mail"></label>
-    <label>What should the assistant do each time? <textarea name="prompt" placeholder="Summarize my unread mail and list anything that needs a reply today"></textarea></label>
-    <label>When <input type="text" name="schedule" list="crwhens" placeholder="weekdays at 8:30, every 15 minutes, 30 8 * * 1-5"></label>
-    <datalist id="crwhens"><option value="every 30 minutes"><option value="hourly"><option value="daily at 9am"><option value="weekdays at 8:30"><option value="every monday at 9am"><option value="monthly on the 1st at 9am"></datalist>
-    <div class="crsay" id="crsay" aria-live="polite"></div>
+<dialog class="dlg caldlg" id="caldlg" aria-labelledby="caldlgh">
+  <form id="calform" autocomplete="off">
+    <h3 id="caldlgh">Add a task</h3>
+    <label>Title <input type="text" name="name" maxlength="80" placeholder="Morning mail"></label>
+    <label>What should the assistant do? <textarea name="prompt" placeholder="Summarize my unread mail and list anything that needs a reply"></textarea></label>
+    <div class="row2">
+      <label>Day <input type="date" name="on"></label>
+      <label>Time <input type="time" name="at"></label>
+    </div>
+    <label>Repeat <input type="text" name="repeat" list="calreps" placeholder="does not repeat, daily, weekdays at 8:30, every monday at 2pm"></label>
+    <datalist id="calreps"><option value="daily"><option value="daily at 6:30pm"><option value="weekdays at 9am"><option value="every monday at 9am"><option value="monthly on the 1st at 9am"></datalist>
+    <div class="calsay" id="calsay" aria-live="polite"></div>
     <label>Assistant <select name="persona"></select></label>
-    <label class="inl"><input type="checkbox" name="enabled" checked> On: run it on schedule</label>
-    <div class="kv">Runs while the dashboard is open, in local time. A run waits while you are mid-turn, and nobody is there to answer its questions.</div>
-    <div class="rverr" id="crerr" hidden></div>
-    <div class="btnrow"><button type="button" id="crcancel">Cancel</button><button class="primary" type="submit" id="crok">Add job</button></div>
+    <div class="kv">Runs while the dashboard is open, in local time. No time: the whole day (due at 9, runs by its end). A run waits while you are mid-turn, and nobody is there to answer its questions.</div>
+    <div class="rverr" id="calerr" hidden></div>
+    <div class="btnrow"><button type="button" id="calcancel">Cancel</button><button class="primary" type="submit" id="calok">Add task</button></div>
   </form>
 </dialog>
 <dialog class="dlg bprundlg" id="bprundlg" aria-labelledby="bprunh">
@@ -1515,7 +1551,7 @@ function handle(e) {
   if (e.kind === "reset") { S.turns.clear(); S.order = []; S.selected = null; S.live = {}; S.ctx = null; $("sess").textContent = `session ${d.session}`; S.open.clear(); S.stick = true; resetChat(); refreshReviews(); if (d.loaded) refreshArtifacts(); if (S.tab === "history") { H.open = null; H.detail = null; refreshHistory(); } return; }
   if (e.kind.startsWith("review_")) { reviewEvent(e.kind, d); return; }
   if (e.kind === "newsroom" || e.kind === "newsroom_alert") { newsroomEvent(e); return; }
-  if (e.kind === "cron" || e.kind === "cron_done") { cronEvent(e); return; }
+  if (e.kind === "calendar" || e.kind === "calendar_done") { calEvent(e); return; }
   if (e.kind === "blueprint" || e.kind === "blueprint_step" || e.kind === "blueprint_done") { blueprintEvent(e); return; }
   if (e.kind === "history") { if (S.tab === "history") refreshHistory(); return; }
   if (e.kind === "devices") { refreshDevices(); return; }
@@ -2934,132 +2970,252 @@ $("nrform").addEventListener("submit", async (ev) => {
   await refreshNewsroom(true);
 });
 
-// ---- cron: jobs the assistant does on a schedule (jevh/cron.py) ----
-const CR = {data: null, rev: -1, open: new Set(), runs: {}, editing: null, busy: new Set(), boot: Date.now()};
-const crPost = (path, body) => api(path, {method: "POST", body: JSON.stringify(body || {})});
-const CR_EXAMPLES = ["Every weekday at 8:30, summarize my unread mail", "Every Sunday evening, check what changed in my projects this week", "Every hour, check that my server is up and tell me if not"];
-async function refreshCron(force = false) {
+// ---- calendar: tasks the assistant does on a day (jevh/calendar.py) ----
+const CAL = {data: null, rev: -1, month: null, sel: null, open: new Set(), runs: {}, editing: null, busy: new Set(), boot: Date.now()};
+const calPost = (path, body) => api(path, {method: "POST", body: JSON.stringify(body || {})});
+const CAL_EXAMPLES = [
+  {name: "Morning mail", prompt: "Summarize my unread mail and list anything that needs a reply today", on: "tomorrow", at: "08:30"},
+  {name: "Project backup", prompt: "Back up the project folders and check the copy is complete", on: "", at: "20:00"},
+  {name: "CI check", prompt: "Check that the CI runs are green and tell me if any failed", repeat: "weekdays at 09:00"},
+];
+const calYMD = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const calTodayYMD = () => calYMD(new Date());
+const calMonthOf = (d = new Date()) => calYMD(d).slice(0, 7);
+async function refreshCalendar(force = false) {
   let d;
-  try { d = await api(`/api/cron?rev=${force ? -1 : CR.rev}`); } catch { return; }
-  crBadge(d.unseen);
+  try { d = await api(`/api/calendar?rev=${force ? -1 : CAL.rev}`); } catch { return; }
+  calBadge(d.unseen);
   if (d.unchanged) return;
-  CR.data = d; CR.rev = d.rev;
-  if (S.view === "cron" && !CR.editing) renderCron();
-  for (const id of CR.open) crLoadRuns(id);
+  CAL.data = d; CAL.rev = d.rev;
+  if (!CAL.month) CAL.month = calMonthOf();
+  if (!CAL.sel) CAL.sel = calTodayYMD();
+  if (S.view === "calendar" && !CAL.editing) renderCalendar();
+  for (const id of CAL.open) calLoadRuns(id);
 }
-function crBadge(n) { $("crcount").textContent = n; $("crcount").hidden = !n; }
-function cronEvent(e) {
+function calBadge(n) { $("calcount").textContent = n; $("calcount").hidden = !n; }
+function calEvent(e) {
   const d = e.data || {};
-  if (e.kind === "cron_done" && e.ts * 1000 > CR.boot - 1500 && d.status !== "cancelled") {
+  if (e.kind === "calendar_done" && e.ts * 1000 > CAL.boot - 1500 && d.status !== "cancelled") {
     const t = document.createElement("div"); t.className = "toast";
-    t.innerHTML = `<b>${esc(d.job)}: ${esc(d.status)}</b>${esc(d.error || d.answer || "")}`;
-    t.addEventListener("click", () => { t.remove(); showPage("cron"); });
+    t.innerHTML = `<b>${esc(d.task)}: ${esc(d.status)}</b>${esc(d.error || d.answer || "")}`;
+    t.addEventListener("click", () => { t.remove(); showPage("calendar"); });
     $("toasts").appendChild(t); setTimeout(() => t.remove(), 9000);
   }
-  refreshCron();
+  refreshCalendar();
 }
-const crWhen = (ts) => { if (!ts) return ""; const d = new Date(ts * 1000), diff = ts - Date.now() / 1000;
+const calWhen = (ts) => { if (!ts) return ""; const d = new Date(ts * 1000), diff = ts - Date.now() / 1000;
   const day = d.toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"}), hm = d.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
   return diff > 0 && diff < 3600 ? `in ${Math.max(1, Math.round(diff / 60))} min` : new Date().toDateString() === d.toDateString() ? `today ${hm}` : `${day} ${hm}`; };
-const crDur = (s) => s >= 90 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`;
-function crCard(j) {
-  const last = j.last, state = j.running ? "running" : !j.enabled ? "off" : last ? last.status : "";
-  const stat = j.running ? "running now" : !j.enabled ? "paused" : `next ${crWhen(j.next_run)}`;
-  const lastLine = last ? `last: ${last.status}${last.finished ? " " + agoOf(last.finished) : ""}${last.seconds ? ` · ${crDur(last.seconds)}` : ""}${last.error ? ` · ${last.error}` : ""}` : "never run";
-  const open = CR.open.has(j.id), bad = last && ["error", "interrupted"].includes(last.status) && !j.running;
-  return `<section class="card crc ${j.enabled ? "" : "paused"}" data-crj="${j.id}">
-    <div class="crh">${ico("clock")}<h3>${esc(j.name)}</h3>${state ? `<span class="badge ${esc(state)}">${esc(state)}</span>` : ""}${j.unseen ? `<i class="n" title="runs you have not looked at">${j.unseen}</i>` : ""}</div>
-    <div class="crwhen">${esc(j.human)}<code>${esc(j.schedule)}</code></div>
-    <div class="crstat ${bad ? "err" : ""}">${esc(stat)} · ${esc(lastLine)}${j.persona ? ` · as ${esc(j.persona)}` : ""}</div>
-    <p class="crprompt">${esc(j.prompt)}</p>
-    <div class="rvrow">
-      ${j.running ? `<button type="button" data-cract="stop">Stop</button>` : `<button type="button" data-cract="run" ${CR.busy.has(j.id) ? "disabled" : ""}>Run now</button>`}
-      <button type="button" data-cract="toggle">${j.enabled ? "Pause" : "Resume"}</button>
-      <button type="button" data-cract="edit">Edit</button>
-      <button type="button" data-cract="delete">Delete</button><span class="grow"></span>
-      <button type="button" data-cract="runs" aria-expanded="${open}">${open ? "Hide runs" : "Runs"}</button></div>
-    ${open ? `<div class="crruns">${crRuns(j.id)}</div>` : ""}</section>`;
+const calDur = (s) => s >= 90 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`;
+const calHM = (t) => { if (!t) return "all day"; const [h, m] = t.split(":").map(Number); const d = new Date(); d.setHours(h, m);
+  return d.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}); };
+
+function calChip(e) {
+  const st = e.running ? "running" : e.status;
+  return `<span class="calev ${esc(st)}" title="${esc(e.name)} — ${esc(e.human)}"><span class="tm">${e.time ? esc(calHM(e.time)) : "·"}</span>${esc(e.name)}</span>`;
 }
-function crRuns(id) {
-  const runs = CR.runs[id]; if (!runs) return '<div class="kv" style="padding:8px 0">Loading...</div>';
+function calCard(e) {
+  const last = e.last, state = e.running ? "running" : e.status;
+  const lastLine = last ? `last: ${last.status}${last.finished ? " " + agoOf(last.finished) : ""}${last.seconds ? ` · ${calDur(last.seconds)}` : ""}${last.error ? ` · ${last.error}` : ""}` : "never run";
+  const open = CAL.open.has(e.id), bad = last && ["error", "interrupted"].includes(last.status) && !e.running;
+  const stat = e.running ? "running now" : e.status === "off" ? "paused" : e.status === "scheduled" && e.due ? `due ${calWhen(e.due)}` : "";
+  return `<section class="card cec ${e.status === "off" ? "off" : ""}" data-cale="${e.id}">
+    <div class="ceph">${ico("cal")}<h3>${esc(e.name)}</h3><span class="badge ${esc(state)}">${esc(state)}</span>${e.unseen ? `<i class="n" title="runs you have not looked at">${e.unseen}</i>` : ""}</div>
+    <div class="cewhen">${esc(e.human)}</div>
+    <div class="cestat ${bad ? "err" : ""}">${esc(stat ? `${stat} · ` : "")}${esc(lastLine)}${e.persona ? ` · as ${esc(e.persona)}` : ""}</div>
+    <p class="ceprompt">${esc(e.prompt)}</p>
+    <div class="rvrow">
+      ${e.running ? `<button type="button" data-calact="stop">Stop</button>` : `<button type="button" data-calact="run" ${CAL.busy.has(e.id) ? "disabled" : ""}>Run now</button>`}
+      ${e.status === "done" ? `<button type="button" data-calact="undone">Undo done</button>` : `<button type="button" data-calact="done">Done</button>`}
+      ${e.status === "off" ? `<button type="button" data-calact="resume">Resume</button>` : e.status === "scheduled" ? `<button type="button" data-calact="pause">Pause</button>` : ""}
+      <button type="button" data-calact="edit">Edit</button>
+      <button type="button" data-calact="delete">Delete</button><span class="grow"></span>
+      <button type="button" data-calact="runs" aria-expanded="${open}">${open ? "Hide runs" : "Runs"}</button></div>
+    ${open ? `<div class="calruns">${calRuns(e.id)}</div>` : ""}</section>`;
+}
+function calRuns(id) {
+  const runs = CAL.runs[id]; if (!runs) return '<div class="kv" style="padding:8px 0">Loading...</div>';
   if (!runs.length) return '<div class="kv" style="padding:8px 0">No runs yet.</div>';
-  return runs.map((r) => `<div class="crrun ${r.seen ? "" : "unseen"}" data-crrun="${r.id}"><div class="m"><span class="badge ${esc(r.status)}">${esc(r.status)}</span>
+  return runs.map((r) => `<div class="calrun ${r.seen ? "" : "unseen"}" data-calrun="${r.id}"><div class="m"><span class="badge ${esc(r.status)}">${esc(r.status)}</span>
       <span>${esc(new Date((r.started || r.due) * 1000).toLocaleString(undefined, {weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"}))}</span>
-      ${r.seconds ? `<span>${crDur(r.seconds)}</span>` : ""}${r.trigger === "manual" ? "<span>run by hand</span>" : ""}<span class="grow"></span>
-      ${/^\d{8}-\d{6}-[0-9a-f]{4}$/.test(r.session || "") ? `<button type="button" data-cract="session" data-session="${esc(r.session)}" title="Carry on this run's session in the chat">Open in chat</button>` : ""}</div>
+      ${r.seconds ? `<span>${calDur(r.seconds)}</span>` : ""}${r.trigger === "manual" ? "<span>run by hand</span>" : ""}<span class="grow"></span>
+      ${/^\d{8}-\d{6}-[0-9a-f]{4}$/.test(r.session || "") ? `<button type="button" data-calact="session" data-session="${esc(r.session)}" title="Carry on this run's session in the chat">Open in chat</button>` : ""}</div>
       ${r.error ? `<pre class="rverr">${esc(r.error)}</pre>` : ""}${r.answer ? `<pre>${esc(r.answer)}</pre>` : ""}</div>`).join("");
 }
-async function crLoadRuns(id) {
-  try { CR.runs[id] = (await api(`/api/cron/runs?id=${id}&limit=20`)).runs; } catch { CR.runs[id] = []; }
-  if (S.view === "cron" && !CR.editing) renderCron();
+async function calLoadRuns(id) {
+  try { CAL.runs[id] = (await api(`/api/calendar/runs?id=${id}&limit=20`)).runs; } catch { CAL.runs[id] = []; }
+  if (S.view === "calendar" && !CAL.editing) renderCalendar();
 }
-function renderCron() {
-  const d = CR.data;
-  $("cracts").innerHTML = `<button type="button" class="primary" data-cract="add" aria-label="Add job">${ico("plus")}<span class="lbl">Add job</span></button>`;
-  if (!d) { $("cr").innerHTML = '<div class="empty">Loading...</div>'; return; }
-  const seen = d.unseen ? `<div class="rvrow" style="margin-bottom:10px"><button type="button" data-cract="seenall">Mark ${d.unseen} new run${d.unseen > 1 ? "s" : ""} as seen</button></div>` : "";
-  $("cr").innerHTML = `${d.running ? "" : '<p class="kv">Cron is switched off (cron.enabled in config.yaml): jobs are listed but do not run.</p>'}${seen}
-    ${d.jobs.length ? `<div class="crgrid">${d.jobs.map(crCard).join("")}</div>`
-      : `<div class="empty" style="padding:24px 8px"><b>No cron jobs yet.</b><br>A job is a request the assistant carries out on a schedule. Start from an example, or add your own:
-        <div class="crex" style="margin-top:8px">${CR_EXAMPLES.map((x) => `<button type="button" data-cract="example">${esc(x)}</button>`).join("")}</div></div>`}`;
+function calCells(monthStr) {   // the 42 days of the 6-week grid showing this month, Sunday first
+  const [y, m] = monthStr.split("-").map(Number);
+  const first = new Date(y, m - 1, 1), start = new Date(y, m - 1, 1 - first.getDay());
+  return Array.from({length: 42}, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
 }
-function crOpenDialog(j, prompt) {
-  CR.editing = j ? j.id : 0;
-  const f = $("crform");
-  $("crdlgh").textContent = j ? "Edit cron job" : "Add a cron job"; $("crok").textContent = j ? "Save" : "Add job";
-  f.name.value = j ? j.name : ""; f.prompt.value = j ? j.prompt : (prompt || ""); f.schedule.value = j ? j.schedule : ""; f.enabled.checked = j ? j.enabled : true;
+function renderCalendar() {
+  const d = CAL.data;
+  $("calacts").innerHTML = `<button type="button" class="primary" data-calact="add" aria-label="Add task">${ico("plus")}<span class="lbl">Add task</span></button>`;
+  if (!d) { $("cal").innerHTML = '<div class="empty">Loading...</div>'; return; }
+  const evs = d.events || [];
+  const byDate = {};
+  for (const e of evs) (byDate[e.date] = byDate[e.date] || []).push(e);
+  for (const k of Object.keys(byDate)) byDate[k].sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99") || a.id - b.id);
+  const today = calTodayYMD();
+  const [yy, mm] = CAL.month.split("-").map(Number);
+  const moLabel = new Date(yy, mm - 1, 1).toLocaleDateString(undefined, {month: "long", year: "numeric"});
+  const cells = calCells(CAL.month).map((dt) => {
+    const ymd = calYMD(dt), list = byDate[ymd] || [];
+    const cls = ["calcell"];
+    if (ymd.slice(0, 7) !== CAL.month) cls.push("dim");
+    if (ymd === today) cls.push("today");
+    if (ymd === CAL.sel) cls.push("sel");
+    const chips = list.slice(0, 3).map(calChip).join("");
+    const more = list.length > 3 ? `<span class="calmore">+${list.length - 3} more</span>` : "";
+    return `<button type="button" class="${cls.join(" ")}" data-cald="${ymd}" aria-label="${ymd}${list.length ? `, ${list.length} task${list.length > 1 ? "s" : ""}` : ", nothing"}">
+      <span class="dn">${dt.getDate() === 1 ? dt.toLocaleDateString(undefined, {month: "short", day: "numeric"}) : dt.getDate()}</span>${chips}${more}</button>`;
+  }).join("");
+  const selList = byDate[CAL.sel] || [];
+  const selLabel = CAL.sel === today ? "Today" : new Date(CAL.sel + "T12:00:00").toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric", year: "numeric"});
+  const upcoming = evs.filter((e) => ["scheduled", "running", "off"].includes(e.status) && e.date >= today)
+    .sort((a, b) => (a.due || 0) - (b.due || 0) || a.id - b.id).slice(0, 8);
+  const examples = evs.length ? "" : `<div class="card" style="margin-bottom:14px"><b>Nothing on the calendar yet.</b><br>
+    A task is something the assistant does on a day, in a session of its own while the dashboard is open. Start from an example, or add your own:
+    <div class="calex" style="margin-top:8px">${CAL_EXAMPLES.map((x, i) => `<button type="button" data-calact="example" data-i="${i}">${esc(x.name)}</button>`).join("")}</div></div>`;
+  $("cal").innerHTML = `${examples}<div class="calwrap">
+    <section class="card calmonth">
+      <div class="caltb">
+        <button type="button" data-calact="prev" aria-label="Previous month">&lsaquo;</button>
+        <span class="mo">${esc(moLabel)}</span>
+        <button type="button" data-calact="next" aria-label="Next month">&rsaquo;</button>
+        <button type="button" data-calact="today">Today</button>
+        <span class="grow"></span>
+        ${d.running ? "" : '<span class="kv">The calendar is switched off (calendar.enabled in config.yaml): tasks are listed but do not run.</span>'}
+        ${d.unseen ? `<button type="button" class="linkbtn" data-calact="seenall">Mark all seen</button>` : ""}
+      </div>
+      <div class="calgrid">
+        ${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((w) => `<span class="calhead">${w}</span>`).join("")}
+        ${cells}
+      </div>
+    </section>
+    <div class="calright">
+      <section class="card calday">
+        <div class="ceph"><h2>${esc(selLabel)}</h2><span class="grow"></span><button type="button" data-calact="add-day">Add task</button></div>
+        ${selList.length ? selList.map(calCard).join("") : `<div class="kv" style="padding:6px 0">Nothing on this day.</div>`}
+      </section>
+      <section class="card calup">
+        <div class="ceph"><h3>Upcoming</h3></div>
+        ${upcoming.length ? upcoming.map((e) => `<div class="caluprow"><b style="min-width:52px">${esc(e.date === today ? "Today" : e.date.slice(5))}</b>
+          <span class="kv">${esc(e.time ? calHM(e.time) : "all day")}</span><span class="grow"></span>
+          <span class="badge ${esc(e.running ? "running" : e.status)}">${esc(e.status)}</span> ${esc(e.name)}</div>`).join("")
+        : `<div class="kv" style="padding:6px 0">Nothing scheduled.</div>`}
+      </section>
+    </div>
+  </div>`;
+}
+
+function calRepeatToggle() {
+  const f = $("calform"), rep = f.repeat.value.trim();
+  f.on.disabled = !!rep; f.at.disabled = !!rep;
+  const why = rep ? "a repeating task follows its repeat" : "";
+  f.on.title = f.at.title = why;
+}
+function calOpenDialog(ev, prefill) {
+  const f = $("calform");
+  CAL.editing = ev ? ev.id : 0;
+  $("caldlgh").textContent = ev ? "Edit task" : "Add a task";
+  $("calok").textContent = ev ? "Save" : "Add task";
+  const p = prefill || {};
+  f.name.value = ev ? ev.name : (p.name || "");
+  f.prompt.value = ev ? ev.prompt : (p.prompt || "");
+  f.on.value = ev ? ev.date : (p.on || CAL.sel || calTodayYMD());
+  f.at.value = ev ? (ev.time || "") : (p.at || "");
+  f.repeat.value = ev ? (ev.recur || "") : (p.repeat || "");
+  calRepeatToggle();
   f.persona.innerHTML = `<option value="">Let Jev choose, as for any request</option>` + Object.entries(S.personas || {}).filter(([, p]) => !p.draft)
-    .map(([n]) => `<option value="${esc(n)}" ${j && j.persona === n ? "selected" : ""}>${esc(n)}</option>`).join("");
-  $("crerr").hidden = true; $("crsay").textContent = ""; $("crsay").className = "crsay"; $("crok").disabled = false;
-  if (j) crCheck();
-  $("crdlg").showModal(); f.name.focus();
+    .map(([n]) => `<option value="${esc(n)}" ${ev && ev.persona === n ? "selected" : ""}>${esc(n)}</option>`).join("");
+  $("calerr").hidden = true; $("calsay").textContent = ""; $("calsay").className = "calsay"; $("calok").disabled = false;
+  if (ev) calCheck();
+  $("caldlg").showModal(); f.name.focus();
 }
-let crTimer = null;
-function crCheck() {
-  clearTimeout(crTimer);
-  const text = $("crform").schedule.value.trim(), say = $("crsay");
-  if (!text) { say.textContent = ""; say.className = "crsay"; return; }
-  crTimer = setTimeout(async () => {
+let calTimer = null;
+function calCheck() {
+  clearTimeout(calTimer);
+  const f = $("calform"), say = $("calsay");
+  const on = f.on.value, at = f.at.value, rep = f.repeat.value.trim();
+  if (!on && !at && !rep) { say.textContent = ""; say.className = "calsay"; return; }
+  calTimer = setTimeout(async () => {
     try {
-      const c = await crPost("/api/cron/check", {schedule: text}); if ($("crform").schedule.value.trim() !== text) return;
-      say.className = "crsay"; say.textContent = `${c.human} · next ${crWhen(c.next)}`;
-    } catch (e) { if ($("crform").schedule.value.trim() === text) { say.className = "crsay err"; say.textContent = e.message; } }
+      const c = await calPost("/api/calendar/check", {on, at, repeat: rep});
+      if ($("calform").on.value !== on || $("calform").repeat.value.trim() !== rep) return;   // (typed on since)
+      say.className = "calsay";
+      say.textContent = c.repeat ? `${c.human} · next ${calWhen(c.due)}` : c.human;
+    } catch (e) { if ($("calform").on.value === on) { say.className = "calsay err"; say.textContent = e.message; } }
   }, 250);
 }
-$("crform").schedule.addEventListener("input", crCheck);
-$("crcancel").addEventListener("click", () => $("crdlg").close());
-$("crdlg").addEventListener("close", () => { CR.editing = null; renderCron(); });
-$("crform").addEventListener("submit", async (ev) => {
+$("calform").repeat.addEventListener("input", () => { calRepeatToggle(); calCheck(); });
+$("calform").on.addEventListener("input", calCheck);
+$("calform").at.addEventListener("input", calCheck);
+$("calcancel").addEventListener("click", () => $("caldlg").close());
+$("caldlg").addEventListener("close", () => { CAL.editing = null; renderCalendar(); });
+$("calform").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const f = $("crform"); $("crerr").hidden = true; $("crok").disabled = true;
-  const body = {name: f.name.value, prompt: f.prompt.value, schedule: f.schedule.value, persona: f.persona.value || null, enabled: f.enabled.checked};
+  const f = $("calform"); $("calerr").hidden = true; $("calok").disabled = true;
+  const body = {name: f.name.value, prompt: f.prompt.value, persona: f.persona.value || null};
+  if (CAL.editing) {   // (only what changed: an edit that keeps the day and time does not reschedule)
+    const old = ((CAL.data || {}).events || []).find((x) => x.id === CAL.editing) || {};
+    if (f.on.value !== old.date || f.at.value !== (old.time || "") || f.repeat.value.trim() !== (old.recur || "")) {
+      body.on = f.on.value; body.at = f.at.value; body.repeat = f.repeat.value;
+    }
+  } else {
+    body.on = f.on.value; body.at = f.at.value; body.repeat = f.repeat.value;
+  }
   try {
-    if (CR.editing) await crPost("/api/cron/update", {id: CR.editing, ...body}); else await crPost("/api/cron/add", body);
-  } catch (e) { $("crerr").textContent = e.message; $("crerr").hidden = false; $("crok").disabled = false; return; }
-  $("crok").disabled = false; $("crdlg").close();
-  await refreshCron(true);
+    if (CAL.editing) await calPost("/api/calendar/update", {id: CAL.editing, ...body}); else await calPost("/api/calendar/add", body);
+  } catch (e) { $("calerr").textContent = e.message; $("calerr").hidden = false; $("calok").disabled = false; return; }
+  $("calok").disabled = false; $("caldlg").close();
+  if (!CAL.editing && body.on) CAL.sel = body.on;
+  await refreshCalendar(true);
 });
-$("page-cron").addEventListener("click", async (ev) => {
-  const b = ev.target.closest("button[data-cract]"); if (!b) return;
-  const act = b.dataset.cract, card = b.closest("[data-crj]"), id = card ? Number(card.dataset.crj) : null;
-  const j = id ? CR.data.jobs.find((x) => x.id === id) : null;
+$("page-calendar").addEventListener("click", async (ev) => {
+  const cell = ev.target.closest("[data-cald]");
+  if (cell) {
+    CAL.sel = cell.dataset.cald;
+    if (CAL.sel.slice(0, 7) !== CAL.month) CAL.month = CAL.sel.slice(0, 7);
+    renderCalendar(); return;
+  }
+  const b = ev.target.closest("button[data-calact]"); if (!b) return;
+  const act = b.dataset.calact;
+  if (act === "prev" || act === "next" || act === "today") {
+    if (act === "today") { CAL.month = calMonthOf(); CAL.sel = calTodayYMD(); }
+    else {
+      const [y, m] = CAL.month.split("-").map(Number);
+      CAL.month = calMonthOf(new Date(y, m - 1 + (act === "next" ? 1 : -1), 1));
+    }
+    renderCalendar(); return;
+  }
+  if (act === "add") return calOpenDialog(null);
+  if (act === "add-day") return calOpenDialog(null, {on: CAL.sel});
+  if (act === "example") return calOpenDialog(null, CAL_EXAMPLES[Number(b.dataset.i)]);
+  const card = b.closest("[data-cale]"), id = card ? Number(card.dataset.cale) : null;
+  const e = id ? ((CAL.data || {}).events || []).find((x) => x.id === id) : null;
   try {
-    if (act === "add") return crOpenDialog(null);
-    if (act === "example") return crOpenDialog(null, b.textContent);
-    if (act === "edit") return crOpenDialog(j);
     if (act === "runs") {
-      if (CR.open.has(id)) CR.open.delete(id); else { CR.open.add(id); crLoadRuns(id); crPost("/api/cron/seen", {id}); }
-      renderCron(); return;
+      if (CAL.open.has(id)) CAL.open.delete(id); else { CAL.open.add(id); calLoadRuns(id); calPost("/api/calendar/seen", {id}); }
+      renderCalendar(); return;
     }
     if (act === "session") { await api(`/api/history/${encodeURIComponent(b.dataset.session)}/load`, {method: "POST"}); showChat(false); return; }
-    if (act === "run") { CR.busy.add(id); renderCron(); await crPost("/api/cron/run", {id}); }
-    else if (act === "stop") await crPost("/api/cron/stop", {id});
-    else if (act === "toggle") await crPost("/api/cron/update", {id, enabled: !j.enabled});
-    else if (act === "delete") { if (!confirm(`Delete "${j.name}" and its runs?`)) return; await crPost("/api/cron/delete", {id}); CR.open.delete(id); }
-    else if (act === "seenall") await crPost("/api/cron/seen", {});
-  } catch (e) { alert(e.message); }
-  finally { CR.busy.clear(); }
-  await refreshCron(true);
+    if (!e) return;
+    if (act === "run") { CAL.busy.add(id); renderCalendar(); await calPost("/api/calendar/run", {id}); }
+    else if (act === "stop") await calPost("/api/calendar/stop", {id});
+    else if (act === "done") await calPost("/api/calendar/update", {id, status: "done"});
+    else if (act === "undone") await calPost("/api/calendar/update", {id, status: "scheduled"});
+    else if (act === "pause") await calPost("/api/calendar/update", {id, status: "off"});
+    else if (act === "resume") await calPost("/api/calendar/update", {id, status: "scheduled"});
+    else if (act === "edit") return calOpenDialog(e);
+    else if (act === "delete") { if (!confirm(`Delete "${e.name}" and its runs?`)) return; await calPost("/api/calendar/delete", {id}); CAL.open.delete(id); }
+    else if (act === "seenall") await calPost("/api/calendar/seen", {});
+  } catch (e2) { alert(e2.message); }
+  finally { CAL.busy.clear(); }
+  await refreshCalendar(true);
 });
 
 // ---- blueprint: workflows of assistants as a node graph (jevh/blueprint.py) ----
@@ -3943,7 +4099,7 @@ function closePanel() {
 // ---- full pages: the Newsroom and Settings take the place of the chat (and its panel) until you go back ----
 // The chat is only hidden: a running turn goes on, and "Chat" (or Esc, or the page's rail button again) brings it back
 // where you left it, with the panel that was open.
-const PAGES = ["newsroom", "cron", "blueprint", "settings"];
+const PAGES = ["newsroom", "calendar", "blueprint", "settings"];
 const SET = {sec: "general"};
 const setShown = (sec) => S.view === "settings" && SET.sec === sec;
 function showPage(page, sec) {
@@ -3956,10 +4112,10 @@ function showPage(page, sec) {
   $("chat").inert = true;
   document.querySelectorAll(".rail [data-page]").forEach((x) => { const on = x.dataset.page === page; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); });
   if (page === "newsroom") { renderNewsroom(); refreshNewsroom(true); }
-  if (page === "cron") { renderCron(); refreshCron(true); }
+  if (page === "calendar") { renderCalendar(); refreshCalendar(true); }
   if (page === "blueprint") { renderBlueprint(); refreshBlueprint(true); }
   if (page === "settings") setSection(sec || SET.sec);
-  const h = $({newsroom: "nrtitle", cron: "crtitle", blueprint: "bptitle"}[page] || "settitle");
+  const h = $({newsroom: "nrtitle", calendar: "caltitle", blueprint: "bptitle"}[page] || "settitle");
   if (!$(`page-${page}`).contains(document.activeElement)) h.focus({preventScroll: true});
 }
 function showChat(restore = true) {   // restore: reopen the panel that was open when the page was opened
@@ -4300,9 +4456,9 @@ async function refreshPersonas() {
   refreshVersion(); setInterval(() => refreshVersion(), 30 * 60 * 1000);
   paintBrowser(); browserTick();
   refreshReviews(); refreshNotebook();
-  refreshCron(); setInterval(() => { if (!document.hidden) refreshCron(); }, 15000);   // (another dashboard on this workspace, or the command line, may run jobs)
+  refreshCalendar(); setInterval(() => { if (!document.hidden) refreshCalendar(); }, 15000);   // (another dashboard on this workspace, or the command line, may run tasks)
   refreshBlueprint(); setInterval(() => { if (!document.hidden) refreshBlueprint(); }, 15000);   // (or the command line, or another dashboard, may change the graphs)
-  setInterval(() => { if (S.view === "cron" && !CR.editing && CR.data) renderCron(); }, 60000);
+  setInterval(() => { if (S.view === "calendar" && !CAL.editing && CAL.data) renderCalendar(); }, 60000);
   refreshNewsroom(); setInterval(() => { if (!document.hidden) refreshNewsroom(); }, 20000);   // (the worker's tool writes the board from another process)
   setInterval(() => { if (S.view === "newsroom" && !NR.editing && NR.data) renderNewsroom(); }, 60000);   // ages tick on
   setInterval(() => { if (S.order.some((id) => S.turns.get(id).status === "running")) schedule(); }, 1000);

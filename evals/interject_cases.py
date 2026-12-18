@@ -313,7 +313,7 @@ REAL = [
     (*GUI, "would it be better to split the tabs into separate pages?", "correction"),
     (*SUITE, "can you also test the audio fades?", "correction"),
     (*SUITE, "could you run the tests on both fast and slow settings?", "correction"),
-    (*LOGS, "can you check the cron schedule as well?", "correction"),
+    (*LOGS, "can you check the calendar as well?", "correction"),
     (*LOGS, "what if it is the timezone and not the data?", "correction"),
     (*GUI, "might be a good idea to involve the front end designer", "correction"),
     (*GUI, "shouldn't the sliders have labels?", "correction"),

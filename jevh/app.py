@@ -796,7 +796,7 @@ class App:
             threading.Thread(target=self.begin, args=(self.conf,), daemon=True).start()
         webview.start(private_mode=False, storage_path=str(device_home() / "webview"), icon=app_icon())
         self.quit()
-        if self.server_thread is not None:   # the dashboard's own way down (Newsroom, cron, a kept browser) before the exit
+        if self.server_thread is not None:   # the dashboard's own way down (Newsroom, calendar, a kept browser) before the exit
             self.server_thread.join(10)
 
 

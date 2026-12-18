@@ -51,8 +51,8 @@ def test_a_request_waits_for_the_tap_and_keeps_the_position_out_of_the_events():
     assert "39.7" not in json.dumps([d.get("answer") for k, d in events if k == "answered"])
 
 
-def test_a_scheduled_job_says_no_to_a_location_request():
-    src = (ROOT / "jevh" / "cron.py").read_text(encoding="utf-8")
+def test_a_scheduled_task_says_no_to_a_location_request():
+    src = (ROOT / "jevh" / "calendar.py").read_text(encoding="utf-8")
     assert 'get("kind") == "location"' in src
 
 

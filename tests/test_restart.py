@@ -63,9 +63,9 @@ def test_no_restart_during_a_turn_or_a_scheduled_job(cfg, monkeypatch):
         assert r.status_code == 409 and "turn" in r.json()["detail"]
     finally:
         hub.busy.release()
-    monkeypatch.setattr(hub.cron, "running", lambda: 1)
+    monkeypatch.setattr(hub.calendar, "running", lambda: 1)
     r = client.post("/api/restart", headers=auth(Origin=BASE))
-    assert r.status_code == 409 and "scheduled job" in r.json()["detail"]
+    assert r.status_code == 409 and "scheduled task" in r.json()["detail"]
     assert not hub.busy.locked()
 
 

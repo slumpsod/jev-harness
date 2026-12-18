@@ -223,7 +223,7 @@ NO_FIT_FRESH2 = [
     ("Draft a text to the homeowner confirming Friday's appointment", False),
     ("What time is sunset in Provo today?", False),
     ("Fix the off-by-one error in this for loop", False),
-    ("Set up a cron job to back up my database every night", False),
+    ("Set up a calendar task to back up my database every night", False),
     ("Make the hero section of my landing page feel more premium", False),
     ("Suggest a 3-day full-body routine for a beginner", False),
     ("How many calories are in a chicken burrito bowl?", False),

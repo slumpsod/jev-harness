@@ -46,6 +46,7 @@ from .memory import Memory
 from .personas import Persona, load_learned, load_personas
 from .notebook import Notebook
 from . import newsroom
+from . import calendar
 from .review import TASK_DIR, Reviewer
 from .skills import load_roster, parse_skill
 from .tiers import Tiers, seats, shortlist
@@ -380,6 +381,7 @@ class Harness:
                 env[name] = str(value)
         env["JEVH_NANGO_DIR"] = str(self.cfg.workspace / "nango")   # the key/URL nango.start() keeps
         env.update(newsroom.worker_env(self.cfg))   # where the Newsroom board lives (jevh/newsroom.py)
+        env.update(calendar.worker_env(self.cfg))   # where the calendar lives (jevh/calendar.py)
         env.update(blueprint.worker_env(self.cfg))  # where the Blueprint teams live (jevh/blueprint.py)
         env.update(training.worker_env(self.training, self.session))   # its tools' decisions are kept too
         env.update(websearch.search_env(self.cfg.raw.get("search")))   # the web search engine chosen in Settings (always set:

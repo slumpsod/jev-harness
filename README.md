@@ -58,7 +58,7 @@ python evals/desktop_cases.py          # Jev's choice of control / done / gate o
 python evals/bench/no_jev_tools.py     # no Jev (jev.mode: none): the browser and desktop tools' picks answered by the task's model, through the REPL's jev() path, vs Laya/semif on the same cases (desktop_cases.py saved windows, browser_cases.py local shop); --arms, --stage, --holdout, --offline
 python evals/newsroom_cases.py         # Newsroom (run 2026-10-09, below target on the tool pick and routing): Jev offers the tool for "keep an eye on..." and not for one-off lookups; routing old vs new; the `about` alert (--holdout, --offline, --runs, --export/--labelled)
 python evals/bench/newsroom.py         # Newsroom end to end (run 2026-10-09): real feeds, full turns old vs new, the dashboard path (--stage sources|turns|dashboard, --arm auto|both, --reps; no desktop tool in its workers; run with Nango off)
-python evals/bench/cron.py            # Cron jobs on live models (UNVERIFIED until run; see docs/architecture/23-cron.md): a job does its work in a session of its own with nobody to answer, Stop and the time limit, the timer starts a due job once even with two dashboards (--repeat, --holdout, --stage jobs|timer, --offline)
+python evals/bench/calendar.py          # Calendar tasks on live models (run 2026-12-18; see docs/architecture/23-calendar.md): a task does its work in a session of its own with nobody to answer, Stop and the time limit, the timer starts a due task once even with two dashboards, and the chat's calendar tool: "tomorrow at 8:30, ..." lands on that day and is not done now, while a request with no day puts nothing on the calendar (--repeat, --holdout, --stage tasks|timer|tool, --offline)
 python evals/bench/blueprint.py        # Blueprint teams on live models: the worker composes a team only when asked (FIRE: saved, wired, the user's words in each part, not run; HOLD: a one-turn task, a plan or an unasked multi-part build saves nothing), and real teams run in order: a file handed on, two branches merged, a block, Stop; and --stage arms: the same checkable jobs (exact word counts, an acrostic, CSV stats, two lists and an index) done by one assistant, the old pipeline, the pipeline with the team folder and check, two branches side by side, and lead mode, with pass rates, time and turns (--repeat, --holdout, --stage compose|run|arms, --arms, --offline)
 python evals/devices_cases.py          # devices: does Jev give the worker the tool for "on my laptop" requests and not for lookalikes; old roster vs new (--regression adds tool_cases.py, --holdout, --offline, --repeat)
 python evals/bench/devices.py --origin --repeat 3   # "this computer" = the computer the message was written on: the same requests from a device and from the hub, the harness told where (new) or not (old); --holdout
@@ -143,7 +143,7 @@ python evals/thinking_watch_cases.py   # when to pause a long think and test the
 #   your last run); --save-committed writes the committed files, for a run that should become the reference
 paragon failures                          # logged failures; `export out.jsonl` to study them
 paragon review                            # flagged sessions; `flag <session> "note"`, `run <id>` (a model's verdict)
-paragon cron                              # cron jobs (tasks done on a schedule): `add "name" "request" -s "weekdays at 8:30"`, `run`, `runs`, `pause`, `resume`, `rm`
+paragon calendar                           # calendar (tasks done on a day): `add "name" "request" --on tomorrow --at 8:30`, `run`, `runs`, `done`, `pause`, `resume`, `rm`
 paragon blueprint                         # blueprints (workflows of assistants as a node graph): `show`, `run <id> "request"`, `runs`, `block`, `rm` (ask in the chat to compose one)
 paragon newsroom                          # the Newsroom board (widgets that follow news and posts; ask in the chat to add one)
 paragon notebook                          # your notebook; `idea "..."`, `problem "..."`, `done <id>`, `-q words`
@@ -170,7 +170,7 @@ stops, `/steer <text>` always adds.
 | `paragon failures`, `paragon review` | the failure log, flagged sessions |
 | `paragon notebook` | your notebook of ideas and problems |
 | `paragon newsroom` | the Newsroom board from a terminal: `kinds`, `add`, `refresh`, `notes`, `rm` (see [docs/newsroom.md](docs/newsroom.md)) |
-| `paragon cron` | cron jobs from a terminal: `add`, `run`, `runs`, `pause`, `resume`, `rm` (see [docs/architecture/23-cron.md](docs/architecture/23-cron.md)) |
+| `paragon calendar` | calendar tasks from a terminal: `add`, `run`, `runs`, `done`, `pause`, `resume`, `rm` (see [docs/architecture/23-calendar.md](docs/architecture/23-calendar.md)) |
 | `paragon blueprint` | blueprints from a terminal: `show`, `run`, `runs`, `block`, `rm`; the assistant composes and edits them from the chat too (see [docs/architecture/26-blueprint.md](docs/architecture/26-blueprint.md)) |
 | `paragon context` | the context window each model is loaded with, and where the harness will condense its steps |
 | `paragon app` | the desktop app: the dashboard in a window, a tray icon, and while it is minimized a floating orb you click to chat; on another computer, it also lets the assistant use it (see [docs/devices.md](docs/devices.md)) |
