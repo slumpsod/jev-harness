@@ -33,7 +33,7 @@ flowchart LR
 
 A task has a **day** (`date`, YYYY-MM-DD), an optional **time** (`time`, HH:MM) and an optional **repeat** (a five-field cron
 expression in local time). `parse_day` reads the day the way you say it: `today`, `tomorrow`, `2026-12-20`, `dec 20`, `friday`,
-`next friday`, `in 3 days`. A task with no time is **all day**: due at 9 in the morning (`ALL_DAY_HOUR`), and it has until the end
+`next friday`, `in 3 days`. (`friday` said on a Friday is today; `next friday` said on a Friday is a week from today. The chat's `calendar.add` returns `human` and `read_back`, the day it chose in words, and its guide tells the worker to pass it on and fix a wrong pick; it also tells the worker never to invent a time for "in 3 days".) A task with no time is **all day**: due at 9 in the morning (`ALL_DAY_HOUR`), and it has until the end
 of its day to run. A repeat is stored as a cron expression and read the way the Cron page read it: `from_text` also reads phrases
 (`daily`, `weekdays at 8:30`, `every monday and wednesday at 9`, `monthly on the 1st at noon`, `30 8 * * 1-5`, `@daily`);
 `CronExpr.next_after` finds the next minute it allows; `describe` puts it back in words. `check_repeat` refuses what never runs

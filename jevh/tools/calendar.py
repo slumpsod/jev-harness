@@ -12,8 +12,13 @@ Calendar page and `paragon calendar`; the dashboard runs the tasks while it is o
     calendar.done(3) | calendar.undone(3)                  # mark done / put it back on
     calendar.remove(3); calendar.runs(3)                   # drop it / what its runs did and answered
 
-`on` is a day: today, tomorrow, 2026-12-20, dec 22, friday, next friday (= next week's), in 3 days.
-`at` is a time (8:30, 9am, 17:00); empty means all day. `repeat` ("daily", "weekdays at 8:30", "30 8 * * 1-5")
+`on` is a day: today, tomorrow, 2026-12-20, dec 22, friday, next friday, in 3 days. `friday` is the next one, and today
+when today is a Friday; `next friday` is the Friday of next week (said on a Friday: a week from today). When the user
+named a weekday and it could mean two days, use a date (2026-12-25) instead of guessing.
+`at` is a time (8:30, 9am, 17:00); empty means all day. Leave `at` out unless the user gave a time: "in 3 days" is
+an all-day task, never 9:00.
+READ IT BACK: add() returns `human` ("Friday Dec 25, all day") and `read_back`. Say that day and time to the user in your
+answer, and if it is not the day they meant, remove it (calendar.remove(id)) and add it again at once. `repeat` ("daily", "weekdays at 8:30", "30 8 * * 1-5")
 makes it a recurring task: it shows on its next date and moves on when it runs. `persona` pins the task to one
 assistant; leave it out and Jev routes it as for any request. A task runs in a session of its own with nobody to
 answer it: write the request so it can be done unattended, and keep repeats at least a few minutes apart.
@@ -74,9 +79,14 @@ def list() -> list[dict]:  # noqa: A001 - (the worker calls calendar.list(), as 
 
 
 def add(name: str, prompt: str, on: Any = "", at: Any = "", repeat: Any = "", persona: Any = None) -> dict:
-    """Put a task on a day. -> the task as saved (its id, when it is due)."""
+    """Put a task on a day. -> the task as saved (its id, when it is due, `human` and `read_back`: the day it chose in
+    words; tell the user that day, and fix it if it is wrong)."""
     e = _store().add(name, prompt, on, at, repeat, persona=_persona(persona))
-    return _short(e)
+    out = _short(e)
+    out["read_back"] = (f"Put on {e['human']}" + (f" (you asked for on={on!r}" + (f", at={at!r}" if str(at or "").strip() else "")
+                                                   + ")" if str(on or "").strip() else "")
+                        + ". Tell the user this day and time; if it is not what they meant, remove it and add it again.")
+    return out
 
 
 def done(eid: int) -> dict:

@@ -349,7 +349,8 @@ def _safe_date(y: int, mo: int, d: int) -> _date:
 
 def parse_day(text: Any, today: _date | None = None) -> _date:
     """A day as written: `today`, `tomorrow`, `day after tomorrow`, `yesterday`, an ISO date (`2026-12-20`),
-    `in 3 days`, a weekday (`friday` = the next one, `next friday` = next week's), or a month day (`dec 20`,
+    `in 3 days`, a weekday (`friday` = the next one, today when today is that day; `next friday` = the one in next
+    week, so a week from today when said on a Friday), or a month day (`dec 20`,
     `december 20th`; a month day already past this year means next year). Empty means today."""
     today = today or _date.today()
     raw = " ".join(str(text if text is not None else "").split()).lower().rstrip(".")

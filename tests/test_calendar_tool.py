@@ -62,3 +62,13 @@ def test_the_harness_gives_worker_repls_its_own_calendar(cfg):
     from jevh.orchestrator import Harness
     h = Harness(cfg)
     assert h.tool_env["JEVH_CALENDAR_DB"] == str(cfg.workspace / "calendar.db")
+
+
+def test_add_reads_the_chosen_day_back_in_words_and_the_guide_says_to_pass_it_on(cal):
+    r = cal.add("Renew domain", "Renew it", on="in 3 days")
+    assert r["human"] in r["read_back"] and "all day" in r["read_back"] and "on='in 3 days'" in r["read_back"]
+    assert "at=" not in r["read_back"]                      # no time was given, and none is invented
+    t = cal.add("Mail", "Summarize", on="tomorrow", at="8:30")
+    assert "8:30 AM" in t["read_back"] and "at='8:30'" in t["read_back"]
+    guide = cal.__doc__
+    assert "READ IT BACK" in guide and "never 9:00" in guide and "Friday" in guide

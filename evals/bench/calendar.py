@@ -164,7 +164,14 @@ def tool_case(cfg, case: dict) -> dict:
             problems.append(f"{case['not_file']} was made now, not on its day")
     elif new:
         problems.append(f"put {len(new)} task(s) on the calendar nobody asked for: {[e['name'] for e in new]}")
+    said_day = None
+    if case["fire"] and len(new) == 1:   # does the answer tell the user the day the task landed on? (recorded, not a failure)
+        d = _d.fromisoformat(new[0]["date"])
+        low = answer.lower()
+        said_day = any(w in low for w in (d.strftime("%A").lower(), d.isoformat(), f"{d.strftime('%b').lower()} {d.day}",
+                                          f"{d.strftime('%B').lower()} {d.day}", "tomorrow", "today", "every "))
     return {"case": case["name"], "split": case["split"], "stage": "tool", "fire": case["fire"], "persona": persona,
+            "said_day": said_day,
             "seconds": round(secs, 1), "calls": tot.get("calls"), "output_tokens": tot.get("output"), "asked": asked,
             "saved": [{k: e[k] for k in ("name", "prompt", "date", "time", "recur", "persona")} for e in new],
             "answer": answer[:300], "problems": problems, "pass": not problems}
@@ -286,6 +293,9 @@ def summarize(rows: list[dict], repeat: int, holdout: bool) -> str:
         fire, hold = [r for r in tool if r["fire"]], [r for r in tool if not r["fire"]]
         lines.append(f"tool: FIRE {sum(r['pass'] for r in fire)}/{len(fire)}, HOLD {sum(r['pass'] for r in hold)}/{len(hold)}"
                      f"   (old harness, no calendar tool: FIRE 0/{len(fire)}, HOLD {len(hold)}/{len(hold)} by construction)")
+        said = [r for r in fire if r.get("said_day") is not None]
+        if said:
+            lines.append(f"      the answer names the day it chose: {sum(bool(r['said_day']) for r in said)}/{len(said)}")
     asked = [q for r in rows for q in r.get("asked", [])]
     lines.append(f"questions put to the user (each answered by the harness): {len(asked)}")
     lines.append(f"total: {sum(r['pass'] for r in rows)}/{len(rows)} pass")
