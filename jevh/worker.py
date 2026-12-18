@@ -558,7 +558,10 @@ def describe_ctx(ctx: dict[str, Any]) -> str:
             continue
         if k == "folders" and isinstance(v, dict):   # (paths, so they are said in full)
             what = {"keep": "stays between sessions: put work that should outlive this session here",
-                    "last_session": "the folder of the session worked in before this one (earlier turns' files)"}
+                    "last_session": "the folder of the session worked in before this one (earlier turns' files)",
+                    "ideas": "the harness's ideas file: if something in the harness slowed you down, was missing or could "
+                             "be faster, add one dated line under WANTED / FRICTION / SPEED-UPS (append; never rewrite "
+                             "others' entries). Not for the user's own work"}
             lines += [f"- ctx['folders'][{n!r}]: {p}  ({what.get(n, '')})" for n, p in v.items()]
             continue
         if isinstance(v, (list, tuple)):

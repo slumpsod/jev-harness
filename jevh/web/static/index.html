@@ -798,6 +798,18 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
 .calsay { font-size: 12.5px; min-height: 1.4em; overflow-wrap: anywhere; } .calsay.err { color: var(--bad-ink); }
 .calex { display: flex; gap: 6px; flex-wrap: wrap; } .calex button { border-radius: var(--pill); font-size: 12px; padding: 3px 10px; text-align: left; }
 /* blueprint */
+.bpwatch { margin-top: 8px; max-height: 260px; overflow: auto; border-top: 1px solid var(--line); padding-top: 6px; font-size: 12.5px; }
+.bpwatch.tall { max-height: 300px; border: 1px solid var(--line); border-radius: var(--card); padding: 6px 10px; background: var(--surface1); }
+.bpwatchhead { margin-top: 12px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
+.bpact { padding: 5px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.bpact:last-child { border-bottom: 0; }
+.bpact .h { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.bpact .t { margin-left: auto; color: var(--muted); font-size: 11px; }
+.bpact.err .h, .bpact.k-question .h { color: var(--bad-ink); }
+.bpact.k-done .h { font-weight: 600; }
+.bpact details { margin-top: 3px; } .bpact summary { cursor: pointer; color: var(--muted); font-size: 11.5px; }
+.bpact pre { white-space: pre-wrap; margin: 4px 0 0; max-height: 200px; overflow: auto; font-size: 11.5px; }
+.bpnow { margin: 0 0 6px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bpcards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); align-items: start; }
 .bpc { margin: 0; padding: 12px 14px; min-width: 0; }
 .bph { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
@@ -3220,7 +3232,8 @@ $("page-calendar").addEventListener("click", async (ev) => {
 
 // ---- blueprint: workflows of assistants as a node graph (jevh/blueprint.py) ----
 const BP = {data: null, rev: -1, open: new Set(), runs: {}, editing: null, sel: null, wireFrom: null,
-            nodeStates: {}, busy: new Set(), boot: Date.now(), drag: null};
+            nodeStates: {}, busy: new Set(), boot: Date.now(), drag: null,
+            feed: {}, watch: new Set(), feedLoaded: new Set()};   // (Watch: what a running team's workers are doing)
 const bpPost = (path, body) => api(path, {method: "POST", body: JSON.stringify(body || {})});
 const bpPersonaLabel = (n) => n.kind === "block" ? `block: blueprint #${n.block}` : (n.persona || "Jev routes it");
 
@@ -3234,6 +3247,7 @@ async function refreshBlueprint(force = false) {
 }
 function blueprintEvent(e) {
   const d = e.data || {};
+  if (e.kind === "blueprint_activity") { bpFeedAdd(d.bp, d); return; }
   if (e.kind === "blueprint_step" && BP.editing && d.bp === BP.editing) {   // watch the team work, node by node
     BP.nodeStates[d.id] = d.status;
     const el = document.querySelector(`.bpnode[data-bpn="${CSS.escape(d.id)}"] .dot`);
@@ -3274,14 +3288,70 @@ function bpCard(b) {
       ${b.running ? `<span class="badge running">running</span>` : ""}</div>
     <div class="bpstat">${b.nodes.length} node${b.nodes.length === 1 ? "" : "s"}, ${b.edges.length} wire${b.edges.length === 1 ? "" : "s"}
       ${last ? ` - last run ${esc(last.status)} ${agoStr(last.finished)}` : " - never run"}</div>
+    ${b.running ? bpNowLine(b.id) : ""}
     ${b.description ? `<p class="bpdesc">${esc(b.description)}</p>` : ""}
     <div class="btnrow"><button type="button" data-bpact="edit" data-id="${b.id}">Draw it</button>
+      <button type="button" data-bpact="watch" data-id="${b.id}" aria-expanded="${BP.watch.has(b.id)}"
+        title="See what each worker is doing">${BP.watch.has(b.id) ? "Hide activity" : b.running ? "Watch" : "Activity"}</button>
       <button type="button" data-bpact="run" data-id="${b.id}" ${b.running ? "disabled" : ""}>Run</button>
       <button type="button" data-bpact="stop" data-id="${b.id}" ${b.running ? "" : "hidden"}>Stop</button>
       <button type="button" data-bpact="block" data-id="${b.id}">${b.is_block ? "Un-block" : "Save as block"}</button>
       <button type="button" data-bpact="delete" data-id="${b.id}">Delete</button><span class="grow"></span>
       <button type="button" data-bpact="runs" data-id="${b.id}" aria-expanded="${open}">${open ? "Hide runs" : "Runs"}</button></div>
+    ${BP.watch.has(b.id) ? `<div class="bpwatch" data-bpfeed="${b.id}">${bpFeedHtml(b.id, null)}</div>` : ""}
     ${open ? `<div class="bpruns">${bpRuns(b.id)}</div>` : ""}</section>`;
+}
+
+// -- Watch: what a running team's workers are doing, line by line (blueprint_activity events) ---------------------
+const BP_FEED_MAX = 400;
+async function bpFeedLoad(id) {
+  try { BP.feed[id] = (await api(`/api/blueprint/activity?id=${id}`)).items || []; } catch { BP.feed[id] = BP.feed[id] || []; }
+  BP.feedLoaded.add(id);
+  bpFeedPaint(id);
+}
+function bpFeedAdd(id, item) {
+  const f = BP.feed[id] = BP.feed[id] || [];
+  if (f.length && f[f.length - 1].run !== item.run) f.length = 0;   // (a new run: start clean, as the server does)
+  f.push(item); if (f.length > BP_FEED_MAX) f.splice(0, f.length - BP_FEED_MAX);
+  if (!BP._paint) BP._paint = new Set();
+  BP._paint.add(id);
+  if (!BP._raf) BP._raf = requestAnimationFrame(() => { BP._raf = 0; for (const x of BP._paint) bpFeedPaint(x); BP._paint.clear(); });
+}
+function bpFeedPaint(id) {   // repaint only the feed (and the "now" line), never the canvas being drawn on
+  if (S.view !== "blueprint") return;
+  for (const el of document.querySelectorAll(`[data-bpfeed="${id}"]`)) {
+    const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 40;   // (follow the newest line unless scrolled up)
+    el.innerHTML = bpFeedHtml(id, el.dataset.node || (BP.editing === id ? BP.sel : null));
+    if (stick) el.scrollTop = el.scrollHeight;
+  }
+  const now = document.querySelector(`.bpc[data-bpc="${id}"] .bpnow`);
+  if (now) now.outerHTML = bpNowLine(id);
+}
+function bpWhat(a) {   // one line of activity in words
+  if (a.kind === "code") { const op = parseOps(a.text)[0]; return [op.past + (op.detail ? `: ${op.detail}` : ""), a.text]; }
+  if (a.kind === "output") return [a.error ? "Error" : "Output", a.text];
+  if (a.kind === "question") return ["Asked: " + a.text.slice(0, 200), ""];
+  if (a.kind === "start") return ["Started", ""];
+  if (a.kind === "done") return ["Finished", a.text];
+  return [a.text.slice(0, 300), a.text.length > 300 ? a.text : ""];   // narrate, say
+}
+function bpNowLine(id) {
+  const f = BP.feed[id] || [], a = f[f.length - 1];
+  if (!a) return `<div class="bpnow kv">Working...</div>`;
+  return `<div class="bpnow kv"><b>${esc(a.title || a.persona || "Team")}</b>: ${esc(bpWhat(a)[0].slice(0, 160))}</div>`;
+}
+function bpFeedHtml(id, node) {
+  if (!BP.feedLoaded.has(id)) { bpFeedLoad(id); return '<div class="kv">Loading...</div>'; }
+  let f = BP.feed[id] || [];
+  if (node) f = f.filter((a) => a.node === node);
+  if (!f.length) return `<div class="kv">${node ? "Nothing from this worker yet." : "Nothing yet: start a run, and what each worker does shows up here as it does it."}</div>`;
+  return f.map((a) => {
+    const [head, more] = bpWhat(a);
+    const who = node ? "" : `<span class="badge">${esc(a.title || a.persona || "Team")}</span> `;
+    return `<div class="bpact k-${esc(a.kind)}${a.error ? " err" : ""}"><div class="h">${who}${esc(head)}
+      <span class="t">${new Date(a.ts * 1000).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit", second: "2-digit"})}</span></div>
+      ${more && more !== head ? `<details><summary>${a.kind === "code" ? "code" : "more"}</summary><pre>${esc(more)}</pre></details>` : ""}</div>`;
+  }).join("");
 }
 function bpRuns(id) {
   const runs = BP.runs[id]; if (!runs) return '<div class="kv" style="padding:8px 0">Loading...</div>';
@@ -3333,6 +3403,8 @@ function renderBpEditor() {
         <div class="bphint" style="margin-top:6px">Drag nodes to place them. Click a node's right dot, then another
           node, to wire the order. Click a wire to remove it. Each worker sees the request, its own description and
           what the nodes wired into it produced.</div>
+        <div class="bpwatchhead"><b>Activity</b> <span class="kv" id="bpwatchwho">${BP.sel ? "this worker (click the canvas for the whole team)" : "the whole team (click a node for one worker)"}</span></div>
+        <div class="bpwatch tall" data-bpfeed="${b.id}">${bpFeedHtml(b.id, BP.sel)}</div>
       </div>
       <aside class="bpinsp" id="bpinsp">${bpInspector(b, BP.sel)}</aside>
     </div>`;
@@ -3415,6 +3487,8 @@ function bpWireCanvas() {
         BP.sel = nid;
         size.querySelectorAll(".bpnode").forEach((x) => x.classList.toggle("sel", x.dataset.bpn === nid));
         $("bpinsp").innerHTML = bpInspector(curBp(), nid);      // (the inspector, not the canvas: the drag keeps going)
+        bpFeedPaint(BP.editing);                                 // (the activity panel follows the selected worker)
+        if ($("bpwatchwho")) $("bpwatchwho").textContent = "this worker (click the canvas for the whole team)";
         const n = curNode(nid); if (!n) return;
         BP.drag = {id: nid, cx: ev.clientX - n.x, cy: ev.clientY - n.y, moved: false};
         nodeEl.classList.add("drag");
@@ -3556,6 +3630,10 @@ document.addEventListener("click", async (ev) => {
     }
     else if (act === "runs") {
       if (BP.open.has(id)) BP.open.delete(id); else { BP.open.add(id); bpLoadRuns(id); }
+      renderBlueprint();
+    }
+    else if (act === "watch") {
+      if (BP.watch.has(id)) BP.watch.delete(id); else { BP.watch.add(id); BP.feedLoaded.delete(id); }
       renderBlueprint();
     }
     else if (act === "delnode") {

@@ -29,6 +29,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import deque
 from concurrent.futures import Future
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -95,6 +96,9 @@ def this_machine_ips() -> set[str]:
     return ips
 
 
+
+BLUEPRINT_ACTIVITY_KEEP = 400   # lines of a running team's activity kept for a page that opens mid-run
+
 class _Stream(asyncio.Queue):
     """One open event stream's queue (at most SUB_QUEUE events)."""
     behind = False   # an event was dropped because the stream fell too far behind: it ends when next read
@@ -157,6 +161,7 @@ class Hub:
         # blueprints (jevh/blueprint.py): workflows of assistants drawn as a node graph; the page runs them on demand
         self.blueprint_cfg = bpmod.settings(cfg.raw)
         self.blueprints = bpmod.Blueprints(cfg.workspace / "blueprint.db", self.blueprint_cfg)
+        self.blueprint_activity: dict[int, deque] = {}   # bp id -> what its running team's workers did lately (Watch)
         self.blueprint_runner = bpmod.Runner(
             self.blueprints, self._run_blueprint,
             on_change=lambda: self.publish("blueprint", {"rev": self.blueprints.rev()}),
@@ -171,9 +176,17 @@ class Hub:
             return h
         def on_step(step):
             self.publish("blueprint_step", {"bp": bp["id"], **{k: step.get(k) for k in ("id", "title", "status")}})
+        feed = self.blueprint_activity[bp["id"]] = deque(maxlen=BLUEPRINT_ACTIVITY_KEEP)   # (a new run starts clean)
+
+        started = round(time.time(), 3)                    # (marks this run's lines: the page starts clean on a new run)
+
+        def on_activity(item):
+            item = {**item, "run": started}
+            feed.append(item)
+            self.publish("blueprint_activity", {"bp": bp["id"], **item})
         return bpmod.run_blueprint(bp, request, self.blueprints.get, make, cancel,
                                    float(self.blueprint_cfg["timeout_minutes"]) * 60, on_step=on_step,
-                                   cfg=self.blueprint_cfg)
+                                   cfg=self.blueprint_cfg, on_activity=on_activity)
 
     def _run_calendar_event(self, ev: dict, cancel: threading.Event, on_session) -> dict:
         """Do one calendar task on a harness of its own: a new session that is no part of the chat (History lists it)."""
@@ -1344,6 +1357,13 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
     async def blueprint_stop(request: Request) -> dict:
         body = await request.json()
         return {"stopped": hub.blueprint_runner.stop_run(num(body, "id"))}
+
+    @app.get("/api/blueprint/activity")
+    def blueprint_activity(id: int) -> dict:
+        """What the blueprint's team did lately, latest last: the run going now, or the last run since the dashboard
+        started (the page's Watch panel fills from this, then from `blueprint_activity` events)."""
+        blueprint_call(hub.blueprints.need, id)
+        return {"items": list(hub.blueprint_activity.get(id, ())), "running": any(r["status"] == "running" for r in hub.blueprints.active(id))}
 
     @app.get("/api/blueprint/runs")
     def blueprint_runs(id: int, limit: int = 20) -> dict:

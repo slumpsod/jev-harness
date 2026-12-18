@@ -77,6 +77,24 @@ def _flow(page, url):
     assert "Checked the mail." in runs_text                    # (the scripted worker's answer)
     assert page.locator('#bp [data-bpact="session"]').count() >= 1
 
+    # -- watch what the workers did: each line under its worker, on the card and in the editor --------------------
+    page.click('#bp [data-bpact="watch"]')
+    page.wait_for_selector('#bp .bpwatch .bpact', timeout=10000)
+    feed = page.inner_text("#bp .bpwatch")
+    assert "Research" in feed and "Build" in feed and "Check" in feed           # who did it
+    assert "Started" in feed and "Finished" in feed                              # and what they did
+    whole = page.locator("#bp .bpwatch .bpact").count()
+    page.click('#bp [data-bpact="edit"]')
+    page.wait_for_selector("#bpcanvas")
+    page.wait_for_selector('.bpwatch.tall .bpact')
+    assert page.locator(".bpwatch.tall .bpact").count() == whole                 # the whole team, nothing selected
+    page.click('#bpcanvas .bpnode:has-text("Research")')
+    page.wait_for_function(f"document.querySelectorAll('.bpwatch.tall .bpact').length < {whole}")
+    assert "this worker" in page.inner_text("#bpwatchwho")
+    assert page.locator(".bpwatch.tall .bpact .badge").count() == 0              # (one worker: no name on each line)
+    page.click('[data-bpact="back"]')
+    page.wait_for_selector("#bp .bpcards .bpc")
+
     # -- save it as a block, then remove it -------------------------------------------------------------------
     page.click('#bp [data-bpact="block"]')
     page.wait_for_selector('#bp [data-bpact="block"]:has-text("Un-block")')

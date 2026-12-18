@@ -629,15 +629,65 @@ def options(bp: dict, cfg: dict) -> dict:
     return out
 
 
+# what a running team's workers are doing (the page's Watch panel): the harness events worth showing, each cut short
+ACTIVITY_KINDS = {"start", "narrate", "say", "code", "output", "question", "done"}
+ACTIVITY_CHARS = 1200
+
+
+def _working(h: Any, step: dict) -> None:
+    """Mark harness `h` as working for this step's node, so the events it sends are put under that node."""
+    try:
+        h.bp_node = {"id": step["id"], "title": step.get("title", "")}
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def activity(kind: str, data: dict, node: dict | None) -> dict | None:
+    """One harness event as a line of a team's activity: -> {node, title, kind, persona, step, text, ts[, error]}, or
+    None for the events not worth showing (token counts, memory, routing, timings)."""
+    if kind not in ACTIVITY_KINDS or not isinstance(data, dict):
+        return None
+    task = data.get("task")
+    persona = data.get("persona") or getattr(task, "to", "") or ""
+    if kind == "code":
+        text = data.get("code")
+    elif kind == "output":
+        text = data.get("output")
+    elif kind == "question":
+        text = (data.get("question") or {}).get("question")
+    elif kind == "start":
+        if getattr(task, "parent", None) is not None:
+            return None                     # (a hand-off's own start: its steps say enough)
+        text = f"started ({data.get('model', '?')})"
+    elif kind == "done":
+        if getattr(task, "parent", None) is not None:
+            return None
+        text = getattr(data.get("result"), "answer", "") or "(finished)"
+    else:
+        text = data.get("text")
+    text = str(text or "").strip()
+    if not text:
+        return None
+    if len(text) > ACTIVITY_CHARS:
+        text = text[:ACTIVITY_CHARS] + f"\n... ({len(text) - ACTIVITY_CHARS} more characters)"
+    out = {"node": (node or {}).get("id", ""), "title": (node or {}).get("title", ""), "kind": kind,
+           "persona": str(persona), "step": data.get("step") or 0, "text": text, "ts": time.time()}
+    if kind == "output" and data.get("error"):
+        out["error"] = True
+    return out
+
+
 def run_blueprint(bp: dict, request: str, get: Callable[[int], dict | None],
                   make_harness: Callable[[Callable[[str, dict], None]], Any] | None = None,
                   cancel: threading.Event | None = None, timeout: float = 3600.0,
                   on_step: Callable[[dict], None] | None = None, cfg: dict | None = None, depth: int = 0,
-                  harness: Any = None, team_dir: Path | None = None) -> dict:
+                  harness: Any = None, team_dir: Path | None = None,
+                  on_activity: Callable[[dict], None] | None = None) -> dict:
     """Do one blueprint: -> {status, answer, error, session, sessions, nodes[, check]}. `get(bid)` looks a block up;
     `make_harness(on_event)` builds a harness (the first is the team's session; with `parallel` 2 a second one works the
     other branch, in a session of its own but the same team folder) - or `harness` is one already running, which is how
-    a block node keeps the team's session; `on_step(step)` is called as each node starts and ends. Never raises."""
+    a block node keeps the team's session; `on_step(step)` is called as each node starts and ends; `on_activity(item)` with
+    what a worker is doing as it does it (see `activity`), so a running team can be watched. Never raises."""
     cfg = {**DEFAULTS, **(cfg or {})}
     cancel = cancel if cancel is not None else threading.Event()
     made: list[Any] = []          # every harness this run built (closed at the end)
@@ -654,6 +704,13 @@ def run_blueprint(bp: dict, request: str, get: Callable[[int], dict | None],
                                        if data["question"].get("kind") == "location" else NOBODY + standing.block())
                 except Exception:  # noqa: BLE001
                     pass
+            if on_activity is not None:
+                item = activity(kind, data, getattr(holder.get("h"), "bp_node", None))
+                if item is not None:
+                    try:
+                        on_activity(item)
+                    except Exception:  # noqa: BLE001
+                        pass
         h = holder["h"] = make_harness(on_event)
         made.append(h)
         live.append(h)
@@ -918,6 +975,7 @@ class _Run:
                                       self.answers.get(nid, "") if feedback else "",
                                       [(_title(self.nodes[u]), self.files.get(u, [])) for u in self.incoming[nid]]
                                       if prompt_node is None else None, self.opts.get("accept", False))
+                _working(h, step)
                 r = h.turn(prompt, force=node["persona"] or None)
                 lead = r.tasks[0] if r.tasks else None
                 step["answer"] = r.answer or ""
@@ -1055,6 +1113,7 @@ class _Run:
                                  "seconds": 0.0})
                 t0 = time.time()
                 try:
+                    _working(self.h, step)
                     r = self.h.turn(_check_prompt(self.request, self.bp, self.final(), self.team_dir),
                                     force=self.cfg.get("check_persona") or None)
                     verdict, who, note = _verdict(r.answer or "", self.nodes)
@@ -1145,6 +1204,7 @@ class _Run:
                              "answer": "", "error": "", "seconds": 0.0})
             t0 = time.time()
             try:
+                _working(h, step)
                 r = h.turn(_lead_prompt(self.request, cast, results, self.team_dir, min(rnd, rounds), rounds,
                                         _context_cap(self.cfg), hint, problem, part=part, inputs=inputs),
                            force=persona or None)

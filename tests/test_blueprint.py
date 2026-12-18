@@ -819,3 +819,59 @@ def test_the_acceptance_note_is_part_of_the_prompt_only_when_asked():
     assert "What done means" not in blueprint._node_prompt("r", node, [], 8000)
     assert blueprint.options({"options": {}}, {"accept": True})["accept"] is True
     assert blueprint.options({"options": {}}, {})["accept"] is False
+
+
+# ---------------------------------------------------------------- watching a team work
+
+class Task:
+    def __init__(self, to, parent=None):
+        self.to, self.parent = to, parent
+
+
+def test_the_events_worth_watching_become_activity_lines_and_the_rest_are_dropped():
+    node = {"id": "n1", "title": "Research"}
+    a = blueprint.activity("code", {"persona": "daily_assistant", "step": 3, "code": "web.search('x')"}, node)
+    assert a["node"] == "n1" and a["title"] == "Research" and a["kind"] == "code" and a["step"] == 3
+    assert a["text"] == "web.search('x')" and a["persona"] == "daily_assistant"
+    out = blueprint.activity("output", {"step": 3, "output": "boom", "error": True}, node)
+    assert out["error"] is True
+    assert blueprint.activity("question", {"task": Task("p"), "question": {"question": "Which folder?"}}, node)["text"] == "Which folder?"
+    assert blueprint.activity("start", {"task": Task("p"), "model": "m"}, node)["persona"] == "p"
+    assert blueprint.activity("start", {"task": Task("p", parent=1), "model": "m"}, node) is None   # (a hand-off's start)
+    for kind in ("tokens", "memory", "route", "timing"):
+        assert blueprint.activity(kind, {"text": "x"}, node) is None
+    assert blueprint.activity("narrate", {"text": "   "}, node) is None                    # nothing to say
+    long = blueprint.activity("output", {"output": "x" * 5000}, node)["text"]
+    assert len(long) < 1300 and "more characters" in long
+
+
+class ChattyHarness(FakeHarness):
+    """A fake harness that, like the real one, sends events while it works a turn."""
+    def __init__(self, on_event, answers=None):
+        super().__init__(answers)
+        self.on_event = on_event
+
+    def turn(self, prompt, force=None):
+        self.on_event("code", {"persona": force or "routed", "step": 1, "code": f"print('working for {force}')"})
+        self.on_event("tokens", {"n": 5})
+        return super().turn(prompt, force)
+
+
+def test_a_running_team_reports_what_each_worker_does_under_its_node(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    seen = []
+    out = run_blueprint(b, "ship the page", bps.get, lambda oe: ChattyHarness(oe, ["research done", "build done", "VERDICT: PASS"]),
+                        threading.Event(), 60, on_activity=seen.append)
+    assert out["status"] == "ok"
+    titles = [a["title"] for a in seen]
+    assert titles == ["Research", "Build", "Check"]                       # each line under the node that was working
+    assert all(a["kind"] == "code" for a in seen)                         # (token counts are not shown)
+    assert "working for daily_assistant" in seen[0]["text"] and "working for high_end_dev" in seen[1]["text"]
+
+
+def test_a_broken_watcher_never_breaks_the_run(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    def boom(item):
+        raise RuntimeError("page gone")
+    out = run_blueprint(b, "ship the page", bps.get, lambda oe: ChattyHarness(oe), threading.Event(), 60, on_activity=boom)
+    assert out["status"] == "ok"

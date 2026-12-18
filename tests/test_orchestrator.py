@@ -630,7 +630,8 @@ def test_the_worker_is_pointed_at_a_folder_that_outlives_sessions_and_at_the_las
     os.utime(newer, (2000, 2000))
     h, llms = harness(cfg, team_rules("daily_assistant"), {"daily_assistant": [py("print(ctx['folders'])\nfinal('ok')")]})
     got = h._folders()
-    assert got == {"keep": str(cfg.workspace / "keep"), "last_session": str(newer)}     # (an empty folder is not "last")
+    assert got == {"keep": str(cfg.workspace / "keep"), "ideas": str(cfg.workspace / "feature-ideas.md"),
+                   "last_session": str(newer)}     # (an empty folder is not "last")
     assert (cfg.workspace / "keep").is_dir() and (old / "a.txt").read_text(encoding="utf-8") == "a"   # nothing moved or removed
     said = describe_ctx({"request": "x", "folders": got})
     assert str(cfg.workspace / "keep") in said and str(newer) in said and "stays between sessions" in said
@@ -638,3 +639,21 @@ def test_the_worker_is_pointed_at_a_folder_that_outlives_sessions_and_at_the_las
     assert r.answer == "ok"
     first = next(m["content"] for m in llms["daily_assistant"].seen[-1] if m["role"] == "user")
     assert "ctx['folders']['keep']" in first
+
+
+def test_every_worker_is_pointed_at_the_harness_ideas_file_and_it_is_never_overwritten(cfg):
+    from jevh.worker import describe_ctx
+    h, llms = harness(cfg, team_rules("daily_assistant"), {"daily_assistant": [py("final('ok')")]})
+    ideas = cfg.workspace / "feature-ideas.md"
+    assert h._folders()["ideas"] == str(ideas)
+    assert "## FRICTION" in ideas.read_text(encoding="utf-8")                 # made with its sections when missing
+    ideas.write_text("# mine\n- 2026-12-18: an idea\n", encoding="utf-8")
+    h._folders()
+    assert ideas.read_text(encoding="utf-8") == "# mine\n- 2026-12-18: an idea\n"   # an existing file is left alone
+    said = describe_ctx({"request": "x", "folders": h._folders()})
+    assert str(ideas) in said and "FRICTION" in said and "never rewrite" in said
+    h.turn("say hi")
+    first = next(m["content"] for m in llms["daily_assistant"].seen[-1] if m["role"] == "user")
+    assert "ctx['folders']['ideas']" in first and str(ideas) in first
+    cfg.raw["ideas_file"] = ""                                                # off
+    assert "ideas" not in h._folders()

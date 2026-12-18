@@ -180,3 +180,19 @@ file on, merge two branches, run a block and stop. Run 2026-12-18 on Qwen4-35B-A
 so these cases are too easy to show a team beating one assistant (one assistant 10 s, the old pipeline 16 s, check 21-28 s,
 side by side 20-27 s, lead 31-37 s median). The check asked for no redo and missed nothing. Side by side gave no speed-up on
 two slots of one GPU.
+
+
+## Watching a team work
+
+While a team runs, every worker's steps stream to the page (`blueprint_activity` events; `run_blueprint(...,
+on_activity=)`): when it starts, what it says, each piece of code it runs (in words, with the code a click away), the
+output and errors, the questions it asked (answered by nobody, or by the standing answers), and its answer. Each line
+is put under the node whose turn it is (the check and a lead's rounds included). On the list, a running card shows its
+newest line and a **Watch** button opens the whole feed; in the editor the **Activity** panel under the canvas shows the
+whole team, or only the worker you click. The hub keeps the last 400 lines of each blueprint's latest run
+(`GET /api/blueprint/activity?id=`), so a page opened mid-run catches up; a dashboard restart forgets them (the run's
+session in History keeps everything).
+
+Every worker, a team's included, is also pointed at the harness's ideas file (`ctx['folders']['ideas']`, config
+`ideas_file`, default `workspace/feature-ideas.md`) and told it may add a dated line when something in the harness was
+missing, slow or in the way.

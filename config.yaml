@@ -360,6 +360,8 @@ personas_dir: personas
 skills_dirs:                    # first root wins on name clashes; hidden dirs (.archive) skipped
   - skills                      # add more roots in config.local.yaml, e.g. a Hermes skills folder
 workspace: workspace
+ideas_file: feature-ideas.md       # in the workspace: every worker (chat, Calendar, Blueprint teams) is told it may add
+                                  # what would make the harness better there; "" = off
 
 # Jev sends easy tasks here (per task, incl. hand-offs); hard ones keep the persona's own model.
 # Remove this block to disable tiering. Personas can opt out with `fast_ok: false`.

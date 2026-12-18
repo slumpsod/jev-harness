@@ -193,6 +193,22 @@ class TurnResult:
 LOCATION_NO = "Not now"   # the button beside Share on a location request
 
 
+IDEAS_FILE = "feature-ideas.md"
+IDEAS_HEADER = """# Harness Feature & Improvement Ideas
+
+What the assistants (and you) would like the harness to do better. Any worker may add to it.
+Format: a dated line under the right section, newest at the top; never rewrite or remove someone else's entry.
+
+## WANTED — features / tools I'd like to have
+
+## FRICTION — things in the harness I'd like changed
+
+## SPEED-UPS — ideas to make work faster
+
+## REMOVE — things I'd like gone
+"""
+
+
 @dataclass
 class PendingQuestion:
     """A worker waiting in ask_user() for the user's reply."""
@@ -418,15 +434,27 @@ class Harness:
             self._llms.clear()
 
     def _folders(self) -> dict[str, str]:
-        """Two folders a worker is pointed at (ctx['folders']): `keep`, one folder for the whole workspace that no session
-        owns, so a list or a project that goes on over many sessions has a stable place; and `last_session`, the folder of
-        the session worked in most recently before this one, where the files of the earlier turns are. Nothing here
-        moves or removes anything: `keep` is only made, `last_session` only looked up."""
+        """The places a worker is pointed at (ctx['folders']): `keep`, one folder for the whole workspace that no session
+        owns, so a list or a project that goes on over many sessions has a stable place; `ideas`, the harness's ideas
+        file (config `ideas_file`), where any worker - in the chat, a Calendar task or a Blueprint team - may add what
+        would make the harness better; and `last_session`, the folder of the session worked in most recently before
+        this one, where the files of the earlier turns are. Nothing here moves or removes anything: `keep` and the
+        ideas file are only made when missing, `last_session` only looked up."""
         out: dict[str, str] = {}
         try:
             keep = self.cfg.workspace / "keep"
             keep.mkdir(parents=True, exist_ok=True)
             out["keep"] = str(keep)
+        except OSError:
+            pass
+        try:
+            name = str(self.cfg.raw.get("ideas_file", IDEAS_FILE) or "").strip()
+            if name:
+                ideas = self.cfg.workspace / name
+                if not ideas.exists():
+                    ideas.parent.mkdir(parents=True, exist_ok=True)
+                    ideas.write_text(IDEAS_HEADER, encoding="utf-8")
+                out["ideas"] = str(ideas)
         except OSError:
             pass
         try:
