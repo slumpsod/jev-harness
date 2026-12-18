@@ -46,6 +46,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
+# (this folder also holds calendar.py: with it at sys.path[0] the stdlib's `import calendar` (via email/http) would load
+#  that bench instead. Take the folder back out.)
+sys.path[:] = [p for p in sys.path if p and Path(p).resolve() != HERE]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "evals"))
 
