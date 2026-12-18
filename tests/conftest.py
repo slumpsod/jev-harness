@@ -103,7 +103,10 @@ def cfg(tmp_path):
     c.personas_dirs = [c.personas_dir]
     # (not personas/learned/: personas the harness drafted on this machine are runtime output, not part of the tests)
     shutil.copytree(ROOT / "personas", c.personas_dir, ignore=shutil.ignore_patterns("learned"))
-    c.skills_dirs = [ROOT / "skills"]  # deterministic: local skills only
+    # a copy without skills/learned/ (git-ignored, made by this machine's own runs): the skill tests must give the
+    # same answer on every machine, and a test that learns a skill writes into the copy, not the repo
+    shutil.copytree(ROOT / "skills", tmp_path / "skills", ignore=shutil.ignore_patterns("learned"))
+    c.skills_dirs = [tmp_path / "skills"]
     c.limits["repl_timeout"] = 20
     # the final() gate asks Jev about every answer; tests about other things use scripted workers
     # and a fake Jev, so it is off here and switched on in tests/test_verify.py
