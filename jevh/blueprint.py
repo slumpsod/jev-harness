@@ -513,8 +513,41 @@ def _team_rules(team_dir: Path | None) -> str:
     return "\n".join(lines)
 
 
+MAX_FILES_LISTED = 30     # files named per upstream worker in a prompt (the rest are counted)
+
+
+def _snapshot(team_dir: Path | None) -> dict[str, tuple[int, int]]:
+    """The team folder's files now: {path relative to it: (size, modified time)}. TEAM.md is the team's notes, not work."""
+    if team_dir is None:
+        return {}
+    out: dict[str, tuple[int, int]] = {}
+    try:
+        for p in team_dir.rglob("*"):
+            if p.is_file() and p.name != TEAM_NOTES:
+                st = p.stat()
+                out[p.relative_to(team_dir).as_posix()] = (st.st_size, st.st_mtime_ns)
+    except OSError:
+        pass
+    return out
+
+
+def _made(before: dict[str, tuple[int, int]], after: dict[str, tuple[int, int]]) -> list[tuple[str, int, str]]:
+    """What a worker made or changed in the team folder: [(path, size, 'new' | 'changed')], by path."""
+    return [(p, v[0], "changed" if p in before else "new") for p, v in sorted(after.items()) if before.get(p) != v]
+
+
+def _file_lines(files: list[tuple[str, int, str]]) -> str:
+    def size(n: int) -> str:
+        return f"{n} bytes" if n < 10240 else f"{n / 1024:.0f} KB" if n < 10 * 1048576 else f"{n / 1048576:.0f} MB"
+    lines = [f"  {p} ({size(n)}, {how})" for p, n, how in files[:MAX_FILES_LISTED]]
+    if len(files) > MAX_FILES_LISTED:
+        lines.append(f"  ... and {len(files) - MAX_FILES_LISTED} more")
+    return "\n".join(lines)
+
+
 def _node_prompt(request: str, node: dict, upstream: list[tuple[str, str]], cap: int, team_dir: Path | None = None,
-                 feedback: str = "", earlier: str = "") -> str:
+                 feedback: str = "", earlier: str = "",
+                 upstream_files: list[tuple[str, list[tuple[str, int, str]]]] | None = None) -> str:
     """What a node is told: the request, its own description, what the workers wired into it produced, and how the
     team works together. On a re-run after a check, also what the check found and what it answered before."""
     parts = [f"You are one worker in a blueprint team. The request the team is working on:", request.strip()]
@@ -524,6 +557,10 @@ def _node_prompt(request: str, node: dict, upstream: list[tuple[str, str]], cap:
     if ups:
         parts.append("What the workers wired into you produced:\n\n"
                      + "\n\n".join(f"[{t}]\n{a}" for t, a in _share(ups, cap)))
+    made = [(t, f) for t, f in (upstream_files or []) if f]
+    if made and team_dir is not None:
+        parts.append(f"Files the workers wired into you made or changed in the team folder ({team_dir}); open the ones "
+                     "your part needs first:\n" + "\n".join(f"[{t}]\n{_file_lines(f)}" for t, f in made))
     if not node["desc"] and not ups:
         parts.append("No special part was described for you: do what the request needs, as this assistant.")
     if feedback:
@@ -795,6 +832,7 @@ class _Run:
         self.team = teams(bp["nodes"], bp["edges"]) if self.opts["mode"] != "lead" else {}
         self.member_of = {m: lid for lid, ms in self.team.items() for m in ms}
         self.answers: dict[str, str] = {}
+        self.files: dict[str, list[tuple[str, int, str]]] = {}   # what each node made or changed in the team folder
         self.log: list[dict] = []
         self.status, self.error = "ok", ""
         self._lock = threading.Lock()
@@ -846,6 +884,7 @@ class _Run:
         step = self.add({"id": nid, "title": _title(self.nodes[nid]), "status": "running", "answer": "", "error": "",
                          "seconds": 0.0, **({"redo": True} if redo else {})})
         t0 = time.time()
+        before = _snapshot(self.team_dir)
         try:
             if node["kind"] == "block":
                 other = self.get(node["block"]) if self.depth < 4 else None
@@ -861,7 +900,9 @@ class _Run:
                 if upstream is None:
                     upstream = [(_title(self.nodes[u]), self.answers.get(u, "")) for u in self.incoming[nid]]
                 prompt = _node_prompt(self.request, node, upstream, _context_cap(self.cfg), self.team_dir, feedback,
-                                      self.answers.get(nid, "") if feedback else "")
+                                      self.answers.get(nid, "") if feedback else "",
+                                      [(_title(self.nodes[u]), self.files.get(u, [])) for u in self.incoming[nid]]
+                                      if prompt_node is None else None)
                 r = h.turn(prompt, force=node["persona"] or None)
                 lead = r.tasks[0] if r.tasks else None
                 step["answer"] = r.answer or ""
@@ -881,6 +922,11 @@ class _Run:
             step["status"] = "error"
             step["error"] = f"{type(e).__name__}: {e}"
         step["seconds"] = round(time.time() - t0, 1)
+        # (two branches side by side share the folder: each is credited with what appeared while it worked)
+        made = _made(before, _snapshot(self.team_dir))
+        if redo:   # (a redo adds to what the first go made: the workers after it should see both)
+            made = sorted({p: (p, n, how) for p, n, how in self.files.get(nid, []) + made}.values())
+        self.files[nid] = made
         self.emit(step)
         return step
 

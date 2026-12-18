@@ -3,6 +3,7 @@ through blocks), a run is a team at work in one session (each node a turn, pinne
 nodes wired into it produced), blocks run in the team's session, the queue runs one blueprint at a time and can be
 stopped, the dashboard's API saves, runs, stops and removes, and the command line lists and runs. All offline."""
 import threading
+from pathlib import Path
 import time
 
 import pytest
@@ -745,3 +746,54 @@ def test_a_lead_can_lead_a_lead(bps):
     assert titles == ["Writer", "Editor", "Chief"]
     assert "Your brief from the lead above you:\nget it written" in calls["Editor"][0]
     assert "Writer did it" in calls["Editor"][1] and "page made" in calls["Chief"][1]
+
+
+# ---------------------------------------------------------------- hand-offs as files
+
+class FileHarness(FakeHarness):
+    """A worker that makes files in the team folder as it answers: `makes` is one {path: text} per turn."""
+
+    def __init__(self, answers, makes, session_dir):
+        super().__init__(answers)
+        self.makes, self.session_dir = list(makes), session_dir
+
+    def turn(self, prompt, force=None):
+        for rel, text in (self.makes.pop(0) if self.makes else {}).items():
+            f = self.session_dir / "team" / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8")
+        return super().turn(prompt, force)
+
+
+def test_the_next_worker_is_told_the_files_the_last_one_made_with_their_sizes(bps, tmp_path):
+    b = bps.save("Ship", TEAM, WIRES)
+    h = FileHarness(["researched", "built", "VERDICT: PASS"],
+                    [{"notes/facts.md": "x" * 2048, "TEAM.md": "the notes"}, {"index.html": "<p>hi</p>"}], tmp_path / "sess")
+    out = run_blueprint(b, "ship the page", bps.get, lambda oe: h, threading.Event(), 60)
+    assert out["status"] == "ok"
+    first, second = h.turns[0][0], h.turns[1][0]
+    assert "Files the workers wired into you" not in first                    # (nothing came before the first)
+    assert "[Research]" in second and "notes/facts.md (2048 bytes, new)" in second
+    assert "TEAM.md (" not in second                                           # (the notes file is the team's, not a result)
+    assert "index.html" not in second                                          # (its own files are not told to itself)
+
+
+def test_a_changed_file_is_called_changed_and_a_cut_list_counts_the_rest(tmp_path):
+    team = tmp_path / "team"
+    team.mkdir()
+    (team / "a.txt").write_text("one", encoding="utf-8")
+    before = blueprint._snapshot(team)
+    (team / "a.txt").write_text("one and more", encoding="utf-8")
+    (team / "b.txt").write_text("b", encoding="utf-8")
+    assert blueprint._made(before, blueprint._snapshot(team)) == [("a.txt", 12, "changed"), ("b.txt", 1, "new")]
+    many = [(f"f{i:03}.txt", 5, "new") for i in range(blueprint.MAX_FILES_LISTED + 5)]
+    lines = blueprint._file_lines(many)
+    assert lines.count("\n") == blueprint.MAX_FILES_LISTED and lines.endswith("... and 5 more")
+    assert blueprint._file_lines([("big.bin", 3 * 1048576, "new")]).strip() == "big.bin (3072 KB, new)"
+    assert blueprint._snapshot(None) == {}
+
+
+def test_without_files_the_prompt_is_as_before():
+    node = {"title": "Build", "kind": "agent", "desc": "build it"}
+    plain = blueprint._node_prompt("r", node, [("A", "x")], 8000, Path("/t"), upstream_files=[("A", [])])
+    assert "Files the workers" not in plain and plain == blueprint._node_prompt("r", node, [("A", "x")], 8000, Path("/t"))
