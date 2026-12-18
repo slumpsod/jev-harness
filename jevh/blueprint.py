@@ -39,7 +39,7 @@ from typing import Any, Callable
 from . import store
 
 DEFAULTS = {"timeout_minutes": 60, "keep_runs": 30, "max_blueprints": 60, "max_nodes": 30, "answer_cap": 6000,
-            "context_cap": 8000, "check": True, "check_retries": 1, "check_persona": None,
+            "context_cap": 8000, "check": True, "check_retries": 1, "check_persona": None, "accept": False,
             "on_fail": "skip", "parallel": 1, "lead_persona": None, "lead_rounds": 3}
 NAME_CAP, DESC_CAP, TITLE_CAP = 80, 4000, 80
 MAX_EDGES = 120
@@ -152,7 +152,8 @@ MODES, ON_FAIL = ("pipeline", "lead"), ("skip", "stop")
 def _norm_options(raw: Any) -> dict:
     """A blueprint's own Run options; a key left out (or None) means the setting in config.yaml `blueprint:`.
     mode: pipeline (the drawn order) | lead (a lead turn plans and gives briefs); on_fail: skip (only what is downstream
-    of a failed node is skipped) | stop; parallel: 1 | 2 (ready branches side by side); check: true | false;
+    of a failed node is skipped) | stop; parallel: 1 | 2 (ready branches side by side); check: true | false; accept: true | false (workers are told
+    up front what the check will look at and check their own part before they finish);
     lead_persona: the assistant that leads; lead_rounds: 1-6."""
     if not raw:
         return {}
@@ -176,6 +177,8 @@ def _norm_options(raw: Any) -> dict:
             raise BlueprintError("parallel is 1 or 2") from None
     if raw.get("check") is not None:
         out["check"] = bool(raw["check"])
+    if raw.get("accept") is not None:
+        out["accept"] = bool(raw["accept"])
     if raw.get("lead_persona"):
         out["lead_persona"] = str(raw["lead_persona"]).strip()[:NAME_CAP]
     if raw.get("lead_rounds") not in (None, ""):
@@ -513,6 +516,13 @@ def _team_rules(team_dir: Path | None) -> str:
     return "\n".join(lines)
 
 
+# What "done" means, told to a worker before it starts (the same things _check_prompt gives the checker): the request's
+# own requirements were learned only when the check failed a part, one redo later.
+ACCEPTANCE = ("What done means: when the team has finished, its work is checked against the request: every requirement "
+              "in it (exact numbers, names, formats, file names, what must be included or left out), each worker's part, "
+              "and that the files really exist. Before you finish, list the requirements that apply to your part, check "
+              "each one against what you actually made (open the file, count, run it: not from memory), fix what fails, "
+              "and say in your answer which you checked.")
 MAX_FILES_LISTED = 30     # files named per upstream worker in a prompt (the rest are counted)
 
 
@@ -547,7 +557,8 @@ def _file_lines(files: list[tuple[str, int, str]]) -> str:
 
 def _node_prompt(request: str, node: dict, upstream: list[tuple[str, str]], cap: int, team_dir: Path | None = None,
                  feedback: str = "", earlier: str = "",
-                 upstream_files: list[tuple[str, list[tuple[str, int, str]]]] | None = None) -> str:
+                 upstream_files: list[tuple[str, list[tuple[str, int, str]]]] | None = None,
+                 accept: bool = False) -> str:
     """What a node is told: the request, its own description, what the workers wired into it produced, and how the
     team works together. On a re-run after a check, also what the check found and what it answered before."""
     parts = [f"You are one worker in a blueprint team. The request the team is working on:", request.strip()]
@@ -567,6 +578,8 @@ def _node_prompt(request: str, node: dict, upstream: list[tuple[str, str]], cap:
         parts.append("A check of the team's work found a problem with your part. Redo it, fixing this:\n"
                      + feedback.strip()[:3000]
                      + (f"\n\nYour answer last time, for reference:\n{earlier.strip()[:3000]}" if earlier.strip() else ""))
+    if accept:
+        parts.append(ACCEPTANCE)
     parts.append(_team_rules(team_dir))
     return "\n\n".join(parts)
 
@@ -604,7 +617,8 @@ def options(bp: dict, cfg: dict) -> dict:
     top (the page's Run options; `Blueprints.save(options=...)`)."""
     own = bp.get("options") or {}
     out = {"mode": "pipeline", "on_fail": cfg.get("on_fail", "skip"), "parallel": int(cfg.get("parallel", 1)),
-           "check": bool(cfg.get("check", True)), "lead_persona": cfg.get("lead_persona") or None,
+           "check": bool(cfg.get("check", True)), "accept": bool(cfg.get("accept", False)),
+           "lead_persona": cfg.get("lead_persona") or None,
            "lead_rounds": int(cfg.get("lead_rounds", 3))}
     for k in out:
         if own.get(k) is not None:
@@ -902,7 +916,7 @@ class _Run:
                 prompt = _node_prompt(self.request, node, upstream, _context_cap(self.cfg), self.team_dir, feedback,
                                       self.answers.get(nid, "") if feedback else "",
                                       [(_title(self.nodes[u]), self.files.get(u, [])) for u in self.incoming[nid]]
-                                      if prompt_node is None else None)
+                                      if prompt_node is None else None, self.opts.get("accept", False))
                 r = h.turn(prompt, force=node["persona"] or None)
                 lead = r.tasks[0] if r.tasks else None
                 step["answer"] = r.answer or ""

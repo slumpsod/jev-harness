@@ -405,15 +405,18 @@ ARM_CASES = [
                 "file summary.txt with one sentence that names all three features.",
      "nodes": [("Config", "Make the config file."), ("Summary", "Write the summary file.")]},
 ]
-ARMS = ("single", "old", "check", "parallel", "lead")
-ARM_OPTIONS = {"single": {"check": False}, "old": {"check": False, "on_fail": "stop"}, "check": {"parallel": 1},
+ARMS = ("single", "old", "check", "accept", "parallel", "lead")
+ARM_OPTIONS = {"single": {"check": False, "accept": False},
+               "old": {"check": False, "on_fail": "stop", "accept": False}, "check": {"parallel": 1, "accept": False},
+               "accept": {"parallel": 1, "accept": True},
                "parallel": {"parallel": 2}, "lead": {"mode": "lead", "parallel": 1}}
 
 
 def arm_case(cfg, case: dict, arm: str, timeout: float) -> dict:
     """One case on one arm, on a fresh workspace. single: one assistant does the whole request; old: the pipeline as
     it was before 2026-12-18 (no team folder, notes or BLOCKED rule, no check, a failure stops it); check: the drawn
-    order with the team folder and the check; parallel: that, two ready branches at once; lead: a lead plans and briefs."""
+    order with the team folder and the check (the committed behaviour: workers are not told the acceptance criteria);
+    accept: the same, with the workers told what the check looks at and asked to check their own part first; parallel: that, two ready branches at once; lead: a lead plans and briefs."""
     cfg = _own_workspace(cfg)
     bps = blueprint.Blueprints(cfg.workspace / "blueprint.db")
     if arm == "single":
@@ -487,7 +490,7 @@ def summarize(rows: list[dict], repeat: int, holdout: bool) -> str:
                 med = lambda k: sorted(r.get(k) or 0 for r in rs)[len(rs) // 2]   # noqa: E731
                 lines.append(f"  {arm:<7} {sum(r['pass'] for r in rs)}/{len(rs)}   {med('seconds'):.0f}s   "
                              f"{med('turns')} turns   {med('calls')} calls")
-        checked = [r for r in arms if r["arm"] in ("check", "parallel")]
+        checked = [r for r in arms if r["arm"] in ("check", "accept", "parallel")]
         fixed = [r for r in checked if r.get("redo")]
         lines.append(f"  check/parallel arms: the check asked for a redo in {len(fixed)} runs, "
                      f"{sum(r['pass'] for r in fixed)} of them ended passing")

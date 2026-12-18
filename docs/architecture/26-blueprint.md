@@ -69,6 +69,8 @@ starts its answer with `BLOCKED:` and what it assumed; its step is marked `block
 check see it. Workers that make hidden decisions apart, each reasonable, that do not fit together are one of the commonest
 ways a team fails (Cognition, "Don't build multi-agents"; the MAST taxonomy's inter-agent misalignment, ~32% of failures).
 
+**Done means.** With `blueprint.accept` on (off by default; a blueprint's own `accept` option overrides it), each worker's prompt says up front what the check will look at (every requirement in the request, its part, that the files exist) and asks it to check its own part against what it made before it finishes (`ACCEPTANCE`). Measured 2026-12-18 (arms `check` vs `accept`, 4 cases x 2): both 8/8, the check asked for no redo in either, and `accept` took a median 38 s against 27 s (+2 model calls), so it is off until a case shows a gain (the bench cases already pass without it).
+
 **The check.** With `blueprint.check` on (the default), when every worker is done a checker turn reads the request, each
 worker's part, the last answers and the team's folder, and answers `VERDICT: PASS` or `VERDICT: FIX <worker>` with what is
 wrong (`_check_prompt`, `_verdict`). A FIX redoes that worker, told what the check found and what it answered before, and

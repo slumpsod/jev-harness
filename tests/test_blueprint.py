@@ -797,3 +797,25 @@ def test_without_files_the_prompt_is_as_before():
     node = {"title": "Build", "kind": "agent", "desc": "build it"}
     plain = blueprint._node_prompt("r", node, [("A", "x")], 8000, Path("/t"), upstream_files=[("A", [])])
     assert "Files the workers" not in plain and plain == blueprint._node_prompt("r", node, [("A", "x")], 8000, Path("/t"))
+
+
+# ---------------------------------------------------------------- acceptance criteria up front
+
+def test_workers_are_told_what_done_means_when_the_blueprint_asks_for_it(bps, tmp_path):
+    b = bps.save("Ship", TEAM, WIRES, options={"accept": True})
+    assert b["options"]["accept"] is True
+    h = FakeHarness(["a", "b", "VERDICT: PASS"])
+    run_blueprint(b, "ship the page", bps.get, lambda oe: h, threading.Event(), 60, cfg=bps.cfg)
+    assert all("What done means" in p for p, _ in h.turns[:2]) and "What done means" not in h.turns[2][0]   # (not the checker)
+    off = bps.save("Ship quietly", TEAM, WIRES)                      # (off by default: measured slower for no gain)
+    h2 = FakeHarness(["a", "b", "VERDICT: PASS"])
+    run_blueprint(off, "ship the page", bps.get, lambda oe: h2, threading.Event(), 60, cfg=bps.cfg)
+    assert not any("What done means" in p for p, _ in h2.turns)
+
+
+def test_the_acceptance_note_is_part_of_the_prompt_only_when_asked():
+    node = {"title": "Build", "kind": "agent", "desc": "build it"}
+    assert "What done means" in blueprint._node_prompt("r", node, [], 8000, accept=True)
+    assert "What done means" not in blueprint._node_prompt("r", node, [], 8000)
+    assert blueprint.options({"options": {}}, {"accept": True})["accept"] is True
+    assert blueprint.options({"options": {}}, {})["accept"] is False
