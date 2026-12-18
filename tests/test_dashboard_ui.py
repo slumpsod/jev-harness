@@ -6,6 +6,7 @@ import os
 import socket
 import threading
 import time
+import types
 
 import pytest
 
@@ -599,9 +600,15 @@ def asking_hub(cfg):
     """A dashboard whose assistant asks the user a question, then answers with what they said."""
     import uvicorn
     replies = [py("a = ask_user('Go ahead with the plan?', ['Yes', 'No'])\nfinal('You said ' + a)")]
+    go = threading.Event()      # the worker's model answers only when the test lets it: the page is sure to see "working"
+
+    class Gated(ScriptedLLM):
+        def chat(self, messages):
+            go.wait(30)
+            return super().chat(messages)
 
     def factory(on_event, session=None):
-        return Harness(cfg, jev=Jev(cfg, FakeSystemOne(rules)), llm_factory=lambda p: ScriptedLLM(list(replies)),
+        return Harness(cfg, jev=Jev(cfg, FakeSystemOne(rules)), llm_factory=lambda p: Gated(list(replies)),
                        on_event=on_event)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -613,7 +620,8 @@ def asking_hub(cfg):
         if server.started:
             break
         time.sleep(0.05)
-    yield f"http://127.0.0.1:{port}/orb"
+    yield types.SimpleNamespace(url=f"http://127.0.0.1:{port}/orb", go=go)
+    go.set()
     server.should_exit = True
 
 
@@ -622,10 +630,12 @@ def test_the_bubble_chats_answers_questions_and_tells_the_orb_its_mood(asking_hu
         # the app's bridge, as pywebview gives it: the moods it is told are recorded
         page.add_init_script("window.__moods = []; window.pywebview = {api: {mood: (m) => window.__moods.push(m), "
                              "close: () => {}, open_app: () => {}}};")
-        page.goto(asking_hub)
+        page.goto(asking_hub.url)
         page.wait_for_selector(".empty")
         page.fill("#input", "make the plan")
         page.keyboard.press("Enter")
+        page.wait_for_function("window.__moods.includes('working')", timeout=20000)    # seen before the worker may ask
+        asking_hub.go.set()
         page.wait_for_selector(".ask button", timeout=20000)             # the question, with its options
         assert "Go ahead with the plan?" in page.inner_text(".ask")
         page.wait_for_function("window.__moods.includes('attention')")
