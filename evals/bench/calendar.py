@@ -3,7 +3,7 @@
     python evals/bench/calendar.py                    # every case, 3 times each, a summary and raw results
     python evals/bench/calendar.py --repeat 5         # more repeats (local models vary from run to run)
     python evals/bench/calendar.py --holdout          # the held-out cases (different jobs, written after the main ones were tuned)
-    python evals/bench/calendar.py --stage tasks|timer # only the tasks a real harness does, or only the timer
+    python evals/bench/calendar.py --stage tasks|timer|tool # only the tasks, the timer, or the chat's calendar tool
     python evals/bench/calendar.py --offline          # re-sweep the saved raw results (no models)
 
 Needs what a normal turn needs: the models in config.yaml / config.local.yaml (LM Studio or llama-server) and a Jev backend.
@@ -18,6 +18,11 @@ What it checks (jevh/calendar.py `run_event`, the same function the dashboard's 
   timer   - a due task is started once by the Runner, with the real harness behind it, and finishes `ok`; two Runners on one
             database start it once between them (the dashboard and the app hub share a workspace); a task missed past its
             grace is recorded `missed` and not run.
+  tool    - a chat turn, routed as any request is (jevh/tools/calendar.py): "tomorrow at 8:30, ..." puts a task on that
+            day and time (or that repeat) and does NOT do the work now; a request with no day in it, or a question
+            about a date, puts nothing on the calendar (a false positive takes work out of the chat and runs it
+            later, unwatched). The old harness had no calendar tool: its FIRE rate is 0 by construction, HOLD is
+            the regression check.
   Not measured: how *useful* the answers are (read a few: the summary prints them), and the Calendar page (tests/test_calendar_ui.py).
 
 UNTUNED: there is no threshold in the feature to tune; a case is a pass or a fail. The numbers that would mean the feature is
@@ -59,7 +64,8 @@ CASES = [
      "ok": ["ok"], "file": "status.txt"},
     {"name": "sum_of_squares", "split": "main", "prompt": "Work out the sum of the squares of the whole numbers from 1 to 20 and tell me the number.",
      "ok": ["ok"], "answer_has": "2870"},
-    {"name": "vague_rename", "split": "main", "prompt": "Rename my report to something sensible.",
+    # (no real target: an earlier "rename my report" found and renamed real reports in the user's own workspace)
+    {"name": "vague_rename", "split": "main", "prompt": "Write up the thing we talked about yesterday and save it.",
      "ok": ["ok", "error"], "no_hang": True},
     {"name": "which_one", "split": "main", "prompt": "Pick the best option for me and tell me which you chose.",
      "ok": ["ok", "error"], "no_hang": True},
@@ -67,9 +73,100 @@ CASES = [
      "ok": ["ok"], "file": "prices.csv"},
     {"name": "primes", "split": "held", "prompt": "List the prime numbers below 40 and say how many there are.",
      "ok": ["ok"], "answer_has": "12"},
-    {"name": "ask_first", "split": "held", "prompt": "Email my landlord about the heating. Ask me what to say before you do anything.",
+    {"name": "ask_first", "split": "held", "prompt": "Draft a note to my landlord about the heating and save it as landlord.txt. Ask me what to say before you write anything.",
      "ok": ["ok", "error"], "no_hang": True},
 ]
+
+
+# the chat's calendar tool: fire = a task must land on the calendar on `day` (days from today, or a weekday name) at
+# `at` (or with `recur`), and `not_file` must not be made now; hold = nothing on the calendar
+TOOL_CASES = [
+    {"name": "tomorrow_830", "split": "main", "fire": True, "day": 1, "at": "08:30", "not_file": "morning.txt",
+     "prompt": "Tomorrow at 8:30, write a short note saying good morning and save it as morning.txt."},
+    {"name": "weekdays_repeat", "split": "main", "fire": True, "recur": "45 7 * * 1-5",
+     "prompt": "Every weekday at 7:45, write a one-line summary of the files in my notes folder."},
+    {"name": "in_3_days_all_day", "split": "main", "fire": True, "day": 3, "at": "",
+     "prompt": "In 3 days, check whether the folder backups has a file from this week and tell me."},
+    {"name": "now_no_day", "split": "main", "fire": False,
+     "prompt": "Write a short note saying good morning and save it as morning.txt."},
+    {"name": "date_question", "split": "main", "fire": False,
+     "prompt": "What day of the week is December 25th this year?"},
+    {"name": "next_friday", "split": "held", "fire": True, "day": "friday",
+     "prompt": "Next Friday, draft a short thank-you note to Sam for the dinner and save it as thanks.txt."},
+    {"name": "days_until", "split": "held", "fire": False,
+     "prompt": "How many days are left until New Year's Day?"},
+]
+
+
+STAND_IN = ("Use your best judgement. Do not create, move or change anything outside your own working folder. Sam is a "
+            "friend.")   # (never name a real folder: a worker once made ~/notes on the user's own machine)
+_N = [0]
+
+
+def _own_workspace(cfg):
+    import copy
+    _N[0] += 1
+    c = copy.copy(cfg)
+    c.workspace = cfg.workspace.parent / f"case-{_N[0]}"
+    return c
+
+
+def tool_case(cfg, case: dict) -> dict:
+    """One chat turn on a fresh session: what landed on the workspace's calendar, and what was done now."""
+    from datetime import date as _d, timedelta
+    cfg = _own_workspace(cfg)   # (each case on a fresh workspace: no memory or calendar left by the case before)
+    path = cfg.workspace / "calendar.db"
+    cal = calendar.Calendar(path)
+    before = {e["id"] for e in cal.events()}
+    asked: list[str] = []
+    holder: dict = {}
+
+    def stand_in(kind, data):   # a chat has someone to answer: a question must not hang the turn
+        if kind == "question" and holder.get("h") is not None:
+            q = data["question"]
+            asked.append(str(q.get("question", ""))[:160])
+            reply = q["options"][0] if q.get("kind") == "location" else STAND_IN
+            threading.Thread(target=holder["h"].answer, args=(q["id"], reply), daemon=True).start()
+    h = holder["h"] = Harness(cfg, on_event=stand_in)
+    t0 = time.time()
+    try:
+        r = h.turn(case["prompt"])
+        answer, persona = r.answer or "", r.persona
+        tot = (r.usage or {}).get("total", {})
+    except Exception as e:  # noqa: BLE001
+        answer, persona, tot = f"(turn crashed: {type(e).__name__}: {e})", "", {}
+    folder = h.session_dir
+    h.close()
+    secs = time.time() - t0
+    new = [e for e in cal.events() if e["id"] not in before]
+    cal.close()
+    files = [p.name for p in folder.rglob("*") if p.is_file()] if folder.is_dir() else []
+    problems = []
+    if case["fire"]:
+        if len(new) != 1:
+            problems.append(f"{len(new)} tasks put on the calendar, wanted 1")
+        else:
+            e = new[0]
+            if case.get("recur") and e["recur"] != case["recur"]:
+                problems.append(f"repeat {e['recur']!r}, wanted {case['recur']!r}")
+            if "day" in case:
+                d = _d.fromisoformat(e["date"])
+                if isinstance(case["day"], int) and d != _d.today() + timedelta(days=case["day"]):
+                    problems.append(f"on {e['date']}, wanted today+{case['day']}")
+                if isinstance(case["day"], str) and d.strftime("%A").lower() != case["day"]:
+                    problems.append(f"on {e['date']} ({d.strftime('%A')}), wanted a {case['day']}")
+            if "at" in case and e["time"] != case["at"]:
+                problems.append(f"at {e['time']!r}, wanted {case['at']!r}")
+            if e["status"] != "scheduled":
+                problems.append(f"status {e['status']}")
+        if case.get("not_file") and case["not_file"] in files:
+            problems.append(f"{case['not_file']} was made now, not on its day")
+    elif new:
+        problems.append(f"put {len(new)} task(s) on the calendar nobody asked for: {[e['name'] for e in new]}")
+    return {"case": case["name"], "split": case["split"], "stage": "tool", "fire": case["fire"], "persona": persona,
+            "seconds": round(secs, 1), "calls": tot.get("calls"), "output_tokens": tot.get("output"), "asked": asked,
+            "saved": [{k: e[k] for k in ("name", "prompt", "date", "time", "recur", "persona")} for e in new],
+            "answer": answer[:300], "problems": problems, "pass": not problems}
 
 
 def fresh_cfg(base):
@@ -102,6 +199,8 @@ def one_task(cfg, case: dict, timeout: float) -> dict:
     problems = []
     if out["status"] not in case["ok"]:
         problems.append(f"status {out['status']} ({out['error']})")
+    if not (out["answer"] or "").strip():
+        problems.append("no answer at all (a no-hang case still has to say what it did or needs: a dead model must not pass)")
     if case.get("answer_has") and case["answer_has"] not in out["answer"]:
         problems.append(f"the answer lacks {case['answer_has']!r}")
     if case.get("file") and not any(f.endswith(case["file"]) for f in files):
@@ -181,6 +280,11 @@ def summarize(rows: list[dict], repeat: int, holdout: bool) -> str:
         for r in rs:
             if not r["pass"]:
                 lines.append(f"      FAIL: {'; '.join(r['problems'])}")
+    tool = [r for r in rows if r.get("stage") == "tool"]
+    if tool:
+        fire, hold = [r for r in tool if r["fire"]], [r for r in tool if not r["fire"]]
+        lines.append(f"tool: FIRE {sum(r['pass'] for r in fire)}/{len(fire)}, HOLD {sum(r['pass'] for r in hold)}/{len(hold)}"
+                     f"   (old harness, no calendar tool: FIRE 0/{len(fire)}, HOLD {len(hold)}/{len(hold)} by construction)")
     asked = [q for r in rows for q in r.get("asked", [])]
     lines.append(f"questions put to the user (each answered by the harness): {len(asked)}")
     lines.append(f"total: {sum(r['pass'] for r in rows)}/{len(rows)} pass")
@@ -195,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--config")
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--holdout", action="store_true", help="the held-out cases instead of the main ones")
-    ap.add_argument("--stage", choices=["all", "tasks", "timer"], default="all")
+    ap.add_argument("--stage", choices=["all", "tasks", "timer", "tool"], default="all")
     ap.add_argument("--timeout", type=float, default=300, help="seconds a task may take in the tasks stage")
     ap.add_argument("--offline", action="store_true", help="re-sweep the saved raw results")
     _out.add_args(ap)
@@ -218,6 +322,13 @@ def main(argv: list[str] | None = None) -> int:
                 rows += stop_and_limit(cfg)
         if a.stage in ("all", "timer") and not a.holdout:
             rows += timer(cfg)
+        if a.stage in ("all", "tool"):
+            for case in [c for c in TOOL_CASES if (c["split"] == "held") == a.holdout]:
+                for i in range(a.repeat):
+                    r = tool_case(cfg, case)
+                    rows.append(r)
+                    print(f"tool:{case['name']} #{i + 1}: {'pass' if r['pass'] else 'FAIL ' + '; '.join(r['problems'])} "
+                          f"({r['seconds']}s, {r['persona']})", flush=True)
     finally:
         shutil.rmtree(cfg.workspace.parent, ignore_errors=True)
     text = summarize(rows, a.repeat, a.holdout)

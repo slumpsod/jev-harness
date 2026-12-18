@@ -6,8 +6,10 @@ own, and keeps what it did. You can also put tasks on the calendar yourself: `pa
 tool ("renew the domain on the 22nd"). This page is what happens between the day and the answer. Source:
 [jevh/calendar.py](../../jevh/calendar.py). Function names are given instead of line numbers: search for them.
 
-**Status: unverified on live models.** The offline tests (`tests/test_calendar.py`, `tests/test_calendar_ui.py`) pass; the live bench
-`evals/bench/calendar.py` is the check that counts (see "Checking it" below). The old Cron page is gone: its jobs
+**Status: benched live 2026-12-18** (Qwen4-35B-A3B on Strata, `jev.mode: none`, `evals/bench/calendar.py`, 2 repeats): tasks,
+Stop, the time limit and the timer 12/12, and 10/10 again with the reworded cases (held-out tasks 6/6); the chat's calendar tool never put a task on the calendar
+unasked (HOLD 6/6) and put the asked ones on the right day 5/8 (FIRE: "in 3 days" twice got 9:00 instead of all day; "next
+Friday", said on a Friday, once put nothing on). Read those misses before trusting a phrase like that. The old Cron page is gone: its jobs
 (`workspace/cron.db`) come over once, as repeating tasks, the first time the dashboard opens `workspace/calendar.db`.
 
 ```mermaid
@@ -104,6 +106,6 @@ looked at.
 |---|---|
 | Days, repeats, store, runner decisions, the cron migration, a real harness with scripted models, the API, the CLI | `python -m pytest tests/test_calendar.py -q` |
 | The page in a real browser | `python -m pytest tests/test_calendar_ui.py -q` |
-| Live models | `python evals/bench/calendar.py` (`--repeat`, `--holdout`, `--stage tasks\|timer`, `--offline`) |
+| Live models | `python evals/bench/calendar.py` (`--repeat`, `--holdout`, `--stage tasks\|timer\|tool`, `--offline`): `tool` is chat turns that should, or must not, put a task on the calendar |
 
 The bench's thresholds are guesses until it has been run and read; it says which result would mean the feature is wrong.

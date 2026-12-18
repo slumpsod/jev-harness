@@ -34,7 +34,8 @@ def _store() -> core.Calendar:
     if _cal is None:
         from jevh.config import load_config
         cfg = load_config()
-        _cal = core.Calendar(cfg.workspace / "calendar.db", core.settings(cfg.raw), cron_db=cfg.workspace / "cron.db")
+        path = core.default_path()   # (JEVH_CALENDAR_DB: the harness's own workspace, set for worker REPLs)
+        _cal = core.Calendar(path, core.settings(cfg.raw), cron_db=path.parent / "cron.db")
     return _cal
 
 
@@ -60,7 +61,6 @@ def _persona(persona: Any) -> str | None:
 def upcoming(days: int = 7) -> list[dict]:
     """The tasks on in the next `days` days (and any that are late), soonest first."""
     import time as _t
-    from datetime import datetime, timedelta
     end = _t.time() + max(0, int(days)) * 86400
     out = [e for e in _store().events()
            if e["status"] in ("scheduled", "running", "off") and (e["due"] or 0) <= end]
@@ -92,6 +92,12 @@ def undone(eid: int) -> dict:
 def remove(eid: int) -> bool:
     """Drop a task and its runs."""
     return _store().delete(int(eid))
+
+
+def _reset() -> None:
+    """Drop the cached store (tests point JEVH_CALENDAR_DB at a store of their own)."""
+    global _cal, _known
+    _cal = _known = None
 
 
 def runs(eid: int, limit: int = 5) -> list[dict]:

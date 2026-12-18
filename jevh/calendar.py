@@ -38,6 +38,7 @@ Settings (config.yaml `calendar:`): see there. Jobs made under the old Cron page
 from __future__ import annotations
 
 import argparse
+import os
 import queue
 import re
 import sqlite3
@@ -74,6 +75,21 @@ def settings(raw: dict | None) -> dict:
     if "max_jobs" in merged and "max_events" not in fresh:
         merged["max_events"] = merged.pop("max_jobs")
     return {**DEFAULTS, **merged}
+
+
+def default_path() -> Path:
+    """The store for this process: JEVH_CALENDAR_DB (set by the harness for worker REPLs), else the workspace's."""
+    if os.environ.get("JEVH_CALENDAR_DB"):
+        return Path(os.environ["JEVH_CALENDAR_DB"])
+    from .config import load_config
+    return load_config().workspace / "calendar.db"
+
+
+def worker_env(cfg) -> dict[str, str]:
+    """Where the calendar lives, as an environment for a worker's REPL (the harness adds it to each worker's own:
+    Harness.tool_env). Without it the `calendar` tool would load the config afresh and write to the default
+    workspace's calendar, not the one this harness runs on (a bench's throwaway workspace, a second checkout)."""
+    return {"JEVH_CALENDAR_DB": str(cfg.workspace / "calendar.db")}
 
 
 class CalendarError(ValueError):
@@ -906,8 +922,9 @@ class Runner:
         return queued
 
     def run_now(self, eid: int) -> int:
-        """Queue a run by hand. A one-off whose day has come is taken off the schedule (it does not run twice);
-        a repeating task keeps its repeats. Raises CalendarError when it is already running."""
+        """Queue a run by hand; the task's day and repeat are left as they are. A one-off that runs well by hand is
+        done (it does not run again on its day); a repeating task keeps its repeats. Raises CalendarError when it is
+        already running."""
         ev = self.cal.need(eid)
         if self.cal.active(eid):
             raise CalendarError(f"'{ev['name']}' is already running")
