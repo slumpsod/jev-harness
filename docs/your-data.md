@@ -11,6 +11,7 @@ The home folder is `~/.jevh` (or wherever `JEVH_HOME` points). It is used only i
 ├── config.yaml     your settings, laid over the checkout's config.yaml (relative paths: relative to ~/.jevh)
 ├── personas/       your personas; one named like a built-in persona replaces it
 ├── skills/         your skills (same rule), learned skills (learned/) and lesson notes (_lessons/)
+├── standing-answers.md   what you would say if asked, for Calendar tasks and Blueprint runs (nobody is there to ask); see docs/examples/standing-answers.example.md
 └── workspace/      memory, failure log, reviews, notebook, newsroom, usage, sessions, data snapshots, your eval runs (evals/)
 ```
 

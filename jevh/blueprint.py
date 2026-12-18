@@ -36,7 +36,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
-from . import store
+from . import standing, store
 
 DEFAULTS = {"timeout_minutes": 60, "keep_runs": 30, "max_blueprints": 60, "max_nodes": 30, "answer_cap": 6000,
             "context_cap": 8000, "check": True, "check_retries": 1, "check_persona": None, "accept": False,
@@ -514,7 +514,7 @@ def _team_rules(team_dir: Path | None) -> str:
                      f"workers after you must follow.")
     lines.append("If you cannot do your part as described, do what you can, then start your answer with 'BLOCKED:' and "
                  "say what was missing and what you assumed instead. Do not ask anyone: nobody is here to answer.")
-    return "\n".join(lines)
+    return "\n".join(lines) + standing.block()
 
 
 # What "done" means, told to a worker before it starts (the same things _check_prompt gives the checker): the request's
@@ -651,7 +651,7 @@ def run_blueprint(bp: dict, request: str, get: Callable[[int], dict | None],
             if kind == "question" and holder.get("h") is not None:   # nobody to ask: carry on
                 try:
                     holder["h"].answer(data["question"]["id"], data["question"]["options"][0]
-                                       if data["question"].get("kind") == "location" else NOBODY)
+                                       if data["question"].get("kind") == "location" else NOBODY + standing.block())
                 except Exception:  # noqa: BLE001
                     pass
         h = holder["h"] = make_harness(on_event)

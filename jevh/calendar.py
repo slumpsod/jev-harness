@@ -49,7 +49,7 @@ from datetime import date as _date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
-from . import store
+from . import standing, store
 
 DEFAULTS = {"enabled": True, "tick": 20, "grace_minutes": 10, "min_minutes": 5, "timeout_minutes": 60,
             "keep_runs": 30, "max_events": 200}
@@ -812,7 +812,7 @@ def run_event(ev: dict, make_harness: Callable[[Callable[[str, dict], None]], An
             try:
                 # (a location request has its own "no": this text would read as a place the user typed)
                 holder["h"].answer(data["question"]["id"], data["question"]["options"][0]
-                                   if data["question"].get("kind") == "location" else NOBODY)
+                                   if data["question"].get("kind") == "location" else NOBODY + standing.block())
             except Exception:  # noqa: BLE001
                 pass
     try:
@@ -836,7 +836,7 @@ def run_event(ev: dict, make_harness: Callable[[Callable[[str, dict], None]], An
                     return
         threading.Thread(target=watch, name="cal-stop", daemon=True).start()
         try:
-            r = h.turn(ev["prompt"], force=ev.get("persona") or None)
+            r = h.turn(ev["prompt"] + standing.block(), force=ev.get("persona") or None)
         finally:
             timer.cancel()
             done.set()
