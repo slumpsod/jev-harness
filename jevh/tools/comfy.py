@@ -98,7 +98,8 @@ def set(wf: dict, values: dict) -> dict:  # noqa: A001 - short name inside the R
     for key, value in values.items():
         nid, _, inp = key.partition(".")
         if nid not in wf:
-            raise KeyError(f"node {nid} not in workflow")
+            raise KeyError(f"node {nid} not in workflow; its nodes are: " + ", ".join(
+                f"{k} ({v.get('class_type', '?')})" for k, v in list(wf.items())[:40]))
         wf[nid]["inputs"][inp] = value
     return wf
 

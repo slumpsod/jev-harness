@@ -125,14 +125,16 @@ def _resolve_block(block, bps: core.Blueprints) -> int:
     if s.lstrip("#").isdigit():
         b = bps.get(int(s.lstrip("#")))
         if b is None:
-            raise BlueprintError(f"no saved blueprint {s} to use as a block")
+            have = ", ".join(f"{x['id']} {x['name']}" for x in bps.blueprints())
+            raise BlueprintError(f"no saved blueprint {s} to use as a block" + (f"; saved: {have}" if have else " (none saved yet)"))
         return b["id"]
     hits = [b for b in bps.blueprints() if s.lower() in b["name"].lower()]
     if len(hits) == 1:
         return hits[0]["id"]
     if hits:
         raise BlueprintError(f"'{block}' matches {len(hits)} saved blueprints: " + "; ".join(f"{b['id']} {b['name']}" for b in hits))
-    raise BlueprintError(f"no saved blueprint '{block}' to use as a block")
+    have = ", ".join(f"{b['id']} {b['name']}" for b in bps.blueprints())
+    raise BlueprintError(f"no saved blueprint '{block}' to use as a block" + (f"; saved: {have}" if have else " (none saved yet)"))
 
 
 def _team_wires(workers, nodes: list[dict]) -> list[dict]:
@@ -171,7 +173,8 @@ def _norm_wires(wires, nodes: list[dict]) -> list[dict]:
             raise BlueprintError(f"a wire is a [from, to] pair of titles or ids, not {w!r}")
         fa, fb = by.get(str(a).strip().lower()), by.get(str(b).strip().lower())
         if not fa or not fb:
-            raise BlueprintError(f"wire {a!r} -> {b!r} names a worker that is not in this team")
+            raise BlueprintError(f"wire {a!r} -> {b!r} names a worker that is not in this team; the workers are: "
+                                 + ", ".join(repr(n["title"] or n["id"]) for n in nodes))
         out.append({"from": fa, "to": fb})
     return out
 

@@ -322,7 +322,8 @@ class Blueprints:
     def need(self, bid: int) -> dict:
         b = self.get(bid)
         if b is None:
-            raise BlueprintError(f"no blueprint {bid}")
+            have = ", ".join(f"{x['id']} {x['name']}" for x in self.blueprints()[:20])
+            raise BlueprintError(f"no blueprint {bid}" + (f"; saved: {have}" if have else " (none saved yet)"))
         return b
 
     def blueprints(self) -> list[dict]:

@@ -218,7 +218,8 @@ def _day_list(words: str) -> str:
             continue
         key = w[:3]
         if key not in DAYS or not DAY_NAMES[DAYS.index(key)].lower().startswith(w.rstrip("s")):
-            raise CalendarError(f"'{w}' is not a day of the week")
+            raise CalendarError(f"'{w}' is not a day of the week (use sunday, monday, tuesday, wednesday, "
+                                "thursday, friday or saturday, or their first three letters)")
         out.append(str(DAYS.index(key)))
     if not out:
         raise CalendarError("which day of the week?")
@@ -565,7 +566,9 @@ class Calendar:
     def need(self, eid: int) -> dict:
         e = self.event(eid)
         if e is None:
-            raise CalendarError(f"no task {eid}")
+            ids = ", ".join(str(x["id"]) for x in self.events()[:30])
+            raise CalendarError(f"no task {eid}" + (f"; the tasks are: {ids} (calendar.list() shows them)" if ids else
+                                                    " (the calendar is empty)"))
         return e
 
     def events(self) -> list[dict]:
@@ -808,8 +811,8 @@ def run_event(ev: dict, make_harness: Callable[[Callable[[str, dict], None]], An
         if kind == "question" and holder.get("h") is not None:   # nobody to ask: carry on
             try:
                 # (a location request has its own "no": this text would read as a place the user typed)
-                holder["h"].answer(data["question"]["id"],
-                                   data["question"]["options"][0] if data["question"].get("kind") == "location" else NOBODY)
+                holder["h"].answer(data["question"]["id"], data["question"]["options"][0]
+                                   if data["question"].get("kind") == "location" else NOBODY)
             except Exception:  # noqa: BLE001
                 pass
     try:

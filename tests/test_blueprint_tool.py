@@ -173,3 +173,26 @@ def test_a_worker_can_lead_a_team_it_is_given(board):
     assert {(w["from"], w["to"]) for w in board.show("Duo")["wires"]} == {("A", "Boss"), ("B", "Boss")}
     with pytest.raises(BlueprintError, match="not in this team"):
         board.create("Bad", "", [{"title": "Boss", "team": ["Ghost"]}])
+
+
+def test_errors_say_what_would_have_worked(board, tmp_path):
+    from jevh.calendar import Calendar, CalendarError
+    from jevh.tools import comfy, project
+    nodes = [{"id": "a", "title": "Writer"}, {"id": "b", "title": "Editor"}]
+    with pytest.raises(BlueprintError, match="the workers are: 'Writer', 'Editor'"):
+        tool._norm_wires([["Writer", "Nobody"]], nodes)
+    with pytest.raises(BlueprintError, match="none saved yet"):
+        tool._resolve_block("Missing", tool._bps())
+    with pytest.raises(BlueprintError, match="no blueprint 99"):
+        tool._bps().need(99)
+    with pytest.raises(KeyError, match=r"its nodes are: 3 \(KSampler\)"):
+        comfy.set({"3": {"class_type": "KSampler", "inputs": {}}}, {"9.seed": 1})
+    with pytest.raises(NotADirectoryError, match="is not a folder"):
+        project.open(str(tmp_path / "definitely" / "not" / "here"))
+    cal = Calendar(tmp_path / "c.db")
+    with pytest.raises(CalendarError, match="the calendar is empty"):
+        cal.need(5)
+    cal.add("x", "do it", "tomorrow")
+    with pytest.raises(CalendarError, match=r"the tasks are: 1 "):
+        cal.need(5)
+    cal.close()
