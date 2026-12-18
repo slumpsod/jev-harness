@@ -50,6 +50,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "evals"))
 
 import _out  # noqa: E402  (evals/_out.py: where a run's results go)
+import _preflight  # noqa: E402  (evals/_preflight.py: does the model answer?)
 from jevh import blueprint  # noqa: E402
 from jevh.config import load_config  # noqa: E402
 from jevh.orchestrator import Harness  # noqa: E402
@@ -516,6 +517,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--timeout", type=float, default=900, help="seconds a team may take in the run stage")
     ap.add_argument("--case", help="only compose cases whose name contains this")
     ap.add_argument("--offline", action="store_true", help="re-sweep the saved raw results")
+    ap.add_argument("--no-preflight", action="store_true", help="skip the check that the model answers before the run")
     _out.add_args(ap)
     a = ap.parse_args(argv)
     out = _out.Out.of(a)
@@ -524,6 +526,9 @@ def main(argv: list[str] | None = None) -> int:
         print(summarize(saved["rows"], saved["repeat"], saved["holdout"]))
         return 0
     cfg = fresh_cfg(a.config)
+    if code := _preflight.run(cfg, a):
+        shutil.rmtree(cfg.workspace.parent, ignore_errors=True)
+        return code
     rows: list[dict] = []
     try:
         if a.stage in ("all", "compose"):
