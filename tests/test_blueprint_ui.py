@@ -83,3 +83,73 @@ def _flow(page, url):
 
     page.click('#bp [data-bpact="delete"]')                    # (the confirm is accepted)
     page.wait_for_selector("#bp .empty", timeout=10000)
+
+
+def test_run_options_are_chosen_on_the_page_and_saved(dashboard, browse, cfg):
+    browse(lambda page: _options(page, dashboard, cfg))
+
+
+def _options(page, url, cfg):
+    from jevh.blueprint import Blueprints
+    page.on("dialog", lambda d: d.accept())
+    page.goto(url)
+    page.wait_for_selector(".hello")
+    page.click('.rail [data-page="blueprint"]')
+    page.wait_for_selector("#bptitle")
+    page.click('[data-bpact="new"]')
+    page.fill('#bpnewform [name="name"]', "Led team")
+    page.click("#bpnewok")
+    page.wait_for_selector("#bpcanvas")
+    page.click("#bpcanvas", position={"x": 600, "y": 380})    # (the background: nothing selected)
+    page.wait_for_selector("#bpopts")                         # (nothing selected: how the team runs)
+    assert "Pipeline" in page.inner_text("#bpopts") and page.locator('[data-bpopt="on_fail"]').count() == 1
+    page.select_option('[data-bpopt="parallel"]', "2")
+    page.select_option('[data-bpopt="mode"]', "lead")
+    page.wait_for_selector('[data-bpopt="lead_persona"]')     # (lead mode shows who leads, not the failure choice)
+    assert page.locator('[data-bpopt="on_fail"]').count() == 0
+    page.select_option('[data-bpopt="lead_persona"]', "daily_assistant")
+    page.click("#bpsave")
+    page.wait_for_selector(".toast:has-text('saved')")
+    b = [x for x in Blueprints(cfg.workspace / "blueprint.db").blueprints() if x["name"] == "Led team"][0]
+    assert b["options"] == {"parallel": 2, "mode": "lead", "lead_persona": "daily_assistant"}
+
+
+def test_several_nodes_wired_into_a_lead_node(dashboard, browse, cfg):
+    browse(lambda page: _lead(page, dashboard, cfg))
+
+
+def _lead(page, url, cfg):
+    from jevh.blueprint import Blueprints
+    page.on("dialog", lambda d: d.accept())
+    page.goto(url)
+    page.wait_for_selector(".hello")
+    page.click('.rail [data-page="blueprint"]')
+    page.wait_for_selector("#bptitle")
+    page.click('[data-bpact="new"]')
+    page.fill('#bpnewform [name="name"]', "Studio")
+    page.click("#bpnewok")
+    page.wait_for_selector("#bpcanvas")
+    for _ in range(2):
+        page.click("#bpaddagent")
+    page.wait_for_function("document.querySelectorAll('#bpcanvas .bpnode').length === 3")
+    for i, title in enumerate(["Art", "Code", "Director"]):
+        page.click(f'#bpcanvas .bpnode >> nth={i}')
+        page.fill('[data-bpinsp] [data-nf="title"]', title)
+    for i in (0, 1):                                          # Art and Code both wired into Director
+        page.click(f'#bpcanvas .bpnode >> nth={i} >> .bpport.out')
+        page.click('#bpcanvas .bpnode >> nth=2 >> .bpport.in')
+    page.wait_for_function("document.querySelectorAll('#bpwires path[data-bpw]').length === 2")
+    page.click('#bpcanvas .bpnode >> nth=2')
+    page.check('[data-bpinsp] [data-nf="lead"]')
+    page.wait_for_selector('#bpcanvas .bpnode >> nth=2 >> .bplead')
+    assert "Team: Art, Code" in page.inner_text("[data-bpinsp]")
+    assert "in Director's team" in page.inner_text('#bpcanvas .bpnode >> nth=0')
+    page.click("#bpsave")
+    page.wait_for_selector(".toast:has-text('saved')")
+    b = [x for x in Blueprints(cfg.workspace / "blueprint.db").blueprints() if x["name"] == "Studio"][0]
+    assert [n["title"] for n in b["nodes"] if n.get("lead")] == ["Director"] and len(b["edges"]) == 2
+    page.click("#bprunbtn")                                   # run it: the lead's turn and its team, in the log
+    page.wait_for_selector("#bprundlg[open]")
+    page.fill('#bprunform [name="request"]', "make the game")
+    page.click("#bprunok")
+    page.wait_for_selector(".toast:has-text('Studio')", timeout=30000)

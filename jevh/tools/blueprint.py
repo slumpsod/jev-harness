@@ -19,7 +19,10 @@ and runs it on the dashboard's Blueprint page, or asks you to change it. Running
 
 `bp` is an id or part of a name (an error lists the candidates when it is ambiguous). A worker may be
 plain {"title": "Story", "desc": "..."} (Jev routes the persona at run time), or name one from
-personas(), or reuse a saved team as one node: {"title": "Scout", "block": <id or name>}. Titles are
+personas(), or reuse a saved team as one node: {"title": "Scout", "block": <id or name>}, or lead others:
+{"title": "Director", "persona": ..., "team": ["Art", "Code"]} - the team is wired into it, and it gives
+them briefs and judges their work instead of them running on their own (any worker can lead; a lead can
+be on another lead's team). Titles are
 unique within a team (wires name workers by title). The `desc` is what the worker sees of the request:
 carry the user's own words into it. A loop is refused; the store checks the graph before it saves.
 """
@@ -110,6 +113,8 @@ def _norm_workers(workers, cast: dict[str, str], bps: core.Blueprints) -> list[d
                 persona = None
             node = {"id": _slug(title, seen), "kind": "agent", "title": title, "desc": desc,
                     "persona": persona, "block": None, "x": 40 + i * 230, "y": 70}
+            if w.get("lead") or w.get("team"):
+                node["lead"] = True
         out.append(node)
     return out
 
@@ -128,6 +133,21 @@ def _resolve_block(block, bps: core.Blueprints) -> int:
     if hits:
         raise BlueprintError(f"'{block}' matches {len(hits)} saved blueprints: " + "; ".join(f"{b['id']} {b['name']}" for b in hits))
     raise BlueprintError(f"no saved blueprint '{block}' to use as a block")
+
+
+def _team_wires(workers, nodes: list[dict]) -> list[dict]:
+    """A worker given as {"title": "Director", "team": ["Art", "Code"]} leads them: each is wired into it."""
+    if isinstance(workers, (str, dict)):
+        workers = [workers]
+    out = []
+    for w, n in zip(workers, nodes):
+        team = w.get("team") if isinstance(w, dict) else None
+        if team:
+            if isinstance(team, str):
+                team = [team]
+            for m in team:
+                out.append([m, n["id"]])
+    return out
 
 
 def _norm_wires(wires, nodes: list[dict]) -> list[dict]:
@@ -178,19 +198,24 @@ def _find(bp) -> dict:
 def _summary(b: dict) -> dict:
     titles = {n["id"]: (n["title"] or n["id"]) for n in b["nodes"]}
     return {"id": b["id"], "name": b["name"], "description": b["description"], "is_block": b["is_block"],
-            "workers": len(b["nodes"]), "wires": len(b["edges"]),
+            "workers": len(b["nodes"]), "wires": len(b["edges"]), "options": b.get("options") or {},
             "order": [titles[i] for i in core.order(b["nodes"], b["edges"])],
             "last": (b.get("last") or {}).get("status") if b.get("last") else None}
 
 
-def create(name: str, description: str, workers, wires=None, is_block: bool = False) -> dict:
+def create(name: str, description: str, workers, wires=None, is_block: bool = False, options=None) -> dict:
     """Compose a blueprint and save it: [{title, persona?, desc?, block?}] workers, wired in the order
-    given unless you pass wires (pairs of titles or ids). -> the saved team's summary (id, order)."""
+    given unless you pass wires (pairs of titles or ids). `options` only when the user asks for them:
+    {"mode": "lead"} (one assistant plans, briefs and checks the rest; "lead_persona": who), {"parallel": 2}
+    (independent branches side by side), {"on_fail": "stop"}, {"check": False}. -> the summary (id, order)."""
     bps = _bps()
     cast = _cast()
     nodes = _norm_workers(workers, cast, bps)
-    edges = _norm_wires(wires, nodes)
-    b = bps.save(name, nodes, edges, description, is_block=is_block)
+    team = _team_wires(workers, nodes)
+    if team and wires is None:      # (a team given: the lead's wires are those, the rest is not chained)
+        wires = []
+    edges = _norm_wires(None if wires is None else builtins.list(wires) + team, nodes)
+    b = bps.save(name, nodes, edges, description, is_block=is_block, options=options or {})
     return _summary(b)
 
 
@@ -205,26 +230,32 @@ def show(bp) -> dict:
     titles = {n["id"]: (n["title"] or n["id"]) for n in b["nodes"]}
     return {"id": b["id"], "name": b["name"], "description": b["description"], "is_block": b["is_block"],
             "workers": [{"id": n["id"], "title": n["title"], "persona": n["persona"], "block": n["block"],
-                         "desc": n["desc"]} for n in b["nodes"]],
+                         "desc": n["desc"], **({"lead": True, "team": [titles[e["from"]] for e in b["edges"]
+                                                                      if e["to"] == n["id"]]} if n.get("lead") else {})}
+                        for n in b["nodes"]],
             "wires": [{"from": titles[e["from"]], "to": titles[e["to"]]} for e in b["edges"]],
             "order": [titles[i] for i in core.order(b["nodes"], b["edges"])]}
 
 
-def update(bp, name=None, description=None, workers=None, wires=None, is_block=None) -> dict:
+def update(bp, name=None, description=None, workers=None, wires=None, is_block=None, options=None) -> dict:
     """Change a saved blueprint (the user asked you to edit it). Workers replaced => its wires are
     rebuilt in the order given, unless you pass wires for the new team. -> the summary."""
     bps = _bps()
     b = _find(bp)
     nodes = _norm_workers(workers, _cast(), bps) if workers is not None else b["nodes"]
+    team = _team_wires(workers, nodes) if workers is not None else []
+    if team and wires is None:
+        wires = []
     if wires is not None:
-        edges = _norm_wires(wires, nodes)
+        edges = _norm_wires(builtins.list(wires) + team, nodes)
     elif workers is not None:
         edges = _norm_wires(None, nodes)
     else:
         edges = b["edges"]
     nb = bps.save(name or b["name"], nodes, edges,
                   b["description"] if description is None else description,
-                  is_block=b["is_block"] if is_block is None else bool(is_block), bid=b["id"])
+                  is_block=b["is_block"] if is_block is None else bool(is_block), bid=b["id"],
+                  options=None if options is None else {**b.get("options", {}), **options})
     return _summary(nb)
 
 

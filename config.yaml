@@ -197,8 +197,16 @@ blueprint:
   keep_runs: 30          # runs kept per blueprint
   max_blueprints: 60     # how many blueprints a workspace keeps
   max_nodes: 30          # (the graph itself is capped at 40 nodes in jevh/blueprint.py)
-  answer_cap: 2000       # characters of one node's answer handed to the nodes wired into it
-  context_cap: 8000      # characters of upstream answers a node is shown in total
+  answer_cap: 6000       # characters of a run's answer (and of each node's, in its log) kept on the page
+  context_cap: 8000      # characters of upstream answers a node is shown in total (shared fairly; a cut one says so)
+  check: true            # after the team, a checker turn judges the work against the request; a FIX names a worker to redo
+  check_retries: 1       # how many times a FIX redoes a worker (and the ones after it) before the run ends saying what is still wrong
+  check_persona: null    # the assistant that checks (null: Jev routes it, as for any request)
+  on_fail: skip          # a failed worker: skip only what depends on it (other branches go on), or stop the team
+  parallel: 1            # ready branches side by side: 1, or 2 (a second session works the other branch; uses both model slots)
+  lead_persona: null     # lead mode: the assistant that plans, briefs and judges (null: Jev routes it)
+  lead_rounds: 3         # lead mode: rounds of work the lead may give out before it must say done
+  # each of these can be set per blueprint on its page (How the team runs), or by the worker's tool when you ask
 
 learning: true                  # remember facts and learn skills after successful turns (jevh/learn.py)
 

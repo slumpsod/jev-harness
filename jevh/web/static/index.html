@@ -796,6 +796,8 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
 .bpnode .s { font-size: 11px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
 .bpnode .dot { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--surface3); border: 1px solid var(--line); }
 .bpnode .dot.ok { background: var(--good, #3fb56b); border-color: transparent; }
+.bpnode .bplead { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 1px 5px;
+  border-radius: 4px; background: var(--accent, #6b8afd); color: #fff; vertical-align: 1px; }
 .bpnode .dot.error, .bpnode .dot.cancelled { background: var(--bad, #d05656); border-color: transparent; }
 .bpnode .dot.running { background: var(--accent); border-color: transparent; animation: bppulse 1.1s infinite; }
 @keyframes bppulse { 50% { opacity: .35; } }
@@ -3079,7 +3081,7 @@ function blueprintEvent(e) {
   if (e.kind === "blueprint_step" && BP.editing && d.bp === BP.editing) {   // watch the team work, node by node
     BP.nodeStates[d.id] = d.status;
     const el = document.querySelector(`.bpnode[data-bpn="${CSS.escape(d.id)}"] .dot`);
-    if (el) el.className = `dot ${d.status === "running" ? "running" : d.status === "ok" ? "ok" : d.status === "error" ? "error" : d.status === "cancelled" ? "cancelled" : ""}`;
+    if (el) el.className = `dot ${d.status === "running" ? "running" : d.status === "ok" ? "ok" : d.status === "error" ? "error" : (d.status === "cancelled" || d.status === "skipped") ? "cancelled" : ""}`;
     return;
   }
   if ((e.kind === "blueprint_done") && e.ts * 1000 > BP.boot - 1500) {
@@ -3186,15 +3188,20 @@ function bpNodeHtml(n, b, personas, blocks) {
       style="left:${n.x}px;top:${n.y}px" title="${esc(bpPersonaLabel(n))}">
     <span class="dot ${st && st !== "queued" ? st : ""}"></span>
     <button type="button" class="bpport in" data-port="in" data-n="${esc(n.id)}" title="wired into this node" aria-label="input"></button>
-    <div class="t">${esc(n.title || (n.kind === "block" ? `Block #${n.block}` : n.persona || "assistant"))}</div>
-    <div class="s">${n.kind === "block" ? `block: blueprint #${n.block}` : esc(n.persona || "Jev routes it")}${n.desc ? ` - ${esc(n.desc.slice(0, 60))}` : ""}</div>
+    <div class="t">${n.lead ? `<span class="bplead" title="Leads the nodes wired into it">leads</span> ` : ""}${esc(n.title || (n.kind === "block" ? `Block #${n.block}` : n.persona || "assistant"))}</div>
+    <div class="s">${bpTeamNote(n, b)}${n.kind === "block" ? `block: blueprint #${n.block}` : esc(n.persona || "Jev routes it")}${n.desc ? ` - ${esc(n.desc.slice(0, 60))}` : ""}</div>
     <button type="button" class="bpport out" data-port="out" data-n="${esc(n.id)}" title="wire this node into another" aria-label="output"></button>
   </div>`;
+}
+function bpTeamNote(n, b) {
+  // a node wired into a lead is on its team: it works when the lead gives it a brief, not on its own
+  const lead = b.edges.map((e) => e.from === n.id && b.nodes.find((x) => x.id === e.to && x.lead)).find(Boolean);
+  return lead ? `<em>in ${esc(lead.title || lead.id)}'s team</em> · ` : "";
 }
 function bpInspector(b, sel) {
   const n = b.nodes.find((x) => x.id === sel);
   if (!n) return `<div class="card kv">Click a node to describe its part: which assistant plays it, what it should
-    do, and where it sits in the order. Click the canvas background to deselect.</div>`;
+    do, and where it sits in the order. Click the canvas background to deselect.</div>${bpOptionsCard(b)}`;
   const personas = Object.entries(S.personas || {});
   const blocks = (BP.data.blueprints || []).filter((x) => x.id !== b.id);
   return `<div class="card" data-bpinsp="${esc(n.id)}">
@@ -3206,10 +3213,36 @@ function bpInspector(b, sel) {
       ${personas.map(([pname]) => `<option value="${esc(pname)}" ${pname === n.persona ? "selected" : ""}>${esc(pname)}</option>`).join("")}</select></label>`
     : `<label>Block (saved blueprint)
       <select data-nf="block">${blocks.map((x) => `<option value="${x.id}" ${x.id === n.block ? "selected" : ""}>#${x.id} ${esc(x.name)}</option>`).join("")}</select></label>`}
+    ${n.kind === "agent" ? `<label class="inl" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-nf="lead" ${n.lead ? "checked" : ""}>
+      Leads the nodes wired into it (gives them briefs and judges their work, instead of them running on their own)</label>
+      ${n.lead ? `<div class="bphint">Team: ${b.edges.filter((e) => e.to === n.id).map((e) => esc((b.nodes.find((x) => x.id === e.from) || {}).title || e.from)).join(", ") || "nobody yet - wire workers into it"}</div>` : ""}` : ""}
     <label>Description - the part this worker plays
       <textarea data-nf="desc" maxlength="4000" placeholder="Research the topic and write down what matters for the next worker">${esc(n.desc)}</textarea></label>
     <div class="kv">Wired in: ${b.edges.filter((e) => e.to === n.id).map((e) => esc(e.from)).join(", ") || "nothing (it starts the team)"}<br>
       Wired out: ${b.edges.filter((e) => e.from === n.id).map((e) => esc(e.to)).join(", ") || "nothing"}</div>
+  </div>`;
+}
+
+function bpOptionsCard(b) {
+  // how the team runs (jevh/blueprint.py options): left as "default", a choice follows config.yaml's blueprint: settings
+  const o = b.options || {};
+  const sel = (k, opts) => `<select data-bpopt="${k}">${opts.map(([v, t]) =>
+    `<option value="${esc(v)}" ${String(o[k] ?? "") === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+  const personas = Object.keys(S.personas || {});
+  const lead = (o.mode || "pipeline") === "lead";
+  return `<div class="card" id="bpopts">
+    <div class="bph"><h3>How the team runs</h3></div>
+    <label>Mode ${sel("mode", [["", "Pipeline: the order you drew (default)"], ["lead", "Lead: one assistant plans, briefs and checks the others"]])}</label>
+    <div class="bphint">${lead ? "The lead gives each worker a brief, reads what they made and decides the next round; wires are only a suggested order." :
+      "Each worker runs after the ones wired into it and sees what they produced."}</div>
+    ${lead ? `<label>Lead assistant <select data-bpopt="lead_persona"><option value="">Let Jev choose</option>
+      ${personas.map((p) => `<option value="${esc(p)}" ${o.lead_persona === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+      <label>Rounds at most ${sel("lead_rounds", [["", "default (3)"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["6", "6"]])}</label>` :
+    `<label>When a worker fails ${sel("on_fail", [["", "default (skip what depends on it)"], ["skip", "Skip only what depends on it"], ["stop", "Stop the whole team"]])}</label>
+     <label class="inl" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-bpopt="check" ${o.check === false ? "" : "checked"}>
+       Check the work against the request at the end (and redo a worker once)</label>`}
+    <label>Side by side ${sel("parallel", [["", "default (one at a time)"], ["1", "One worker at a time"], ["2", "Two at once (uses both model slots)"]])}</label>
+    <div class="bphint">Options save with the blueprint.</div>
   </div>`;
 }
 
@@ -3321,7 +3354,7 @@ async function bpSaveEditor() {
   if (!name) { alert("Give the blueprint a name first."); return; }
   for (const n of b.nodes) if (!n.title && !n.persona && n.kind === "agent") n.title = n.persona || "assistant";
   try {
-    const r = await bpPost("/api/blueprint/save", {id: b.id, name, description: desc, is_block: isBlock, nodes: b.nodes, edges: b.edges});
+    const r = await bpPost("/api/blueprint/save", {id: b.id, name, description: desc, is_block: isBlock, nodes: b.nodes, edges: b.edges, options: b.options || {}});
     BP.rev = -1; BP.runs = {};
     await refreshBlueprint(true);
     toast(`Blueprint "${r.blueprint.name}" saved.`);
@@ -3354,7 +3387,7 @@ document.addEventListener("click", async (ev) => {
     else if (act === "stop") { BP.busy.add(id); try { await bpPost("/api/blueprint/stop", {id}); } catch (e) { alert(e.message); } finally { BP.busy.clear(); } refreshBlueprint(true); }
     else if (act === "block") {
       const b = (BP.data.blueprints || []).find((x) => x.id === id); if (!b) return;
-      try { await bpPost("/api/blueprint/save", {id, name: b.name, description: b.description, is_block: !b.is_block, nodes: b.nodes, edges: b.edges}); }
+      try { await bpPost("/api/blueprint/save", {id, name: b.name, description: b.description, is_block: !b.is_block, nodes: b.nodes, edges: b.edges, options: b.options || {}}); }
       catch (e) { alert(e.message); }
       BP.rev = -1; await refreshBlueprint(true);
     }
@@ -3390,13 +3423,25 @@ document.addEventListener("click", async (ev) => {
   }
 });
 document.addEventListener("change", (ev) => {
+  const opt = ev.target.closest("[data-bpopt]");
+  if (opt) {
+    const b = curBp(); if (!b) return;
+    const k = opt.dataset.bpopt;
+    b.options = {...(b.options || {})};
+    if (k === "check") b.options.check = opt.checked;
+    else if (opt.value === "") delete b.options[k];
+    else b.options[k] = (k === "parallel" || k === "lead_rounds") ? Number(opt.value) : opt.value;
+    if (k === "mode") $("bpinsp").innerHTML = bpInspector(b, BP.sel);   // (lead and pipeline show different choices)
+    return;
+  }
   const f = ev.target.closest("[data-nf]");
   if (f) {
     const b = curBp(); if (!b) return;
     const n = b.nodes.find((x) => x.id === f.closest("[data-bpinsp]").dataset.bpinsp); if (!n) return;
     const field = f.dataset.nf;
-    n[field] = field === "persona" ? (f.value || null) : field === "block" ? Number(f.value) : f.value;
-    if (field === "persona" || field === "block") renderBpEditor();   // (the node's subtitle shows it)
+    if (field === "lead") { if (f.checked) n.lead = true; else delete n.lead; }
+    else n[field] = field === "persona" ? (f.value || null) : field === "block" ? Number(f.value) : f.value;
+    if (field === "persona" || field === "block" || field === "lead") renderBpEditor();   // (the node's subtitle shows it)
     return;
   }
 });

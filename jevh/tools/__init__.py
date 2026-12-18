@@ -218,10 +218,16 @@ just do yourself.
   title strings. A worker may also be {"title": ..., "block": <saved blueprint id or name>}: a saved
   team reused as one node. Wired in the order you list them, unless you pass wires (pairs of titles or
   ids) to branch or merge. A loop is refused. The desc is all the worker sees of the request: carry the
-  user's own words into it.
+  user's own words into it. A worker may lead others: {"title": "Director", "persona": ..., "team":
+  ["Art", "Code"]} wires them into it, and it briefs them and judges their work instead of them running
+  on their own (with no wires given only the teams are wired: pass wires for the rest of the order).
 - blueprint.list(); blueprint.show(bp); blueprint.update(bp, name=..., description=..., workers=...,
-  wires=..., is_block=...); blueprint.runs(bp, n=5); blueprint.delete(bp) - `bp` is an id or part of a
-  name.
+  wires=..., is_block=..., options=...); blueprint.runs(bp, n=5); blueprint.delete(bp) - `bp` is an id
+  or part of a name.
+- options (only when the user asks): {"mode": "lead", "lead_persona": ...} one assistant plans, briefs
+  and checks the others; {"parallel": 2} independent branches side by side; {"on_fail": "stop"};
+  {"check": False}. Default: the drawn order, a failed worker skips only what depends on it, and the
+  work is checked against the request at the end.
 - After you save or edit, tell the user the team is on the Blueprint page: what each worker does and in
   what order, that they can edit any node there or ask you to change it, and that running is theirs
   (the page's Run button, or `paragon blueprint run <id> "the request"`).""",

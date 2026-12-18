@@ -155,3 +155,21 @@ def test_the_personas_that_compose_are_fenced_for_the_skill():
     for name in ("daily_assistant", "high_end_dev"):
         assert "blueprint" in ps[name].tools
         assert "blueprint-teams" in ps[name].skills_allowed
+
+
+def test_a_worker_can_lead_a_team_it_is_given(board):
+    out = board.create("Studio", "a game", [
+        {"title": "Art", "persona": "daily_assistant", "desc": "the pictures"},
+        {"title": "Code", "persona": "high_end_dev", "desc": "the game"},
+        {"title": "Director", "persona": "high_end_dev", "desc": "make the game", "team": ["Art", "Code"]},
+        {"title": "Ship", "desc": "publish it"}], wires=[["Director", "Ship"]])
+    shown = board.show("Studio")
+    lead = [w for w in shown["workers"] if w.get("lead")]
+    assert [w["title"] for w in lead] == ["Director"] and lead[0]["team"] == ["Art", "Code"]
+    assert {(w["from"], w["to"]) for w in shown["wires"]} == {("Art", "Director"), ("Code", "Director"), ("Director", "Ship")}
+    assert out["order"][-2:] == ["Director", "Ship"]
+    # a team with no wires given: only the team is wired (nothing is chained in the order listed)
+    board.create("Duo", "", [{"title": "A"}, {"title": "B"}, {"title": "Boss", "team": ["A", "B"]}])
+    assert {(w["from"], w["to"]) for w in board.show("Duo")["wires"]} == {("A", "Boss"), ("B", "Boss")}
+    with pytest.raises(BlueprintError, match="not in this team"):
+        board.create("Bad", "", [{"title": "Boss", "team": ["Ghost"]}])

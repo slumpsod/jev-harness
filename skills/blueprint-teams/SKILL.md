@@ -13,13 +13,30 @@ dashboard's Blueprint page draws it; the user runs it with a request. You compos
   (this stands until further notice). Then: the project is several parts done by different assistants
   in an order - a game (research -> story -> build -> test), a site (copy -> design -> code), a review
   pipeline. **Not** for a task one assistant can do in one turn: do that yourself.
+- **When a team helps, and when it does not**: a team pays off when the parts are really different
+  jobs (research vs writing vs checking, art vs code) or can be done apart. For tightly coupled work
+  where every part depends on the last - most coding, one document, one fix - one assistant usually
+  does better than a chain of them: say so, and offer one worker (or no blueprint) instead. Each extra
+  worker costs a full turn on the local model.
+- **Size**: 2 to 4 workers for most projects. Do not split a part just to have more workers; two
+  workers that must agree on a hidden decision (a style, a name, a file layout) are a common way a
+  team's parts fail to fit. Every run ends with a check against the request, so do not add a
+  "reviewer" worker only to check the work - add one when reviewing is a real part (a fact-check, an
+  edit for a reader).
 - **Cast**: `blueprint.personas()` lists the assistants and what each is for. Pick by description; a
   worker with no persona is left to Jev to route at run time. Reuse a saved team as one node with
   `{"title": ..., "block": <id or name>}`.
 - **Parts**: break the project into the parts that actually need a separate worker - not more. Each
-  part gets a `desc`: the part it plays, what it must produce, and every requirement of the user's
-  that belongs to it (the style, the story, the platform). The worker only sees the request, its own
+  part gets a `desc` written as a brief: the objective, exactly what it must produce (the files, with
+  names, and the shape of its answer), what is NOT its job (the boundaries with the other workers),
+  and every requirement of the user's that belongs to it (the style, the story, the platform). The worker only sees the request, its own
   desc, and what the nodes wired into it produced - so carry the user's own words into the descs.
+- **A lead**: when one assistant should direct the others - plan, give them briefs, judge what they
+  make and send work back - make it a lead: `{"title": "Director", "persona": ..., "desc": ...,
+  "team": ["Art", "Code"]}`. The team is wired into it and works only when it gives them a brief. Use
+  it when the parts depend on judgement calls one assistant should keep consistent (a game's look and
+  rules, a book's voice); a straight hand-on (research -> write -> edit) needs no lead. It costs a lead
+  turn before and after each round of work.
 - **Order**: `blueprint.create(name, description, workers)` wires the workers in the order you list
   them; pass `wires` (pairs of titles) to branch or merge. A loop is refused.
 - **Hand over**: tell the user the team is on the Blueprint page - what each worker does and in what

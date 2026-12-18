@@ -1312,7 +1312,8 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         body = await request.json()
         b = blueprint_call(hub.blueprints.save, body.get("name"), body.get("nodes") or [], body.get("edges") or [],
                            description=body.get("description") or "", is_block=bool(body.get("is_block")),
-                           bid=num(body, "id") if body.get("id") else None)
+                           bid=num(body, "id") if body.get("id") else None,
+                           options=body.get("options") if isinstance(body.get("options"), dict) else None)
         hub.publish("blueprint", {"rev": hub.blueprints.rev()})
         return {"blueprint": b}
 
