@@ -920,6 +920,7 @@ class Worker:
         else:
             listed = describe_ctx(ctx)
             self._task_text = (task + (f"\n\n(In your REPL:\n{listed})" if listed else "")
+                               + self._budget_line()
                                + (self.method or ("" if getattr(self.llm, "unlimited_thinking", False)
                                                   else FIRST_STEP_NUDGE)))
             carried = self._carried() if self.continue_from else None
@@ -1763,9 +1764,18 @@ class Worker:
             {"role": "tool", "tool_call_id": i, "content": "(ran together with the first call: its output is above)"}
             for i in call_ids[1:]]
 
+    def _budget_line(self) -> str:
+        """What the worker may spend, said once at the start (it used to learn it only at 2 steps left): so it plans to
+        finish instead of being cut off in the middle of a step."""
+        return (f"\n\n(Budget: up to {self.limit} steps, each one reply of yours; the last must be final(). A run of "
+                f"code is stopped after {int(self.repl_timeout)} s. You are told how many steps are left when about half "
+                f"are used, and again near the end.)")
+
     def _steps_left_note(self, step: int) -> str:
         left = self.limit - step
         where = "with your next python tool call" if self.native else "in your next block"
+        if self.limit >= 12 and left in (self.limit // 2, max(4, self.limit // 5)) and left > 2:
+            return f"\n\n[{left} of {self.limit} steps left: plan to call final() before they run out.]"
         if left == 2:
             return (f"\n\n[2 steps left: save your deliverables with save_artifact() and call "
                     f"final() {where}.]")

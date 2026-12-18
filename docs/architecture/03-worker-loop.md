@@ -55,6 +55,8 @@ These are appended to the text the model gets back after running code (`worker.p
 | "Not run: there is no `x` tool…" | a native call to an unknown tool | `worker.py:632` |
 | "Your <tool_call> text ran as Python: …" | XML-style calls written as text | `worker.py:642` |
 | "The same error has now happened 3 times in a row…" | same last error line 3× | `_stuck_note`, `worker.py:1095` |
+| "(Budget: up to N steps…)" | once, in the first message: the step limit and the code timeout | `_budget_line` |
+| "[N of M steps left: plan to call final()…]" | half the steps used, and again at a fifth (tasks of 12+ steps) | `_steps_left_note` |
 | "[2 steps left…]" / "[LAST STEP…]" | 2 or 1 steps left | `_steps_left_note`, `worker.py:1084` |
 | Progress-check nudge / wrap-up order | see [05](05-stamina.md) | `worker.py:875` |
 

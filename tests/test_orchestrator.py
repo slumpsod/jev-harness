@@ -591,3 +591,27 @@ def test_a_new_topic_starts_with_a_fresh_repl(cfg):
     h.turn("let's play chess")
     assert h.turn("what's the capital of Peru?").answer == "False"
     assert not any("This follows your previous turn" in str(m["content"]) for m in llm.seen[1])
+
+
+def test_the_worker_is_told_its_budget_up_front_and_when_half_of_it_is_gone(cfg):
+    """Steps used to be announced only at 2 left: a worker planned blind and was cut off mid-step."""
+    scripts = {"high_end_dev": [py("print('working')")] * 40}
+    h, llms = harness(cfg, team_rules("high_end_dev"), scripts)
+    h.personas["high_end_dev"].max_steps = 12
+    h.turn("build a page")
+    msgs = llms["high_end_dev"].seen[-1]
+    first = next(m["content"] for m in msgs if m["role"] == "user")
+    assert "Budget: up to 12 steps" in first and f"{int(cfg.limits['repl_timeout'])} s" in first
+    later = [m["content"] for m in msgs if m["role"] == "user"]
+    assert any("6 of 12 steps left" in c for c in later) and any("4 of 12 steps left" in c for c in later)
+    assert sum("of 12 steps left" in c for c in later) == 2          # (only twice, then the usual 2-left and last-step notes)
+    assert any("2 steps left" in c for c in later)
+
+
+def test_a_short_task_gets_no_half_way_note(cfg):
+    scripts = {"high_end_dev": [py("print('working')")] * 40}
+    h, llms = harness(cfg, team_rules("high_end_dev"), scripts)
+    h.personas["high_end_dev"].max_steps = 8
+    h.turn("build a page")
+    later = [m["content"] for m in llms["high_end_dev"].seen[-1] if m["role"] == "user"]
+    assert not any("steps left: plan to call final" in c for c in later) and any("Budget: up to 8 steps" in c for c in later)
