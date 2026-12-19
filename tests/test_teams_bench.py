@@ -568,7 +568,7 @@ def test_build_set_default_minutes(tb, monkeypatch, tmp_path):
     from types import SimpleNamespace
     seen = []
 
-    def fake(cfg, task, arm, minutes, rep=0):
+    def fake(cfg, task, arm, minutes, rep=0, parallel=2):
         seen.append((task, minutes))
         return {"stage": "teams", "task": task, "split": "main", "arm": arm, "rep": rep, "seconds": 1.0, "status": "ok", "error": "", "timed_out": False, "score": 1.0,
                 "gate": True, "detail": "x", "pass": True, "turns": 1, "calls": 1, "output_tokens": 1, "check": None, "redo": 0}
