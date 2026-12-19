@@ -31,6 +31,15 @@ dashboard's Blueprint page draws it; the user runs it with a request. You compos
   names, and the shape of its answer), what is NOT its job (the boundaries with the other workers),
   and every requirement of the user's that belongs to it (the style, the story, the platform). The worker only sees the request, its own
   desc, and what the nodes wired into it produced - so carry the user's own words into the descs.
+- **Builds (an app, a game, a site)**: shape the team as spec -> parts -> integrator. The first worker
+  writes the contract, not code: `SPEC.md` in the team folder with the features as a checklist, the
+  file layout, and the interfaces between the parts (function names and arguments, data formats, the
+  game state the UI reads). Every later worker must follow it (they are told so). The parts follow (the
+  ones that really differ: art vs logic vs UI). The last worker is the **integrator**: the only one who
+  puts the final deliverable together, runs it end to end and fixes what does not fit. Ask for a
+  runnable version first (a playable skeleton) and the extras after, so a run that is cut short at
+  its time limit still leaves something that works. Open-ended parts ("test everything", "make it
+  better") need an end: say what to test and to report a list.
 - **A lead**: when one assistant should direct the others - plan, give them briefs, judge what they
   make and send work back - make it a lead: `{"title": "Director", "persona": ..., "desc": ...,
   "team": ["Art", "Code"]}`. The team is wired into it and works only when it gives them a brief. Use

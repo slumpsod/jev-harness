@@ -919,3 +919,18 @@ def test_a_lead_that_runs_out_of_time_keeps_what_its_team_finished(bps):
     stop.set()
     assert out["status"] == "error" and "stopped after" in out["error"]
     assert "hero.png drawn" in out["answer"] and "What the team had finished" in out["answer"]
+
+
+def test_the_check_runs_the_work_and_cites_evidence_by_default_and_the_old_check_is_an_option(bps):
+    p = blueprint._check_prompt("make a game", {"nodes": TEAM}, "done", None)
+    assert "RUN the work" in p and "evidence" in p and "Do not change, fix or add any file" in p
+    old = blueprint._check_prompt("make a game", {"nodes": TEAM}, "done", None, "read")
+    assert "RUN the work" not in old and "VERDICT: PASS" in old
+    b = bps.save("Ship", TEAM, WIRES, options={"check_mode": "read"})
+    assert blueprint.options(b, bps.cfg)["check_mode"] == "read"
+    assert blueprint.options(bps.save("Two", TEAM, WIRES), bps.cfg)["check_mode"] == "run"
+    with pytest.raises(blueprint.BlueprintError, match="check mode"):
+        bps.save("Bad", TEAM, WIRES, options={"check_mode": "vibes"})
+    h = FakeHarness(["r", "b", "VERDICT: PASS\n- [x] it runs - ran it"])
+    run_blueprint(b, "ship", bps.get, lambda oe: h, threading.Event(), 60)
+    assert "RUN the work" not in h.turns[-1][0]                         # (this one asked for the old check)

@@ -179,6 +179,11 @@ def _norm_options(raw: Any) -> dict:
         out["check"] = bool(raw["check"])
     if raw.get("accept") is not None:
         out["accept"] = bool(raw["accept"])
+    if raw.get("check_mode") not in (None, ""):
+        cm = str(raw["check_mode"]).strip().lower()
+        if cm not in CHECK_MODES:
+            raise BlueprintError(f"'{cm}' is not a check mode (run or read)")
+        out["check_mode"] = cm
     if raw.get("lead_persona"):
         out["lead_persona"] = str(raw["lead_persona"]).strip()[:NAME_CAP]
     if raw.get("lead_rounds") not in (None, ""):
@@ -495,7 +500,8 @@ def _context_cap(cfg: dict) -> int:
 
 TEAM_NOTES = "TEAM.md"
 CHECK_ID, LEAD_ID = "__check__", "__lead__"
-MAX_PARALLEL = 2         # branches side by side at most (local models: two slots)   # (the check's step in a run's log: no node id can be this, a worker titled "Check" included)
+MAX_PARALLEL = 2
+CHECK_MODES = ("run", "read")   # the check runs the work and cites what it saw | reads it (the first version)         # branches side by side at most (local models: two slots)   # (the check's step in a run's log: no node id can be this, a worker titled "Check" included)
 
 
 def _team_rules(team_dir: Path | None) -> str:
@@ -511,7 +517,10 @@ def _team_rules(team_dir: Path | None) -> str:
                      f"- First read {team_dir / TEAM_NOTES} if it is there: the decisions the workers before you made "
                      f"(style, names, file paths, assumptions). Stay consistent with them.\n"
                      f"- Before you finish, add a few lines to it: what you made (with paths) and any decision the "
-                     f"workers after you must follow.")
+                     f"workers after you must follow.\n"
+                     f"- If the folder has SPEC.md or INTERFACES.md, it is the team's contract: use its names, files, "
+                     f"functions and formats exactly, and do not change it (unless writing it is your part). If it is "
+                     f"wrong or lacks what you need, do your best within it and say so with BLOCKED (below).")
     lines.append("If you cannot do your part as described, do what you can, then start your answer with 'BLOCKED:' and "
                  "say what was missing and what you assumed instead. Do not ask anyone: nobody is here to answer.")
     return "\n".join(lines) + standing.block()
@@ -619,6 +628,7 @@ def options(bp: dict, cfg: dict) -> dict:
     own = bp.get("options") or {}
     out = {"mode": "pipeline", "on_fail": cfg.get("on_fail", "skip"), "parallel": int(cfg.get("parallel", 1)),
            "check": bool(cfg.get("check", True)), "accept": bool(cfg.get("accept", False)),
+           "check_mode": cfg.get("check_mode") or "run",
            "lead_persona": cfg.get("lead_persona") or None,
            "lead_rounds": int(cfg.get("lead_rounds", 3))}
     for k in out:
@@ -797,7 +807,21 @@ def _below(nid: str, edges: list[dict]) -> set[str]:
     return out
 
 
-def _check_prompt(request: str, bp: dict, answer: str, team_dir: Path | None) -> str:
+CHECK_RUN = (
+    "How to check: RUN the work before you judge it. Code: run it, and its tests if there are any (write a quick one "
+    "if there are none) on the inputs the request names. A web page or game: load it in the browser tool (or "
+    "headless), click or press through what the request asks for, and read the console for errors. Files: open them "
+    "and compare them with what was asked (sizes, counts, names, contents). Writing: quote the lines that meet each "
+    "requirement. Do not change, fix or add any file of the team's: you only look (a quick test of your own goes "
+    "in your own folder).\n"
+    "Then answer: the first line exactly `VERDICT: PASS` or `VERDICT: FIX <worker title>` (the earliest worker at "
+    "fault), then one line per requirement of the request: `- [x] <requirement> - <evidence: the command you ran and "
+    "what it printed, or the quoted line>` or `- [ ] <requirement> - <what is wrong>`. PASS only when every "
+    "requirement has evidence you saw yourself this turn; an answer or note saying it works is not evidence. After a "
+    "FIX, say what the worker must do. A small flaw that does not stop the request being met is a PASS; list it.")
+
+
+def _check_prompt(request: str, bp: dict, answer: str, team_dir: Path | None, mode: str = "run") -> str:
     cast = "\n".join(f"- {_title(n)}: {n['desc'].strip()[:300] or '(no part described)'}" for n in bp["nodes"])
     return "\n\n".join(x for x in [
         "You are the checker of a blueprint team's work. Do not do or fix the work yourself: judge it.",
@@ -806,10 +830,11 @@ def _check_prompt(request: str, bp: dict, answer: str, team_dir: Path | None) ->
         f"What the last workers answered:\n{answer.strip()[:6000] or '(nothing)'}",
         (f"The team's folder: {team_dir} (its notes: {team_dir / TEAM_NOTES}). Look at the actual files: an answer "
          f"that says a file was made is not proof that it was." if team_dir is not None else ""),
-        "Check the work against the request, every requirement in it, and each worker's part. Then answer with a first "
-        "line that is exactly `VERDICT: PASS` when the request is met, or `VERDICT: FIX <worker title>` naming the one "
-        "worker whose part must be redone (the earliest one at fault), followed by what is wrong and what to do about "
-        "it. A small flaw that does not stop the request being met is a PASS; say it on the next line.",
+        CHECK_RUN if mode == "run" else
+        ("Check the work against the request, every requirement in it, and each worker's part. Then answer with a first "
+         "line that is exactly `VERDICT: PASS` when the request is met, or `VERDICT: FIX <worker title>` naming the one "
+         "worker whose part must be redone (the earliest one at fault), followed by what is wrong and what to do about "
+         "it. A small flaw that does not stop the request being met is a PASS; say it on the next line."),
     ] if x)
 
 
@@ -1144,7 +1169,7 @@ class _Run:
                 t0 = time.time()
                 try:
                     _working(self.h, step, self.share())
-                    r = self.h.turn(_check_prompt(self.request, self.bp, self.final(), self.team_dir),
+                    r = self.h.turn(_check_prompt(self.request, self.bp, self.final(), self.team_dir, self.opts["check_mode"]),
                                     force=self.cfg.get("check_persona") or None)
                     verdict, who, note = _verdict(r.answer or "", self.nodes)
                     step.update(status="cancelled" if (r.cancelled or self.cancel.is_set()) else "ok",
