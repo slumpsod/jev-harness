@@ -221,11 +221,15 @@ def c_jump(e):
     start(pg)
     S(pg, "G.enemies = [{x: 1500, y: G.player.y, hp: 9, type: 'enemy_1'}];")
     y0 = G(pg, "G.player.y")
-    pg.keyboard.press(K["jump"])
+    pg.keyboard.down(K["jump"])                          # (held over the step: a game may read held keys in step())
     pg.evaluate("window.__game.step(0.15)")
-    assert G(pg, "G.player.y") < y0 - 5, "Space did not lift the player"
-    pg.evaluate("window.__game.step(2)")
-    assert abs(G(pg, "G.player.y") - y0) < 0.5, "the player does not come back down"
+    pg.keyboard.up(K["jump"])
+    # "y the height of the feet" and "y rises": live, all three builds (one assistant and both teams) failed a check
+    # that only took screen y (up is smaller). Either direction is a jump; the feet must come back to where they were.
+    assert abs(G(pg, "G.player.y") - y0) > 5, f"the jump key did not move the player off the ground (y {y0} -> {G(pg, 'G.player.y')})"
+    for _ in range(40):                                  # (small steps: a game may cap one step's dt)
+        pg.evaluate("window.__game.step(0.05)")
+    assert abs(G(pg, "G.player.y") - y0) < 0.5, f"the player does not come back down (y {y0} -> {G(pg, 'G.player.y')})"
 
 
 def c_attack(e):

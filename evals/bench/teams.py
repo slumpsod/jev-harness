@@ -486,8 +486,8 @@ def _score_build(task: dict, project: Path, sessions: Path) -> dict:
     root = locate(project, sessions, task["marker"]) or project
     chk = _load("teams_build_check_" + task["dir"], CASES / task["dir"] / "check.py")
     r = chk.score(root, task["flavor"])
-    shown = ", ".join(r["failed"]) if r["failed"] else ""
-    return {"gate": r["gate"], "score": r["score"], "detail": f"{len(r['passed'])}/{r['total']} checks" + (f"; failing: {shown[:400]}" if shown else "")
+    shown = "; ".join(f"{k} ({v})" for k, v in r["failed"].items()) if r["failed"] else ""   # (why, not only which)
+    return {"gate": r["gate"], "score": r["score"], "detail": f"{len(r['passed'])}/{r['total']} checks" + (f"; failing: {shown[:900]}" if shown else "")
             + ("" if r["gate"] else f" ({task['marker']} was not made)")}
 
 
