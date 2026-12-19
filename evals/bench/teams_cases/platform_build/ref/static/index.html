@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>@APP@</title>
+<style>body{font-family:sans-serif;max-width:640px;margin:2em auto}form{margin:1em 0;padding:1em;border:1px solid #ccc}input{display:block;margin:4px 0}#message{color:#a00;min-height:1.5em}</style></head>
+<body>
+<h1>@APP@</h1>
+<div id="message"></div>
+<form id="register-form"><h2>Register</h2><input name="username" placeholder="username"><input name="password" type="password" placeholder="password"><button type="submit">Register</button></form>
+<form id="login-form"><h2>Sign in</h2><input name="username" placeholder="username"><input name="password" type="password" placeholder="password"><button type="submit">Sign in</button></form>
+<script src="/app.js"></script>
+<script>
+function show(res) {
+  var m = document.getElementById('message');
+  if (res.body && res.body.fields) m.textContent = res.body.error + ': ' + Object.keys(res.body.fields).map(function (k) { return k + ': ' + res.body.fields[k]; }).join(', ');
+  else m.textContent = (res.body && res.body.error) || 'error';
+}
+function wire(id, path, autologin) {
+  document.getElementById(id).addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target, creds = { username: f.elements.username.value, password: f.elements.password.value };
+    api('POST', path, creds).then(function (res) {
+      if (!res.ok) return show(res);
+      if (autologin) return api('POST', '/api/login', creds).then(function (r2) { if (r2.ok) location.href = '/@PS@.html'; else show(r2); });
+      location.href = '/@PS@.html';
+    });
+  });
+}
+wire('register-form', '/api/register', true);
+wire('login-form', '/api/login', false);
+</script></body></html>

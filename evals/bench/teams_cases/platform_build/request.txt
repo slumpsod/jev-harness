@@ -1,0 +1,61 @@
+Build "@APP@", a small full-stack web application: @THEME@. It has a Python backend with a JSON API and a SQLite database, accounts with sign-in, two related resources with full CRUD, pagination, filtering and sorting, input validation with exact error bodies, an admin role, CSV export, rate limiting, a browser frontend of several pages that uses the API, a seed script, an automated test suite and a README. The project folder is {folder}. Done means every numbered item below exists and works: an automated script starts your server and checks each item separately (with HTTP requests, a headless Chromium and by running your tests), so a missing part costs only its own points. Python 3 and its standard library are installed; Flask and other web frameworks are NOT (use http.server / ThreadingHTTPServer, sqlite3, hashlib, json, csv...). No internet is available. Playwright with Chromium is installed (use it to try your pages).
+
+Folder layout (exactly this):
+  README.md
+  app/server.py          the server
+  app/seed.py            the seed script
+  app/static/            the frontend files the server serves
+  tests/                 the test suite (files test_*.py)
+Start command (the one the checker uses):  python app/server.py --port PORT --db PATH
+It serves the API and the static files on 127.0.0.1:PORT, creates the SQLite database file and its tables if PATH does not exist yet, handles concurrent connections (ThreadingHTTPServer), and prints nothing the checker has to read. It also takes --rate-window SECONDS (default 60) and --rate-max N (default 5) for item 17. Everything the app stores is in the SQLite file (users, sessions, @PS@, @CS@): after a restart on the same file nothing is lost, and a signed-in browser stays signed in.
+
+Conventions. Every API response is JSON (Content-Type application/json) except the CSV export and static files. Error bodies are EXACTLY these objects (no other keys):
+  400 {"error": "validation_failed", "fields": {"<field>": "<code>", ...}}   (only the failing fields; codes: required, not_string, too_short, too_long, invalid_format, invalid_choice, not_integer, out_of_range)
+  400 {"error": "invalid_json"}   (the body is not valid JSON, or not a JSON object)
+  401 {"error": "unauthorized"} (no or unknown session)   401 {"error": "invalid_credentials"} (login only)
+  403 {"error": "forbidden"}   404 {"error": "not_found"} (also for any unknown /api path)   405 {"error": "method_not_allowed"}
+  409 {"error": "conflict", "fields": {"username": "taken"}}   429 {"error": "rate_limited"} (with a Retry-After header, an integer number of seconds >= 1)
+Resource endpoints check in this order: 401, then 404 (the thing does not exist), then 403 (it exists but is not the user's), then body validation (invalid_json first, then validation_failed). Timestamps ("created_at") are ISO 8601 strings. Ids are integers.
+
+Accounts and sessions
+ 1. GET /api/health -> 200 {"status": "ok"}.
+ 2. POST /api/register {"username", "password"} -> 201 {"id", "username", "role": "user"} (never the password or its hash). username: required string, 3 to 20 characters (too_short / too_long), only a-z, 0-9 and _ (invalid_format); password: required string, 8 to 72 characters (too_short / too_long). Missing, null or empty strings are "required"; non-strings "not_string". The order of the checks per field: required, not_string, length, format. A taken username gives the 409 above.
+ 3. Passwords are stored only as salted hashes: the table users(id, username, password_hash, role) holds in password_hash a string that is not the password, contains no trace of it, is at least 20 characters, and differs between two users who chose the same password.
+ 4. POST /api/login {"username", "password"} -> 200 {"id", "username", "role"} and a cookie named session: Set-Cookie session=<random token of at least 20 characters>; HttpOnly; Path=/. A wrong password and an unknown username give the identical 401 {"error": "invalid_credentials"}. Missing fields are 400 validation_failed ("required").
+ 5. GET /api/me -> 200 {"id", "username", "role"} for the cookie's user, else 401. POST /api/logout -> 204 with no body, the cookie cleared (Max-Age=0); the old token no longer works (401 on /api/me even when sent again by hand).
+ 6. Sessions live in the database: restart the server on the same --db and the same cookie still works.
+ 7. The roles are "user" and "admin". New accounts are users.
+
+Resources (both belong to the signed-in user; an admin sees and may change everything)
+ 8. @PS@: {"id", "@PDESC@", "name", "owner_id", "created_at"}. POST /api/@PS@ {"name", "@PDESC@"?} -> 201 with that object (owner_id = the user). name: required string of 1 to 50 characters (empty = required, 51 = too_long); @PDESC@: optional string up to 200 characters (default "", wrong type not_string, too_long). GET /api/@PS@/<id> -> 200. PUT /api/@PS@/<id> (same body and rules, replaces the object) -> 200. DELETE /api/@PS@/<id> -> 204, and its @CS@ are deleted with it. Someone else's @P@ is 403 for a normal user (also for PUT and DELETE); unknown id 404.
+ 9. @CS@: {"id", "@P@_id", "@TEXT@", "@ENUM@", "@INT@", "created_at"}. POST /api/@PS@/<@P@ id>/@CS@ {"@TEXT@", "@ENUM@"?, "@INT@"?} -> 201 with that object. @TEXT@: required string 1 to 80 characters; @ENUM@: optional, one of @ENUMS@ (default "@E1@"; otherwise invalid_choice); @INT@: optional integer 1 to 5 (default 3; a string, a float or a boolean is not_integer; 0 or 6 is out_of_range). GET, PUT (same rules, replaces) and DELETE (204) on /api/@CS@/<id>; foreign ones are 403, unknown 404. The @P@ must exist (404) and be the user's (403) for the POST.
+10. Text survives: titles and names with accents, emoji, quotes and commas are stored and returned unchanged.
+
+Lists, pages, filters
+11. GET /api/@PS@ and GET /api/@CS@ (and GET /api/admin/users, item 15) return {"items": [...], "page": n, "per_page": n, "total": n, "pages": n} where pages = ceil(total / per_page) (0 when empty). Query: page (integer >= 1, default 1) and per_page (integer 1 to @MAXPP@, default @DEFPP@); otherwise 400 validation_failed on that field (not_integer or out_of_range). A page past the end is 200 with empty items and the right total. A normal user sees only their own; an admin sees all.
+12. GET /api/@CS@ also takes: @P@_id (integer, not_integer otherwise), @ENUM@ (one of the values, else invalid_choice), @INT@_min (integer 1 to 5, only @CS@ with @INT@ >= it), q (case-insensitive substring of @TEXT@; "%" and "_" are plain characters), and sort: id (default), -id, @INT@, -@INT@, @TEXT@ (ties broken by id; anything else is invalid_choice on "sort"). Filters combine (AND) and total counts the filtered set.
+13. GET /api/@CS@/export.csv takes the same filters and sort but no paging: Content-Type text/csv, Content-Disposition: attachment; filename=@CS@.csv, a header row exactly  id,@P@_id,@TEXT@,@ENUM@,@INT@,created_at  and one properly quoted CSV row (RFC 4180: commas, quotes and newlines inside a title survive the csv module) for every matching task the user may see. 401 without a session.
+14. Everything under /api except /api/health, /api/register and /api/login needs a session (401 otherwise).
+
+Admin
+15. GET /api/admin/users -> {"items": [{"id", "username", "role"}...], paged as item 11}: 401 anonymous, 403 for a normal user.
+16. PUT /api/admin/users/<id> {"role": "admin" | "user"} -> 200 with the user (invalid or missing role: 400 validation_failed, invalid_choice / required; unknown id 404; the new role works at once for that user's next requests). DELETE /api/admin/users/<id> -> 204 and the user's sessions, @PS@ and @CS@ go too; an admin deleting themselves is 400 {"error": "validation_failed", "fields": {"id": "self"}}. Both are 403 for normal users.
+
+Rate limiting
+17. Failed logins (the 401 invalid_credentials answers) are counted per client address in a sliding window of --rate-window seconds. Once --rate-max failures are inside the window, every further POST /api/login (even with the right password) gets the 429 above, with Retry-After, until the old failures leave the window. Good logins are never counted and never limited. Nothing else is rate limited.
+
+Frontend (static files in app/static/, served by the server: "/" is index.html, "/<name>.html" the others; plain HTML and JavaScript calling the API with fetch; no console errors on any page)
+18. app/static/index.html: <form id="register-form"> and <form id="login-form">, each with <input name="username"> and <input name="password"> and a submit button, and <div id="message">. A successful registration signs the user in and goes to /@PS@.html; a successful login goes to /@PS@.html; a failure shows in #message the API's error code and, for validation errors, each "field: code" (for example "invalid_credentials", "username: too_short").
+19. app/static/@PS@.html: asks /api/me and goes to "/" when not signed in; <span id="whoami"> shows the username; <button id="logout"> signs out and goes to "/"; <form id="@P@-form"> with <input name="name"> and <input name="@PDESC@"> and a submit button creates a @P@ and shows it; <ul id="@P@-list"> holds one <li data-id="ID"> per @P@ with an <a href="/@P@.html?id=ID"> carrying its name and a <button class="delete"> that deletes it. The list is paged with per_page=@UIPER@: <span id="page-info"> reads "Page 1 of 2" style text (current of pages), <button id="prev"> and <button id="next"> move between pages and are disabled at the ends.
+20. app/static/@P@.html?id=ID: goes to "/" when not signed in; <h1 id="@P@-name"> shows the @P@'s name; <form id="@C@-form"> with <input name="@TEXT@"> and <input name="@INT@" type="number"> (default value 3) adds a @C@ (then it shows); <ul id="@C@-list"> holds one <li data-id="ID"> per @C@ with elements .@TEXT@, .@ENUM@ and .@INT@ (their text) and buttons .done (sets @ENUM@ to "@E3@", the text updates) and .delete; <select id="@ENUM@-filter"> (an empty "all" option plus the three values) reloads the list from the API with that filter; <a id="export"> links to /api/@CS@/export.csv?@P@_id=ID (plus &@ENUM@=VALUE when a filter is chosen).
+21. app/static/admin.html: <table id="user-table"> with one <tr data-id="ID"> in its <tbody> per user (cells .username and .role) and a <button class="toggle-role"> per row switching the role through the API (the cell updates); for a normal user the page shows an element <div id="forbidden"> (and no table rows); not signed in goes to "/".
+22. All of it is checked in a real browser: filling the forms and clicking, then reading the page and the API.
+
+Seed script
+23. python app/seed.py --db PATH creates the database if needed (same tables as the server) and adds: the admin user "@ADMIN@" with password "@ADMINPW@" (role admin) and the user "@USER@" with password "@USERPW@"; for @USER@ three @PS@ named @SEEDPJ@, each with four @CS@ named "<@P@ name> item 1" to "<@P@ name> item 4" whose @ENUM@ is @E1@, @E2@, @E3@, @E1@ in that order and @INT@ 1, 3, 5, 4. Running it again changes nothing (no duplicates, exit code 0 both times).
+
+Tests and docs
+24. tests/ has at least 12 unittest tests (files test_*.py, standard library only) that start the server themselves on a free port with a temporary database file and exercise the API; `python -m unittest discover -s tests` run from the project folder passes (exit 0, "OK") and takes under a minute. The tests must really test: if app/server.py stopped answering correctly they fail.
+25. README.md (at least 300 characters): what the app is, how to start it (the command above), how to seed, how to run the tests, and a list of the API endpoints (at least 10 lines naming /api/... paths).
+
+Plan the work before you start: the parts (the server and database, the resources, the admin and limits, the frontend pages, the seed script and tests) can be built at the same time once the API shapes are agreed. Share the decisions the parts need, build them so they fit together, and check the result by actually running it (start the server, call it, open the pages with a headless browser, run the tests). Do not leave anything half-built. Your answer should say what you made and where.

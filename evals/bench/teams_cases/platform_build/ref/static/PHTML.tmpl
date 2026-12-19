@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>@P@ - @APP@</title>
+<style>body{font-family:sans-serif;max-width:720px;margin:2em auto}li{margin:4px 0}span{margin-right:8px}</style></head>
+<body>
+<p><a href="/@PS@.html">Back</a></p>
+<h1 id="@P@-name"></h1>
+<form id="@C@-form"><input name="@TEXT@" placeholder="@TEXT@"> <input name="@INT@" type="number" min="1" max="5" value="3"> <button type="submit">Add</button></form>
+<p>Filter <select id="@ENUM@-filter"><option value="">all</option><option>@E1@</option><option>@E2@</option><option>@E3@</option></select> <a id="export" href="#">Export CSV</a></p>
+<ul id="@C@-list"></ul>
+<script src="/app.js"></script>
+<script>
+var pid = new URLSearchParams(location.search).get('id');
+function setExport() {
+  var v = document.getElementById('@ENUM@-filter').value;
+  document.getElementById('export').href = '/api/@CS@/export.csv?@P@_id=' + pid + (v ? '&@ENUM@=' + encodeURIComponent(v) : '');
+}
+function load() {
+  var v = document.getElementById('@ENUM@-filter').value;
+  setExport();
+  api('GET', '/api/@CS@?@P@_id=' + pid + '&per_page=@MAXPP@' + (v ? '&@ENUM@=' + encodeURIComponent(v) : '')).then(function (r) {
+    var ul = document.getElementById('@C@-list');
+    ul.innerHTML = '';
+    if (!r.ok) return;
+    r.body.items.forEach(function (it) {
+      var li = document.createElement('li');
+      li.setAttribute('data-id', it.id);
+      li.innerHTML = '<span class="@TEXT@">' + esc(it.@TEXT@) + '</span><span class="@ENUM@">' + esc(it.@ENUM@) + '</span><span class="@INT@">' + it.@INT@ + '</span><button class="done">Done</button><button class="delete">Delete</button>';
+      li.querySelector('.done').addEventListener('click', function () {
+        api('PUT', '/api/@CS@/' + it.id, { @TEXT@: it.@TEXT@, @ENUM@: '@E3@', @INT@: it.@INT@ }).then(load);
+      });
+      li.querySelector('.delete').addEventListener('click', function () { api('DELETE', '/api/@CS@/' + it.id).then(load); });
+      ul.appendChild(li);
+    });
+  });
+}
+requireLogin().then(function () {
+  api('GET', '/api/@PS@/' + pid).then(function (r) { if (r.ok) document.getElementById('@P@-name').textContent = r.body.name; });
+  document.getElementById('@ENUM@-filter').addEventListener('change', load);
+  document.getElementById('@C@-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target;
+    api('POST', '/api/@PS@/' + pid + '/@CS@', { @TEXT@: f.elements["@TEXT@"].value, @INT@: parseInt(f.elements["@INT@"].value, 10) }).then(function (r) { if (r.ok) { f.elements["@TEXT@"].value = ''; load(); } });
+  });
+  load();
+});
+</script></body></html>

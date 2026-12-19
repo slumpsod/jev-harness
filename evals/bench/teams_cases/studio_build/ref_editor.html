@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Level editor</title>
+<style>body{font-family:sans-serif;margin:8px}#editor{border:1px solid #888;background:#eee;display:block;margin:6px 0}textarea{width:48%;height:90px}</style></head>
+<body>
+<div>
+  <label>Name <input id="name" value="New level"></label> <label>Width <input id="width" type="number" value="2000"></label>
+  <span id="tools"></span> <button id="undo">Undo</button> <button id="export">Export</button> <button id="import">Import</button>
+</div>
+<canvas id="editor" width="1600" height="360" style="width:1600px;height:360px"></canvas>
+<textarea id="output" placeholder="exported JSON"></textarea> <textarea id="input" placeholder="paste JSON to import"></textarea>
+<script>
+(function () {
+  var tools = ['start', 'patrol', 'chase', 'shooter', 'flyer', 'coin', 'goal', 'boss', 'erase'], tool = 'patrol';
+  var box = document.getElementById('tools');
+  tools.forEach(function (t) { var b = document.createElement('button'); b.textContent = t; b.setAttribute('data-tool', t); b.onclick = function () { tool = t; }; box.appendChild(b); });
+  var cv = document.getElementById('editor'), ctx = cv.getContext('2d');
+  var lv = { enemies: [], coins: [], goal: null, boss: null, start: 40 }, hist = [];
+  window.__editor = { get level() { return build(); } };
+  function snap() { hist.push(JSON.stringify(lv)); }
+  function dist(o, x, y) { return Math.hypot(o.x - x, o.y - y); }
+  function draw() {
+    ctx.clearRect(0, 0, 1600, 360);
+    lv.enemies.forEach(function (e) { ctx.fillStyle = '#c33'; ctx.fillRect(e.x - 8, e.y - 16, 16, 16); });
+    lv.coins.forEach(function (c) { ctx.fillStyle = '#fc0'; ctx.fillRect(c.x - 4, c.y - 4, 8, 8); });
+    if (lv.goal !== null) { ctx.fillStyle = '#0a0'; ctx.fillRect(lv.goal, 0, 4, 360); }
+    if (lv.boss) { ctx.fillStyle = '#80c'; ctx.fillRect(lv.boss.x - 12, lv.boss.y - 24, 24, 24); }
+    ctx.fillStyle = '#00f'; ctx.fillRect(lv.start, 280, 6, 20);
+  }
+  cv.addEventListener('click', function (ev) {
+    var r = cv.getBoundingClientRect(), x = Math.round((ev.clientX - r.left) * cv.width / r.width), y = Math.round((ev.clientY - r.top) * cv.height / r.height);
+    snap();
+    if (tool === 'start') lv.start = x;
+    else if (tool === 'goal') lv.goal = x;
+    else if (tool === 'coin') lv.coins.push({ x: x, y: y });
+    else if (tool === 'boss') lv.boss = { x: x, y: y, hp: 10 };
+    else if (tool === 'erase') {
+      var best = null, kind = null, d = 21;
+      lv.enemies.forEach(function (e, i) { if (dist(e, x, y) < d) { d = dist(e, x, y); best = i; kind = 'e'; } });
+      lv.coins.forEach(function (c, i) { if (dist(c, x, y) < d) { d = dist(c, x, y); best = i; kind = 'c'; } });
+      if (kind === 'e') lv.enemies.splice(best, 1); else if (kind === 'c') lv.coins.splice(best, 1); else hist.pop();
+    } else lv.enemies.push({ type: tool, x: x, y: y, hp: 2 });
+    draw();
+  });
+  document.getElementById('undo').onclick = function () { if (hist.length) { lv = JSON.parse(hist.pop()); draw(); } };
+  function build() {
+    var o = { name: document.getElementById('name').value, width: parseInt(document.getElementById('width').value, 10) || 2000, background: 'bg_1', playerStart: { x: lv.start },
+      enemies: lv.enemies.map(function (e) { return { type: e.type, x: e.x, y: e.y, hp: e.hp }; }), coins: lv.coins.map(function (c) { return { x: c.x, y: c.y }; }), boss: lv.boss ? { x: lv.boss.x, hp: lv.boss.hp } : null };
+    if (lv.goal !== null) o.goal = { x: lv.goal };
+    return o;
+  }
+  document.getElementById('export').onclick = function () { document.getElementById('output').value = JSON.stringify(build(), null, 2); };
+  document.getElementById('import').onclick = function () {
+    var o = JSON.parse(document.getElementById('input').value);
+    lv = { enemies: (o.enemies || []).map(function (e) { return { type: e.type, x: e.x, y: e.y, hp: e.hp }; }), coins: (o.coins || []).map(function (c) { return { x: c.x, y: c.y }; }),
+      goal: o.goal ? o.goal.x : null, boss: o.boss ? { x: o.boss.x, y: 300, hp: o.boss.hp } : null, start: o.playerStart ? o.playerStart.x : 40 };
+    hist = []; document.getElementById('name').value = o.name || ''; document.getElementById('width').value = o.width || 2000; draw();
+  };
+  draw();
+})();
+</script></body></html>
