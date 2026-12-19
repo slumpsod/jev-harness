@@ -648,6 +648,17 @@ SHARE_FLOOR = 0.25   # a worker's share of the team's time left: never less than
 SHARE_RESERVE = 30   # seconds kept back from the last share, for the run to end cleanly
 
 
+def _isolate(h: Any) -> None:
+    """A team's harness: each of its turns starts fresh. Its workers get what the team hands them (the request, their
+    part, upstream answers and files, TEAM.md, SPEC.md), not the previous worker's conversation, which the chat's
+    follow-up rules carried to every turn after the first: measured live, team workers sent ~50k tokens a model call
+    against 9-33k for one assistant on the same tasks, and fresh context per worker is what teams are for."""
+    try:
+        h.isolated = True
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _working(h: Any, step: dict, deadline: float | None = None) -> None:
     """Mark harness `h` as working for this step's node, so the events it sends are put under that node, and give it
     the node's deadline (its worker sees the clock and finishes in time)."""
@@ -741,6 +752,7 @@ def run_blueprint(bp: dict, request: str, get: Callable[[int], dict | None],
                     except Exception:  # noqa: BLE001
                         pass
         h = holder["h"] = make_harness(on_event)
+        _isolate(h)
         made.append(h)
         live.append(h)
         return h
@@ -749,6 +761,7 @@ def run_blueprint(bp: dict, request: str, get: Callable[[int], dict | None],
         h = harness if harness is not None else build()
         if harness is not None:
             live.append(h)
+            _isolate(h)
 
         def stop_all(why: threading.Event | None = None) -> None:
             if why is not None:

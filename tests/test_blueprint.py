@@ -934,3 +934,19 @@ def test_the_check_runs_the_work_and_cites_evidence_by_default_and_the_old_check
     h = FakeHarness(["r", "b", "VERDICT: PASS\n- [x] it runs - ran it"])
     run_blueprint(b, "ship", bps.get, lambda oe: h, threading.Event(), 60)
     assert "RUN the work" not in h.turns[-1][0]                         # (this one asked for the old check)
+
+
+def test_each_team_worker_starts_fresh_instead_of_continuing_the_last_workers_conversation(cfg):
+    """The chat's follow-up rules carried the previous worker's whole conversation into every turn after the first
+    (team workers sent ~50k tokens a call, one assistant 9-33k): a team's turns are isolated."""
+    bps = Blueprints(cfg.workspace / "blueprint.db")
+    same = [dict(n, persona="daily_assistant") for n in TEAM]          # (the same assistant twice: the carried case)
+    b = bps.save("Ship", same, WIRES, options={"check": False})
+    llm = ScriptedLLM([py("print('SECRET-FROM-RESEARCH-STEP')\nfinal('researched')"), py("final('built')")])
+    make = lambda on_event: Harness(cfg, jev=Jev(cfg, FakeSystemOne(lambda k, q, s: noul_ans(0.9) if k in ("needs_high_end_dev", "in_scope", "necessary") else None)),
+                                    llm_factory=lambda p: llm, on_event=on_event)
+    out = run_blueprint(b, "ship the page", bps.get, make, threading.Event(), 60, cfg=bps.cfg)
+    assert out["status"] == "ok" and "built" in out["answer"]
+    second = llm.seen[-1]
+    assert not any("SECRET-FROM-RESEARCH-STEP" in str(m.get("content")) for m in second)   # not the last worker's steps
+    assert any("researched" in str(m.get("content")) for m in second)                     # but its answer, as handed on

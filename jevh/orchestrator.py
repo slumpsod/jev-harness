@@ -379,6 +379,8 @@ class Harness:
         self._swteim = False                          # the running turn came as /goal <request> (jevh/goal.py)
         self.step_limit: int | None = None            # every worker's step limit on this harness (a Blueprint team's)
         self.deadline: float | None = None            # when the next turn's time is up (time.time()); the worker sees it
+        self.isolated = False                          # True: every turn starts fresh, no earlier turn carried (a Blueprint
+                                                       # team: each worker continued the last one's whole conversation)
         self._enhanced: str | None = None         # this turn's enhanced request (jevh/enhance.py), None: the user's words
 
     def _tool_env(self) -> dict[str, str]:
@@ -620,8 +622,8 @@ class Harness:
             # the game it had been modding in front of it, went off to start Docker. A new topic only costs the
             # worker a couple of turns it can ignore.
             route.follows, route.reason = True, f"{route.reason}; follows (every turn carries the last ones)"
-        if resume:  # continuing an interrupted task: its own conversation is the context
-            route.follows = False
+        if resume or self.isolated:  # continuing an interrupted task: its own conversation is the context; a team's
+            route.follows = False      # worker starts fresh (it gets what the team hands it, not the last worker's chat)
         if route.follows:  # the exchange this answers goes along as real context, not via the memory gate
             root.history = [(t.user, t.assistant, t.notes) for t in self._history_turns(route.persona)]
             root.jev_turns = self.cfg.lim("jev_turns")
