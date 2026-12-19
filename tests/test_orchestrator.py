@@ -707,3 +707,17 @@ def test_the_time_notes_come_at_half_and_a_fifth_of_the_time(tmp_path):
     assert "wrap up now" in w._time_note(4)
     w.deadline = _t.time() + 30                                        # a minute or less: the next step is the last
     assert w._time_note(5) == "" and w._cap == 6
+
+
+def test_a_code_step_never_runs_much_past_the_workers_deadline():
+    import time as _t
+    from jevh.worker import Worker
+    w = Worker.__new__(Worker)
+    w.repl_timeout, w.deadline = 1800.0, None
+    assert w._step_timeout() is None                                   # no deadline: the REPL's own limit
+    w.deadline = _t.time() + 600
+    assert 650 < w._step_timeout() <= 661                              # the deadline plus a minute
+    w.deadline = _t.time() - 600
+    assert w._step_timeout() == 30.0                                   # past it: still a short last step
+    w.deadline = _t.time() + 99999
+    assert w._step_timeout() == 1800.0                                 # never longer than the REPL's own limit

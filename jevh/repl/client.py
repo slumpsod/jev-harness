@@ -118,8 +118,9 @@ class Repl:
         except ValueError:
             return {}
 
-    def run(self, code: str) -> ExecResult:
-        res = self._roundtrip({"op": "exec", "code": code}, self.timeout)
+    def run(self, code: str, timeout: float | None = None) -> ExecResult:
+        """Run a block; `timeout` (seconds) cuts it shorter than the REPL's own limit (a worker near its deadline)."""
+        res = self._roundtrip({"op": "exec", "code": code}, min(self.timeout, timeout) if timeout else self.timeout)
         res.output = truncate(res.output, self.output_cap)
         return res
 

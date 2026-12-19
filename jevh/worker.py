@@ -1083,7 +1083,7 @@ class Worker:
                 self._ran_code, self._pauses = True, 0
                 self.on_step("code", {"persona": self.persona.name, "step": step, "code": code})
                 self._note("running code: " + ([ln.strip() for ln in code.splitlines() if ln.strip()] or [""])[0][:100])
-                ex = repl.run(code)
+                ex = repl.run(code, self._step_timeout())
                 if ex.timed_out:
                     self._restore_after_timeout(repl, ex)
                 if ex.usage:
@@ -1790,6 +1790,13 @@ class Worker:
         return (f"\n\n(Budget: up to {self.limit} steps, each one reply of yours{clock}; the last must be final(). A run "
                 f"of code is stopped after {int(self.repl_timeout)} s. You are told how much is left when about half "
                 f"is used, and again near the end.)")
+
+    def _step_timeout(self) -> float | None:
+        """How long this code block may run: no longer than the task's deadline plus a minute (a team worker's share;
+        live, one blocking step ran 13 minutes of a 15-minute run and the run timed out), at least 30 s."""
+        if self.deadline is None:
+            return None
+        return max(30.0, min(float(self.repl_timeout), self.deadline - time.time() + 60))
 
     def _time_note(self, step: int) -> str:
         """The clock, when the task has a deadline: a note at half and at a fifth of the time, and once a minute or

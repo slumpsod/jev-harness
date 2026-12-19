@@ -251,3 +251,13 @@ def test_a_missing_ocr_package_points_the_worker_at_look_at(tmp_path):
         out = r.run("import sys\nsys.modules['easyocr'] = None\nimport easyocr").output
         assert "ModuleNotFoundError" in out or "ImportError" in out
         assert "look_at(path, question)" in out
+
+
+def test_a_block_can_be_cut_shorter_than_the_repls_own_limit(tmp_path):
+    """A team worker near its deadline: one blocking step ran 13 minutes of a 15-minute run."""
+    import time as _t
+    with Repl(tmp_path / "w", tmp_path / "a", timeout=60) as r:
+        t0 = _t.time()
+        res = r.run("import time\ntime.sleep(30)\nprint('never')", timeout=1.5)
+        assert res.timed_out and _t.time() - t0 < 15
+        assert r.run("print(1 + 1)").output.strip().endswith("2")     # (it carries on after)
