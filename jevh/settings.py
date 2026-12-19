@@ -12,6 +12,10 @@
                   Chosen in the chat bar, saved at once, even while a turn runs (save_enhance)
     Chat glass    how see-through the desktop app's orb chat is (appearance.orb_glass, 0 solid to 100): saved at once,
                   on every computer signed in to this hub (the orb's chat page reads it with the conversation's state)
+    Limits        how long a Blueprint team or a Calendar task may run (blueprint/calendar.timeout_minutes), how many steps
+                  an assistant gets (limits.max_steps; a team's workers: blueprint.max_steps; "each assistant's own" is the
+                  persona's max_steps) and how long one piece of code may run (limits.repl_timeout). Used from the next
+                  run, without a restart
     Chat hotkey   the keys that show and hide the orb's chat from anywhere (appearance.orb_hotkey, "" for none;
                   jevh/hotkey.py): saved at once, like the glass; each computer's app registers it
 
@@ -87,8 +91,52 @@ def view(cfg: Config) -> dict[str, Any]:
             "search": {"provider": str(s.get("provider") or "duckduckgo"), "searxng_url": str(s.get("searxng_url") or ""),
                        "brave_key": bool(s.get("brave_api_key") or os.environ.get("BRAVE_SEARCH_API_KEY"))},
             "appearance": appearance(cfg), "jev": jev_view(cfg), "thinking": thinking_level(cfg.raw),
-            "enhance": enhance_view(cfg),
+            "enhance": enhance_view(cfg), "limits": limits_view(cfg),
             "file": str(path(cfg)), "saved": path(cfg).is_file()}
+
+
+# -- limits: time and steps (the Limits card) -------------------------------------------------------------------------
+# key on the page -> (config section, key, what it is called, lowest, highest, None allowed: "each assistant's own")
+LIMITS = {"team_minutes": ("blueprint", "timeout_minutes", "Team time limit", 5, 24 * 60, False),
+          "team_steps": ("blueprint", "max_steps", "Team worker steps", 10, 5000, True),
+          "calendar_minutes": ("calendar", "timeout_minutes", "Calendar task time limit", 5, 24 * 60, False),
+          "steps": ("limits", "max_steps", "Assistant steps", 10, 5000, True),
+          "code_minutes": ("limits", "repl_timeout", "Code time limit", 1, 24 * 60, False)}
+LIMIT_DEFAULTS = {"team_minutes": 60, "calendar_minutes": 60, "code_minutes": 30}
+
+
+def limits_view(cfg: Config) -> dict[str, int | None]:
+    """The limits in force: minutes, or steps (None: each assistant's own max_steps)."""
+    out: dict[str, int | None] = {}
+    for key, (sec, name, _what, _lo, _hi, _none) in LIMITS.items():
+        v = (cfg.raw.get(sec) or {}).get(name)
+        if key == "code_minutes":
+            v = round(float(v) / 60) if v else LIMIT_DEFAULTS[key]
+        out[key] = int(v) if v not in (None, "") else LIMIT_DEFAULTS.get(key)
+    return out
+
+
+def _clean_limits(layer: dict[str, Any], given: dict[str, Any]) -> None:
+    """Lay the chosen limits into the settings layer (SettingsError for a value out of range)."""
+    for key, v in given.items():
+        if key not in LIMITS:
+            raise SettingsError(f"unknown limit: {key}")
+        sec, name, what, lo, hi, none_ok = LIMITS[key]
+        if v in (None, "", "own"):
+            if not none_ok:
+                raise SettingsError(f"{what}: choose a number")
+            value = None
+        else:
+            try:
+                n = int(v)
+            except (TypeError, ValueError):
+                raise SettingsError(f"{what}: {v!r} is not a number") from None
+            if not lo <= n <= hi:
+                raise SettingsError(f"{what}: choose between {lo} and {hi}")
+            value = n * 60 if key == "code_minutes" else n
+        part = dict(layer.get(sec) or {}) if isinstance(layer.get(sec), dict) else {}
+        part[name] = value             # (None is saved as null: what the config files set is removed)
+        layer[sec] = part
 
 
 def jev_view(cfg: Config) -> dict[str, str]:
@@ -289,7 +337,9 @@ def save(cfg: Config, change: dict[str, Any]) -> dict[str, Any]:
         layer["thinking"] = {"level": level}
     if "enhance" in change:
         layer["enhance"] = _clean_enhance(layer.get("enhance"), change["enhance"])
-    unknown = set(change) - {"model", "fast", "search", "jev", "thinking", "enhance"}
+    if isinstance(change.get("limits"), dict):
+        _clean_limits(layer, change["limits"])
+    unknown = set(change) - {"model", "fast", "search", "jev", "thinking", "enhance", "limits"}
     if unknown:
         raise SettingsError(f"unknown setting: {', '.join(sorted(unknown))}")
     _write(path(cfg), layer)
@@ -399,7 +449,8 @@ def reload(cfg: Config) -> None:
     fresh = load_config(cfg.source, settings_dir=cfg.workspace)   # (the folder save() wrote to)
     cfg.models = fresh.models
     cfg.jev = fresh.jev
-    for key in ("models", "search", "appearance", "jev", "thinking", "enhance"):
+    cfg.limits = fresh.limits
+    for key in ("models", "search", "appearance", "jev", "thinking", "enhance", "blueprint", "calendar", "limits"):
         if fresh.raw.get(key) is None:
             cfg.raw.pop(key, None)
         else:

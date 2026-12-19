@@ -377,6 +377,7 @@ class Harness:
         self._narrated: list[str] = []               # what they wrote beside their code, shown in the chat (likewise)
         self._goal = ""                               # the running turn's message (what a correction is judged against)
         self._swteim = False                          # the running turn came as /goal <request> (jevh/goal.py)
+        self.step_limit: int | None = None            # every worker's step limit on this harness (a Blueprint team's)
         self._enhanced: str | None = None         # this turn's enhanced request (jevh/enhance.py), None: the user's words
 
     def _tool_env(self) -> dict[str, str]:
@@ -1363,6 +1364,10 @@ class Harness:
         swteim = goalmod.settings(self.cfg.raw) if task.parent is None and self._swteim else None
         if swteim:   # /goal: the lead worker gets the long-task step limit (its hand-offs keep their own)
             persona = replace(persona, max_steps=int(swteim["max_steps"]))
+        else:        # the Settings page's step limit (a Blueprint team's own, else every assistant's), over the persona's
+            cap = self.step_limit or (self.cfg.limits or {}).get("max_steps")
+            if cap:
+                persona = replace(persona, max_steps=int(cap))
         if "devices" in persona.tools and not self.devices_online():
             # no other computer is connected: the tool, its guide and its pointer would be noise in every prompt
             persona = replace(persona, tools=[t for t in persona.tools if t != "devices"])

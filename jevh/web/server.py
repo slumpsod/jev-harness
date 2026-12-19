@@ -169,11 +169,22 @@ class Hub:
             on_done=lambda bp_, run: self.publish("blueprint_done", {"bp": bp_["name"], "id": bp_["id"], "status": run["status"],
                                                                     "error": run.get("error") or "", "answer": (run.get("answer") or "")[:200]}))
 
+    def reload_limits(self) -> None:
+        """Settings > Limits was saved: the next team and calendar task use the new time limits (the dicts are shared
+        with the stores and runners, so they are changed in place)."""
+        self.blueprint_cfg.clear()
+        self.blueprint_cfg.update(bpmod.settings(self.cfg.raw))
+        self.calendar_cfg.clear()
+        self.calendar_cfg.update(calendar.settings(self.cfg.raw))
+        if hasattr(self.calendar_runner, "timeout"):
+            self.calendar_runner.timeout = float(self.calendar_cfg["timeout_minutes"]) * 60
+
     def _run_blueprint(self, bp: dict, request: str, cancel: threading.Event) -> dict:
         """Do one blueprint on a harness of its own: the whole team works in one fresh session (History lists it)."""
         def make(on_event):
             h = self._factory(on_event)
             h.devices = self.devices
+            h.step_limit = self.blueprint_cfg.get("max_steps") or None   # (Settings > Limits: a team worker's steps)
             return h
         def on_step(step):
             self.publish("blueprint_step", {"bp": bp["id"], **{k: step.get(k) for k in ("id", "title", "status")}})
@@ -1406,6 +1417,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
             except usersettings.SettingsError as e:
                 raise HTTPException(400, str(e)) from None
             hub.harness.reload_settings()
+            hub.reload_limits()
             if "model" in body:   # a model the harness starts itself: swap now (in the background), not on the next message
                 await asyncio.to_thread(usersettings.start_chosen, hub.cfg)
         finally:
@@ -1419,6 +1431,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         try:
             await asyncio.to_thread(usersettings.reset, hub.cfg)
             hub.harness.reload_settings()
+            hub.reload_limits()
             await asyncio.to_thread(usersettings.start_chosen, hub.cfg)
         finally:
             hub.busy.release()

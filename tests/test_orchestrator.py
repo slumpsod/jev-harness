@@ -657,3 +657,18 @@ def test_every_worker_is_pointed_at_the_harness_ideas_file_and_it_is_never_overw
     assert "ctx['folders']['ideas']" in first and str(ideas) in first
     cfg.raw["ideas_file"] = ""                                                # off
     assert "ideas" not in h._folders()
+
+
+def test_a_step_limit_from_settings_or_a_team_replaces_the_personas_own(cfg):
+    replies = [py("print(1)")] * 6 + [py("final('ok')")]
+    h, llms = harness(cfg, team_rules("daily_assistant"), {"daily_assistant": list(replies)})
+    cfg.limits["max_steps"] = 3                                     # Settings > Limits: Assistant steps
+    r = h.turn("count")
+    first = next(m["content"] for m in llms["daily_assistant"].seen[0] if m["role"] == "user")
+    assert "up to 3 steps" in first and "step limit (3)" in r.answer
+    cfg.limits.pop("max_steps")
+    h2, llms2 = harness(cfg, team_rules("daily_assistant"), {"daily_assistant": [py("final('ok')")]})
+    h2.step_limit = 7                                               # a Blueprint team's worker steps
+    h2.turn("count")
+    first = next(m["content"] for m in llms2["daily_assistant"].seen[0] if m["role"] == "user")
+    assert "up to 7 steps" in first

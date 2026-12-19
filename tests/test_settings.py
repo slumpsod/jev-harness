@@ -479,3 +479,32 @@ def test_the_chat_hotkey_is_saved_tidied_checked_and_can_be_turned_off(conf, tmp
             st.save_appearance(conf, {"orb_hotkey": bad})
     conf.raw["appearance"] = {"orb_hotkey": "Ctrl+Nope"}                                         # a hand-edited file
     assert st.appearance(conf)["orb_hotkey"] == "Alt+Win+J"
+
+
+# ---------------------------------------------------------------- limits (time and steps)
+
+def test_limits_are_saved_in_the_settings_file_and_used_without_a_restart(conf, tmp_path):
+    v = st.view(conf)["limits"]
+    assert v["team_minutes"] == 60 and v["team_steps"] is None and v["steps"] is None and v["code_minutes"] == 30
+    out = st.save(conf, {"limits": {"team_minutes": 240, "team_steps": 800, "steps": 500, "calendar_minutes": 90,
+                                    "code_minutes": 60}})
+    assert out["limits"] == {"team_minutes": 240, "team_steps": 800, "calendar_minutes": 90, "steps": 500, "code_minutes": 60}
+    assert conf.raw["blueprint"]["timeout_minutes"] == 240 and conf.raw["blueprint"]["max_steps"] == 800
+    assert conf.raw["calendar"]["timeout_minutes"] == 90
+    assert conf.limits["max_steps"] == 500 and conf.lim("repl_timeout") == 3600            # (the live config has them)
+    assert conf.raw["blueprint"]["check"] is True                                          # the rest of the section stays
+    saved = yaml.safe_load((tmp_path / "ws" / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert saved["blueprint"] == {"timeout_minutes": 240, "max_steps": 800}               # only what was chosen is written
+    assert load_config(conf.source).raw["blueprint"]["timeout_minutes"] == 240            # and a fresh start reads it
+    st.save(conf, {"limits": {"steps": None}})                                             # back to each assistant's own
+    assert st.view(conf)["limits"]["steps"] is None and "max_steps" not in conf.limits
+    assert st.view(conf)["limits"]["team_minutes"] == 240                                  # (the others are kept)
+
+
+@pytest.mark.parametrize("given, message", [({"team_minutes": None}, "choose a number"),
+                                            ({"team_minutes": 0}, "between"), ({"steps": "lots"}, "not a number"),
+                                            ({"bogus": 3}, "unknown limit")])
+def test_a_limit_that_cannot_be_used_is_refused_and_nothing_is_written(conf, tmp_path, given, message):
+    with pytest.raises(st.SettingsError, match=message):
+        st.save(conf, {"limits": given})
+    assert not (tmp_path / "ws" / SETTINGS_FILE).exists()

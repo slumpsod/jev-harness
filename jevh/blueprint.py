@@ -38,7 +38,7 @@ from typing import Any, Callable
 
 from . import standing, store
 
-DEFAULTS = {"timeout_minutes": 60, "keep_runs": 30, "max_blueprints": 60, "max_nodes": 30, "answer_cap": 6000,
+DEFAULTS = {"max_steps": None, "timeout_minutes": 60, "keep_runs": 30, "max_blueprints": 60, "max_nodes": 30, "answer_cap": 6000,
             "context_cap": 8000, "check": True, "check_retries": 1, "check_persona": None, "accept": False,
             "on_fail": "skip", "parallel": 1, "lead_persona": None, "lead_rounds": 3}
 NAME_CAP, DESC_CAP, TITLE_CAP = 80, 4000, 80

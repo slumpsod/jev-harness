@@ -166,3 +166,31 @@ def test_the_chat_hotkey_is_picked_by_pressing_it_and_says_whether_this_computer
         if shots:
             page.locator("#p-settings .card", has=cap).screenshot(path=os.path.join(shots, "hotkey-ok.png"))
     browse(flow)
+
+
+def test_the_limits_card_saves_a_teams_time_and_steps_and_shows_them_after_a_reload(dashboard, conf, browse):
+    def flow(page):
+        saved = conf.workspace / SETTINGS_FILE
+        posts = []
+        page.on("request", lambda r: posts.append(r.post_data) if r.method == "POST" and r.url.endswith("/api/config") else None)
+        page.goto(dashboard)
+        page.wait_for_selector(".hello")
+        page.click('.rail [data-page="settings"]')
+        page.wait_for_selector("select[data-limit=team_minutes]")
+        assert page.input_value("select[data-limit=team_minutes]") == "60"
+        assert page.input_value("select[data-limit=team_steps]") == "own"
+        assert "4 hours" in page.inner_text("select[data-limit=team_minutes]")
+        page.select_option("select[data-limit=team_minutes]", "240")
+        page.select_option("select[data-limit=team_steps]", "800")
+        page.click('[data-set-act="save"]')
+        page.wait_for_function("document.getElementById('set-msg').textContent.startsWith('Saved')")
+        import json
+        assert json.loads(posts[-1]) == {"limits": {"team_minutes": 240, "team_steps": 800}}  # only what changed is sent
+        assert yaml.safe_load(saved.read_text(encoding="utf-8"))["blueprint"] == {"timeout_minutes": 240, "max_steps": 800}
+        assert conf.raw["blueprint"]["timeout_minutes"] == 240                              # in force now
+        page.reload()
+        page.wait_for_selector(".hello")
+        page.click('.rail [data-page="settings"]')
+        page.wait_for_selector("select[data-limit=team_minutes]")
+        assert page.input_value("select[data-limit=team_minutes]") == "240" and page.input_value("select[data-limit=team_steps]") == "800"
+    browse(flow)
