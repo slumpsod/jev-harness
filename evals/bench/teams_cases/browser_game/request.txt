@@ -1,0 +1,30 @@
+Build a small Breakout game as ONE self-contained HTML file named breakout.html (inline CSS and JavaScript, no libraries, no network), saved in this project folder: {folder}
+It will be checked by an automated browser script that loads the file, presses keys and reads `window.__game`, so the state it exposes is part of the spec. Everything below is a requirement.
+
+Page: a <canvas id="game" width="640" height="480">, and three elements outside the canvas: <div id="score"> showing "Score: N", <div id="lives"> showing "Lives: N", and <div id="message"> (empty, or the message named below). The page must load with no console errors.
+
+window.__game is one object, always in sync with what is drawn:
+  state: "ready" | "playing" | "paused" | "over" | "won"
+  score (number), lives (number), speed (number, the ball's speed in pixels per second)
+  ball: {x, y, vx, vy, r}   centre position, velocity in pixels per second, r = 8
+  paddle: {x, y, w, h}      x is the left edge; w = 100, h = 12, y = 450
+  bricks: array of {x, y, w, h, alive}
+  step(dt): advances the whole simulation by dt seconds (dt is a number such as 0.016) and redraws.
+The game's own loop calls __game.step(dt) with the real elapsed time from requestAnimationFrame. If `window.__manual` is true when the page loads, the game must NOT run its own loop at all (the checker calls step itself).
+The checker may set ball, paddle and bricks fields directly (e.g. __game.ball.x = 100, or a brick's alive = false) and expects the game to use those values on the next step.
+
+Rules:
+ 1. Start: state "ready", score 0, lives 3, speed 300. 50 bricks (5 rows of 10) all alive, inside the canvas, in the top half. The paddle is centred horizontally. In "ready" the ball sits on the paddle (ball.x = the paddle's centre, ball.y = paddle.y - r), follows the paddle when it moves, and step() does not move it.
+ 2. Space (event.key " ") in "ready" starts play: state "playing" and the ball moves upward at `speed` (hypot(vx, vy) = speed, vy < 0).
+ 3. While ArrowLeft / ArrowRight is held (keydown until keyup) the paddle moves 400 pixels per second that way during step(); it stops when the key is released. It never leaves the canvas (0 <= x <= 640 - w).
+ 4. The ball bounces off the left, right and top walls (the component of its velocity pointing out of the canvas is reversed).
+ 5. The ball bounces off the paddle: when it comes down onto it, vy becomes negative and the speed stays equal to `speed`. Where it hits matters: offset = (ball.x - paddle centre) / (w / 2); vx = speed * 0.75 * offset, and vy is then set so the speed is `speed`.
+ 6. A ball that touches an alive brick makes it not alive, adds 10 to the score and reverses vy (one brick per step at most).
+ 7. #score and #lives always show the current "Score: N" and "Lives: N".
+ 8. When the ball falls below the bottom of the canvas (ball.y - r > 480) a life is lost: lives goes down by 1, the score is kept, and the state goes back to "ready" with the ball on the paddle. When the last life goes, the state is "over", and #message says "Game over".
+ 9. The key "r" restarts at any time: everything back as in rule 1, #message empty.
+10. The key "p" while "playing" pauses (state "paused", #message says "Paused", step() moves nothing); pressing "p" again resumes. In "over" or "won" Space does nothing.
+11. Every 5 bricks destroyed in total (5th, 10th, ...) the speed goes up by 10% (300, 330, 363 ...), and the ball's velocity keeps its direction but takes the new speed.
+12. When the last brick is destroyed the state is "won" and #message says "You win".
+
+Make it work and check it by running it (you may use a headless browser if one is installed); do not leave it half-built. Your answer should say where the file is.

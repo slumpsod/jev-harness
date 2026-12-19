@@ -1,0 +1,29 @@
+Build a small Snake game as ONE self-contained HTML file named snake.html (inline CSS and JavaScript, no libraries, no network), saved in this project folder: {folder}
+It will be checked by an automated browser script that loads the file, presses keys and reads `window.__game`, so the state it exposes is part of the spec. Everything below is a requirement.
+
+Page: a <canvas id="game" width="400" height="400"> (a 20 x 20 grid of 20-pixel cells), and three elements outside the canvas: <div id="score"> showing "Score: N", <div id="best"> showing "Best: N", and <div id="message"> (empty, or the message named below). The page must load with no console errors.
+
+window.__game is one object, always in sync with what is drawn:
+  state: "ready" | "playing" | "paused" | "over"
+  score, best (numbers)
+  dir: "up" | "down" | "left" | "right"   the direction the snake moves in
+  interval: seconds per move (a number)
+  snake: array of {x, y} grid cells (0-19), the head first
+  food: {x, y} a grid cell
+  step(dt): advances time by dt seconds and redraws. Time adds up: the snake makes one move each time `interval` seconds have built up (so step(0.45) with interval 0.15 makes 3 moves, and three step(0.05) calls make 1), and the leftover time carries on.
+The game's own loop calls __game.step(dt) with the real elapsed time from requestAnimationFrame. If `window.__manual` is true when the page loads, the game must NOT run its own loop at all (the checker calls step itself).
+The checker may set snake, food, dir and score directly and expects the game to use those values on the next step.
+
+Rules:
+ 1. Start: state "ready", score 0, best 0, dir "right", interval 0.15, a snake of 3 cells with its head at (10, 10) and the body at (9, 10) and (8, 10), and a food on a cell inside the grid that is not on the snake. In "ready" step() moves nothing.
+ 2. In "ready", Space or any arrow key starts play (state "playing"); an arrow key also sets dir, unless that would reverse the snake (rule 4).
+ 3. Each move puts a new head one cell ahead in `dir` and drops the tail cell (the length stays the same), unless the snake eats.
+ 4. The arrow keys (event.key "ArrowUp" etc.) turn the snake. A key that would reverse the direction the snake last moved in (e.g. left while moving right) is ignored.
+ 5. When the new head is on the food, the snake grows by one (the tail is kept), the score goes up by 10, and a new food appears on a random cell inside the grid that is not on the snake.
+ 6. When the new head would be outside the grid, or on a cell of the snake's body, the game is over: state "over", #message says "Game over". (The cell the tail is leaving this move may be entered.) The snake stays as it was.
+ 7. #score and #best always show "Score: N" and "Best: N". best is the highest score so far this page load, and goes up at once when the score passes it.
+ 8. Every 5 foods eaten in total (5th, 10th, ...) the interval is multiplied by 0.9.
+ 9. "p" while "playing" pauses (state "paused", #message says "Paused", step() moves nothing); "p" again resumes. In "over" Space and arrow keys do nothing.
+10. "r" restarts at any time as in rule 1 (score 0, interval back to 0.15, #message empty), but best is kept.
+
+Make it work and check it by running it (you may use a headless browser if one is installed); do not leave it half-built. Your answer should say where the file is.

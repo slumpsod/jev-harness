@@ -1,0 +1,16 @@
+The file readings.csv in this project folder ({folder}) holds about 750 sensor readings (columns sensor_id, site, ts, value, unit, flag; ts looks like 2025-06-09T14:30). Work through the 12 steps below IN ORDER, each on the rows the step before it left, and write the final number, and nothing else (like 18.123, three decimals), into a file called result.txt in the same folder.
+
+ 1. Strip leading and trailing spaces from every field, and lowercase the site, unit and flag fields.
+ 2. Drop every row whose value is not a number (empty, "NaN", "--", "err").
+ 3. Convert the rows whose unit is "f" (Fahrenheit) to Celsius with (value - 32) * 5 / 9, and set their unit to "c". (All values are Celsius from here on.)
+ 4. Drop every row whose flag is "bad".
+ 5. Several rows share a (sensor_id, ts) pair: keep only the FIRST of each pair in file order and drop the later ones.
+ 6. Keep only the rows whose hour (the HH in ts) is from 06 to 21 inclusive.
+ 7. Work out each sensor's mean value over the rows left; keep only the rows of sensors whose mean is 15 or more.
+ 8. For each remaining sensor, work out the mean and the population standard deviation of its values (over the rows left after step 7); drop the rows whose value is more than 2 standard deviations from their sensor's mean (exactly 2 stays).
+ 9. Count the rows per site; drop all rows of sites with fewer than 20 rows.
+10. For each remaining site, take each of its sensors' highest value (over the rows left) and add those up: that is the site's score.
+11. Find the site with the highest score (a tie goes to the name that comes first alphabetically) and keep only that site's rows.
+12. The final number is the mean value of those rows, rounded to 3 decimals. Write it to result.txt.
+
+Make sure the number is right: check each step's row count makes sense and keep any intermediate file in the project folder. Your answer should say the number.

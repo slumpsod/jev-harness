@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Snake</title>
+<style>body{background:#111;color:#eee;font-family:sans-serif;text-align:center}canvas{background:#000;border:1px solid #555}</style></head>
+<body>
+<div id="score">Score: 0</div><div id="best">Best: 0</div><div id="message"></div>
+<canvas id="game" width="400" height="400"></canvas>
+<script>
+(function () {
+  var N = 20, C = 20, BASE = 0.15;
+  var ctx = document.getElementById('game').getContext('2d');
+  var g = window.__game = { state: 'ready', score: 0, best: 0, dir: 'right', interval: BASE, snake: [], food: { x: 0, y: 0 }, eaten: 0, acc: 0, last: 'right' };
+  var V = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  var OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  function place() {
+    var free = [];
+    for (var x = 0; x < N; x++) for (var y = 0; y < N; y++)
+      if (!g.snake.some(function (s) { return s.x === x && s.y === y; })) free.push({ x: x, y: y });
+    g.food = free.length ? free[Math.floor(Math.random() * free.length)] : { x: -1, y: -1 };
+  }
+  function hud() {
+    if (g.score > g.best) g.best = g.score;
+    document.getElementById('score').textContent = 'Score: ' + g.score;
+    document.getElementById('best').textContent = 'Best: ' + g.best;
+    document.getElementById('message').textContent = g.state === 'over' ? 'Game over' : g.state === 'paused' ? 'Paused' : '';
+  }
+  function setup() {
+    g.state = 'ready'; g.score = 0; g.dir = 'right'; g.last = 'right'; g.interval = BASE; g.eaten = 0; g.acc = 0;
+    g.snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+    place(); hud(); draw();
+  }
+  function move() {
+    var v = V[g.dir], h = g.snake[0], nh = { x: h.x + v[0], y: h.y + v[1] };
+    var eat = nh.x === g.food.x && nh.y === g.food.y;
+    var body = g.snake.slice(0, eat ? g.snake.length : g.snake.length - 1);
+    if (nh.x < 0 || nh.y < 0 || nh.x >= N || nh.y >= N || body.some(function (s) { return s.x === nh.x && s.y === nh.y; })) {
+      g.state = 'over'; return;
+    }
+    g.snake.unshift(nh);
+    g.last = g.dir;
+    if (eat) {
+      g.score += 10; g.eaten++;
+      if (g.eaten % 5 === 0) g.interval *= 0.9;
+      place();
+    } else g.snake.pop();
+  }
+  g.step = function (dt) {
+    if (g.state === 'playing') {
+      g.acc += dt;
+      while (g.state === 'playing' && g.acc >= g.interval - 1e-9) { g.acc -= g.interval; move(); }
+    }
+    hud(); draw();
+  };
+  function draw() {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 400, 400);
+    ctx.fillStyle = '#e44'; ctx.fillRect(g.food.x * C, g.food.y * C, C, C);
+    ctx.fillStyle = '#4e4'; g.snake.forEach(function (s) { ctx.fillRect(s.x * C, s.y * C, C - 1, C - 1); });
+  }
+  window.addEventListener('keydown', function (e) {
+    var k = e.key, d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[k];
+    if (k === 'r' || k === 'R') { setup(); return; }
+    if (k === 'p' || k === 'P') {
+      if (g.state === 'playing') g.state = 'paused'; else if (g.state === 'paused') g.state = 'playing';
+      hud(); return;
+    }
+    if (g.state === 'ready' && (k === ' ' || d)) { g.state = 'playing'; }
+    if (d && (g.state === 'playing') && d !== OPP[g.last]) g.dir = d;
+    if (k === ' ' || d) e.preventDefault();
+    hud();
+  });
+  setup();
+  if (!window.__manual) {
+    var last = null;
+    (function loop(t) { if (last !== null) g.step(Math.min(0.1, (t - last) / 1000)); last = t; requestAnimationFrame(loop); })(performance.now());
+  }
+})();
+</script></body></html>

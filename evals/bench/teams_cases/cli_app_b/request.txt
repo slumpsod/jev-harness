@@ -1,0 +1,32 @@
+Build a small command-line to-do tracker in Python 3 (standard library only), as a package called `todo` inside this project folder: {folder}
+It has exactly these four modules, with exactly this interface. Everything below is a requirement.
+
+todo/parser.py
+ 1. parse_line(line) reads one line of an import file: `title;priority` plus optional `;due` and `;tags` (so 2 to 4 fields separated by semicolons, each stripped of spaces). A blank line, or one whose first non-space character is `#`, gives None. Otherwise it returns {"title": str, "priority": int, "due": str or None, "tags": list of str}. Priority is a whole number from 1 (most urgent) to 5. Due is empty (None) or a real calendar date written YYYY-MM-DD. Tags are comma-separated, lowercased, without duplicates, sorted.
+ 2. It raises ValueError for: a wrong number of fields, an empty title, a priority that is not a whole number from 1 to 5, a due date that is not a real YYYY-MM-DD date (2025-02-30 and 2025-1-5 are both bad).
+
+todo/store.py
+ 3. class Store(path): loads the JSON file at `path` if it exists (missing means empty; a file that cannot be read as the store's own format raises ValueError). It saves after every change.
+ 4. A task is a dict {"id", "title", "priority", "due", "tags", "done"}. Store.add(title, priority=3, due=None, tags=None) -> the task. Ids are 1, 2, 3... and an id is never reused, even after its task is deleted (even after the store is reloaded from its file). ValueError for an empty title, a priority that is not an int from 1 to 5, or a bad due date; tags are cleaned as in 1 (lowercase, no duplicates, sorted).
+ 5. Store.done(id) -> the task, marked done (marking one that is already done is fine). Store.delete(id) -> the task removed. KeyError for an unknown id. Store.get(id) -> the task or None.
+ 6. Store.edit(id, **fields) changes any of title, priority, due, tags (same checks as add; due=None clears it) and returns the task; ValueError for any other field name or a bad value, and then nothing is changed. KeyError for an unknown id.
+ 7. Store.items(include_done=False) -> task copies (changing them never changes the store), sorted by priority ascending, then tasks with a due date before those without, earlier due first, then id. Done tasks are left out unless include_done.
+ 8. Store.import_lines(lines) -> (added, errors) like parsing each line and adding it; blank and comment lines are skipped, a bad line does not stop the rest; errors is a list of (1-based line number counting skipped lines, message).
+
+todo/report.py (these take a list of task dicts)
+ 9. overdue(items, today) -> the open tasks whose due date is before `today` (a YYYY-MM-DD string; a task due today is not overdue), earliest due first, then id.
+10. summary(items) -> {"open": n, "done": n, "by_priority": {priority: number of open tasks}} with by_priority keys in ascending order.
+11. by_tag(items) -> {tag: number of open tasks with that tag}, keys in alphabetical order.
+12. format_list(items) -> one line per task joined by "\n" (no trailing newline): "[ ] 3 P2 Buy milk (due 2025-01-02) #home #shop" where "[x]" marks a done task, the "(due ...)" part is left out with no due date, and each tag follows as " #tag". With no items: "(nothing to do)".
+
+todo/cli.py
+13. main(argv=None) -> int exit code (it never raises SystemExit; it returns), and `python -m todo.cli ...` runs it and exits with that code. A global option `--db PATH` goes before the command (default "todo.json"). Commands:
+    add TITLE [--priority N] [--due D] [--tag T ...]   (--tag may repeat) prints "Added #ID: TITLE"
+    done ID                                            prints "Done #ID"
+    list [--all] [--tag T]                             prints format_list of the items (--all includes done ones; --tag keeps tasks with that tag, ignoring case)
+    overdue --today D                                  prints format_list of the overdue open tasks, or "(nothing overdue)"
+    summary                                            prints "Open: N", "Done: N", and "By priority: P1=2, P3=1" (open tasks, ascending, or "none")
+    import FILE                                        prints "Imported N tasks", then one "line L: message" per bad line; exit code 1 if there were any
+    Any error (a ValueError or KeyError from the store, an unreadable file, bad arguments, an unknown command) prints "error: <message>" to stderr and returns 2. Success returns 0.
+
+Make it work and check it by running it; do not leave it half-built. Your answer should say where the files are.
