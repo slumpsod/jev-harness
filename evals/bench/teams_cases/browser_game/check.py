@@ -19,7 +19,7 @@ class Ctx:
 
     def page(self):
         pg = self.browser.new_page(viewport={"width": 900, "height": 700})
-        pg.set_default_timeout(3000)
+        pg.set_default_timeout(1500)
         pg.on("console", lambda m: self.errors.append(m.text) if m.type == "error" else None)
         pg.on("pageerror", lambda e: self.errors.append(str(e)))
         pg.add_init_script("window.__manual = true")

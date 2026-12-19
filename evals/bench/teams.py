@@ -29,6 +29,21 @@ splits into parts needing different attention, and to NOT win on a strictly sequ
                 The CONTROL: each step needs the one before, so a team should NOT beat one assistant here (if it does, suspect
                 the measure; if it loses badly, the hand-offs cost something).
 
+THE BUILD SET (--set build, the default; default --minutes 30). The core and hard sets were both done perfectly by one assistant on the first live runs (every task a
+checkable, well-specified job in one domain, finished in 1-5 minutes), so they cannot separate the arms. These are REAL BUILDS like Jed's own team run ("Game
+Development Team": a director, art, gameplay, UI, QA; "done means ready for Steam"), broad multi-skill deliverables with many parts that must fit together:
+  game_build  a 2D side-scrolling action game (title screen, 3 levels with an enemy type each and a boss, HUD, pause, game over/victory, sound toggle, settings
+              menu) with its own PNG art drawn by code, a README, a store page with 3 screenshots of the running game and a 616x353 capsule, and a release zip: 28
+              numbered requirements, scored by 32 checks (files, image sizes and transparency, the game driven through window.__game with a headless Chromium, the art
+              it requests, screenshots that are real and different, the zip unpacked and run). Team: Spec -> [Art, Gameplay, UI and Store] -> Integrator; lead arm:
+              a Director over the same five.
+  site_build  a 6-page small-business site (shared nav and footer identical on every page, a pricing table built from a given prices.json that must follow the file,
+              a validated contact form, CSS variables, links that resolve, no sideways scroll at 375 px, alt text, no console errors): 17 requirements, 27 checks, the
+              site served by a local web server. Team: Spec (shared CSS and nav) -> [Pages A, Pages B] -> Integrator.
+Each has a `_b` variant (another theme and another set of keys and HUD wording for the game; another business, currency and plans for the site). Score = the fraction
+of checks passed (partial credit). Needs Playwright + Chromium and Pillow. Never run live yet: the reference game and site (teams_cases/game_build/, site_build/) score
+1.0 and an empty folder 0 offline, which only proves the scorers.
+
 THE HARD SET (--set hard, the default; written after the first live run showed one assistant (Qwen4-35B-A3B) scoring 1.00 on all four tasks above in 0.7-5 minutes,
 so those are now the `core` set: a regression and cost check). These are big enough to overflow one worker's attention or context, not trickier wording. The aim is
 a single assistant that fails 30-70% within --minutes 20 (the default is now 20); NONE of this has been run live, the bands are guesses:
@@ -225,8 +240,8 @@ def _briefs(*pairs: tuple[str, str]) -> list[tuple[str, str]]:
     return list(pairs)
 
 
-def _task_text(d: str, **fmt) -> str:
-    return (CASES / d / "request.txt").read_text(encoding="utf-8").replace("{folder}", fmt["folder"]).strip() + "\n\n" + STAY
+def _task_text(d: str, name: str = "request.txt", **fmt) -> str:
+    return (CASES / d / name).read_text(encoding="utf-8").replace("{folder}", fmt["folder"]).strip() + "\n\n" + STAY
 
 
 def _cli_team(pkg: str, parts: tuple[str, str], extra: str) -> dict:
@@ -464,12 +479,88 @@ TASKS.update({
 CORE_TASKS = ("cli_app", "browser_game", "seeded_bugs", "chain_control")
 HARD_TASKS = ("big_app", "fanout_facts", "cross_bugs", "contradictions")
 
+
+# ---------------------------------------------------------------- the BUILD set: real builds like Jed's own team runs (written after the hard set also scored
+# 1.00 for one assistant: a well-specified, checkable job in one domain cannot separate the arms; a broad, multi-skill deliverable can)
+def _score_build(task: dict, project: Path, sessions: Path) -> dict:
+    root = locate(project, sessions, task["marker"]) or project
+    chk = _load("teams_build_check_" + task["dir"], CASES / task["dir"] / "check.py")
+    r = chk.score(root, task["flavor"])
+    shown = ", ".join(r["failed"]) if r["failed"] else ""
+    return {"gate": r["gate"], "score": r["score"], "detail": f"{len(r['passed'])}/{r['total']} checks" + (f"; failing: {shown[:400]}" if shown else "")
+            + ("" if r["gate"] else f" ({task['marker']} was not made)")}
+
+
+def _setup_site(task: dict, folder: Path) -> None:
+    gen = _load("teams_site_gen", CASES / "site_build" / "gen.py")
+    gen.write_given(folder, task["flavor"])
+
+
+def _fill_site(task: dict, text: str) -> str:
+    gen = _load("teams_site_gen", CASES / "site_build" / "gen.py")
+    return gen.fill(text, task["flavor"], "")
+
+
+def _game_team() -> dict:
+    return {"workers": _briefs(
+        ("Spec", "Spec. Read the request and write SPEC.md in the project folder: the game's concept (a theme, a title, an art style), the exact window.__game fields and every rule "
+                 "of the request with its numbers and keys, the file layout, the list of art files with their sizes and the palette every picture uses, the shared constants (level "
+                 "width, ground height, sprite size, the colour of each enemy), and how the store page, the screenshots and the zip will be made. Decide the names and numbers the "
+                 "others need so that they do not have to ask. Write no code."),
+        ("Art", "Art. Following SPEC.md, make all eight PNG files in art/ with a Python script you keep (tools/make_art.py) using Pillow: three backgrounds of at least 640 x 360 "
+                "(layered sky, far shapes, ground, texture: not flat), and the hero, three enemies and the boss as sprites with a transparent background and an outline, in one "
+                "consistent hand drawn style. Open the files and look at them (sizes, transparency, colours) before you say you are done."),
+        ("Gameplay", "Gameplay. Following SPEC.md, write the game itself in game/index.html: the canvas, window.__game with every field of the request, step(dt) (substeps for big dt), "
+                     "the __manual rule, the keys, movement, jump, attack, enemy contact and invulnerability, levels with the right enemies, the boss, victory, game over, restart, pause, "
+                     "sound flag, settings and difficulty. Leave drawing and the HUD to the UI worker (put clearly marked empty functions). Test it with a headless browser."),
+        ("UI and Store", "UI and store. In game/index.html (the logic is already in it) add the page: the <div id=\"hud\"> text, the canvas drawing with the art loaded from ../art/ with Image "
+                         "objects (the right background per level, hero, enemies, boss), and every screen (title, settings, paused, game over, victory). Then write README.md and the "
+                         "store page store/index.html (a title, a description of at least 80 words, the capsule and the three screenshots as <img> with alt text; the pictures themselves "
+                         "are made later)."),
+        ("Integrator", "Integrator: make it shippable. Play the game with a headless browser (Playwright, window.__manual = true, step(dt)) and check every numbered rule of the request, "
+                       "fixing what fails in whichever file it is. Then take store/shot_1.png, shot_2.png and shot_3.png of the running game (different moments), make store/capsule.png "
+                       "at exactly 616 x 353 with Pillow, build the release zip in dist/, unpack it into a temporary folder and run the game from there. Finish only when every "
+                       "numbered requirement holds."))}
+
+
+def _site_team() -> dict:
+    return {"workers": _briefs(
+        ("Spec", "Spec. Read the request and write SPEC.md in the project folder, and make the shared parts: site/css/style.css (the palette as CSS variables on :root, layout, the "
+                 "mobile rules, the table and form styles) and the exact markup of the <header><nav> and the <footer> (put them in SPEC.md ready to copy, with the aria-current rule), "
+                 "plus the page outlines, the image list and the names of the scripts. Decide everything the page writers must share."),
+        ("Pages A", "Pages A. Write site/index.html, site/about.html and site/services.html from SPEC.md, using exactly the shared header, nav and footer markup and the shared stylesheet, "
+                    "with real written text for the business (not lorem ipsum), the call to action on the home page and the service headings on the services page."),
+        ("Pages B", "Pages B. Write site/pricing.html (the table built by JavaScript from prices.json: site/js/pricing.js), site/gallery.html (at least four pictures you draw with Pillow or "
+                    "as SVG in site/img/, with alt text) and site/contact.html (the form with labels and the JavaScript validation in site/js/) from SPEC.md, using exactly the shared "
+                    "header, nav and footer markup and the shared stylesheet."),
+        ("Integrator", "Integrator. Serve site/ with a local web server and check every numbered requirement with a headless browser (Playwright): each page loads with no console errors, "
+                       "the nav and footer markup are identical (apart from aria-current), all links and images resolve, every image has alt text, the pricing table follows prices.json "
+                       "(change the file and reload), the form validates and thanks, and no page scrolls sideways at 375 px. Fix what fails in whichever file it is."))}
+
+
+_LEAD_DIRECTOR = ("Director", "You are the director of this team. Break the request into briefs for your workers in a sensible order, give each worker what it needs from the others (the shared "
+                  "decisions, the file names, the numbers), read what they made, and send a worker back with a precise note when something does not meet the request. You decide when "
+                  "it is shippable: every numbered requirement of the request holds and has been checked by running it. Do not stop at a good demo: ship it.")
+TASKS.update({
+    "game_build": {"dir": "game_build", "split": "main", "score": _score_build, "marker": "game/index.html", "flavor": "a", "team": _game_team(), "shape": "spec>(a,b,c)>int",
+                   "lead": _LEAD_DIRECTOR, "build": True},
+    "game_build_b": {"dir": "game_build", "split": "held", "score": _score_build, "marker": "game/index.html", "flavor": "b", "request_file": "request_b.txt", "team": _game_team(),
+                     "shape": "spec>(a,b,c)>int", "lead": _LEAD_DIRECTOR, "build": True},
+    "site_build": {"dir": "site_build", "split": "main", "score": _score_build, "marker": "site/index.html", "flavor": "a", "setup_fn": _setup_site, "fmt": _fill_site, "team": _site_team(),
+                   "shape": "spec>(a,b)>int", "lead": _LEAD_DIRECTOR, "build": True},
+    "site_build_b": {"dir": "site_build", "split": "held", "score": _score_build, "marker": "site/index.html", "flavor": "b", "setup_fn": _setup_site, "fmt": _fill_site, "team": _site_team(),
+                     "shape": "spec>(a,b)>int", "lead": _LEAD_DIRECTOR, "build": True},
+})
+BUILD_TASKS = ("game_build", "site_build")
+for _n in ("game_build", "game_build_b", "site_build", "site_build_b"):
+    TASKS[_n]["needs_browser"] = True
+
 ARMS = ("single", "pipeline", "pipeline_read", "lead")
 
 
 def request_for(name: str, folder: Path) -> str:
     t = TASKS[name]
-    text = (t["request"].replace("{folder}", str(folder)) + "\n\n" + STAY) if "request" in t else _task_text(t["dir"], folder=str(folder))
+    text = (t["request"].replace("{folder}", str(folder)) + "\n\n" + STAY) if "request" in t else _task_text(t["dir"], t.get("request_file", "request.txt"), folder=str(folder))
     return t["fmt"](t, text) if "fmt" in t else text
 
 
@@ -498,10 +589,10 @@ def build_arm(name: str, arm: str) -> tuple[list[dict], list[dict], dict]:
     ws = workers_of(name)
     nodes = [_agent(f"w{i}", title, desc, x=230 * i) for i, (title, desc) in enumerate(ws)]
     if arm == "lead":
-        nodes.append({**_agent("lead", "Lead", "You lead this team. Break the request into briefs for your workers, in a sensible order, give "
-                               "each worker what it needs from the others, read what they made, and send a worker back with a precise note if "
-                               "its part does not meet the request. Finish only when the whole request is met and works.", x=230 * len(ws)),
-                      "lead": True})
+        title, desc = t.get("lead") or ("Lead", "You lead this team. Break the request into briefs for your workers, in a sensible order, give "
+                                       "each worker what it needs from the others, read what they made, and send a worker back with a precise note if "
+                                       "its part does not meet the request. Finish only when the whole request is met and works.")
+        nodes.append({**_agent("lead", title, desc, x=230 * len(ws)), "lead": True})
         return nodes, [{"from": n["id"], "to": "lead"} for n in nodes[:-1]], {}
     if t["shape"] == "spec>(a,b)>int":      # Spec -> [A, B] -> Integrator
         edges = [{"from": "w0", "to": "w1"}, {"from": "w0", "to": "w2"}, {"from": "w1", "to": "w3"}, {"from": "w2", "to": "w3"}]
@@ -608,14 +699,14 @@ def summarize(rows: list[dict], repeat: int, holdout: bool, minutes: float | Non
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--config")
-    ap.add_argument("--set", dest="which", choices=["hard", "core", "all"], default="hard",
-                    help="which tasks when --tasks is not given: hard (big_app, fanout_facts, cross_bugs, contradictions: the ones a single assistant "
+    ap.add_argument("--set", dest="which", choices=["build", "hard", "core", "all"], default="build",
+                    help="which tasks when --tasks is not given: build (game_build, site_build: real multi-skill builds like Jed's own team runs; the default), hard (big_app, fanout_facts, cross_bugs, contradictions: the ones a single assistant "
                          "can fail), core (cli_app, browser_game, seeded_bugs, chain_control: a single assistant did all four perfectly in 1-5 minutes; "
                          "keep them as the regression and cost set) or all")
     ap.add_argument("--tasks", default="", help="comma list of task names (e.g. big_app,cross_bugs,cli_app); with --holdout their _b variants are used")
     ap.add_argument("--arms", default=",".join(ARMS), help=f"comma list of {', '.join(ARMS)}")
     ap.add_argument("--repeat", type=int, default=2)
-    ap.add_argument("--minutes", type=float, default=20, help="the team's time limit per run, the same for every arm")
+    ap.add_argument("--minutes", type=float, default=None, help="the team's time limit per run, the same for every arm (default 30 for the build set, 20 otherwise)")
     ap.add_argument("--holdout", action="store_true", help="the held-out variants (cli_app_b, browser_game_b, seeded_bugs_b, chain_control_b)")
     ap.add_argument("--offline", action="store_true", help="re-sweep the saved raw results")
     ap.add_argument("--no-preflight", action="store_true", help="skip the check that the model answers before the run")
@@ -623,10 +714,10 @@ def parse_args(argv=None):
     return ap.parse_args(argv)
 
 
-def pick_tasks(spec: str, holdout: bool, which: str = "hard") -> list[str]:
-    base = list(CORE_TASKS + HARD_TASKS)
+def pick_tasks(spec: str, holdout: bool, which: str = "build") -> list[str]:
+    base = list(CORE_TASKS + HARD_TASKS + BUILD_TASKS)
     want = [x.strip().removesuffix("_b") for x in spec.split(",") if x.strip()] or \
-        list({"hard": HARD_TASKS, "core": CORE_TASKS, "all": CORE_TASKS + HARD_TASKS}[which])
+        list({"build": BUILD_TASKS, "hard": HARD_TASKS, "core": CORE_TASKS, "all": CORE_TASKS + HARD_TASKS + BUILD_TASKS}[which])
     bad = [w for w in want if w not in base]
     if bad:
         raise SystemExit(f"unknown task(s) {bad}: {', '.join(base)}")
@@ -635,6 +726,8 @@ def pick_tasks(spec: str, holdout: bool, which: str = "hard") -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     a = parse_args(argv)
+    if a.minutes is None:
+        a.minutes = 30.0 if a.which in ("build", "all") else 20.0
     out = _out.Out.of(a)
     if a.offline:
         src = out.read(RAW)
