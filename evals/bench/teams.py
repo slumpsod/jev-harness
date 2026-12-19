@@ -663,6 +663,73 @@ FRONTIER_TASKS = ("studio_build", "platform_build")
 for _n in ("studio_build", "studio_build_b", "platform_build", "platform_build_b"):
     TASKS[_n]["needs_browser"] = True
 
+# ---------------------------------------------------------------- the OPEN set: requests the way people write them (written after one assistant scored 0.95-0.96 on the
+# frontier set's 78-87 numbered requirements in 12-15 minutes: given every requirement spelled out, one assistant builds nearly all of it). Nothing is
+# numbered: what counts is judgement (design, polish, testing by playing). The score here is only that it opens and runs; the work is judged blind,
+# side by side, by evals/bench/teams_judge.py.
+def _score_open(task: dict, project: Path, sessions: Path) -> dict:
+    root = locate(project, sessions, task["marker"]) or project
+    page = root / task["marker"]
+    if not page.is_file():
+        return {"gate": False, "score": 0.0, "detail": f"{task['marker']} was not made"}
+    from playwright.sync_api import sync_playwright
+    errs: list[str] = []
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        try:
+            pg = b.new_page(viewport={"width": 1280, "height": 760})
+            pg.on("pageerror", lambda e: errs.append(str(e)[:120]))
+            pg.goto(page.as_uri())
+            pg.wait_for_timeout(1500)
+            st0 = pg.evaluate("window.__game && window.__game.state")
+            pg.keyboard.press("Enter")
+            pg.wait_for_timeout(800)
+            st1 = pg.evaluate("window.__game && window.__game.state")
+        finally:
+            b.close()
+    ok = bool(st0) and not errs
+    return {"gate": True, "score": 1.0 if ok else 0.5,
+            "detail": f"opens (state {st0!r} -> {st1!r} after Enter)" + (f"; page errors: {errs[:3]}" if errs else "") + "; judged blind by teams_judge.py"}
+
+
+def _open_game_team() -> dict:
+    return {"workers": _briefs(
+        ("Designer", "Game designer and art director. Read the request and write SPEC.md in the project folder: the concept, title and story; the core loop and what makes it fun "
+                     "(the moves, how hits and getting hit feel: hit-stop, knockback, screen shake, particles, sounds); each level's idea, layout and enemies and how the difficulty "
+                     "rises; the boss's pattern; every screen; the art direction (style, a palette of hex colours, sizes of every sprite and background, the list of art files); the "
+                     "file layout; the shared names and constants (window.__game fields, sprite sizes, ground height, speeds) so the makers never have to ask. Write no code."),
+        ("Art", "Artist. Following SPEC.md, make every picture in art/ with a Python script you keep (tools/make_art.py, Pillow): layered backgrounds with depth and texture, and "
+                "the hero, the enemies and the boss as sprites (with animation frames where SPEC.md asks) on a transparent background, in one consistent style and the SPEC.md "
+                "palette. Look at your pictures with look_at() and redraw any that look crude, flat or off-style before you finish."),
+        ("Gameplay", "Gameplay programmer. Following SPEC.md, write the game in game/index.html: the loop, window.__game, controls that feel tight (acceleration, coyote time, jump "
+                     "buffering), combat and its feedback, enemies' behaviours, the levels, the boss, the difficulty curve, and the game flow between screens. Load the art from "
+                     "../art/ by the SPEC.md names. Test it in a headless browser."),
+        ("UI and Store", "UI, sound and store. In game/index.html add the HUD, every screen (title, settings, pause, game over, victory) styled to the SPEC.md art direction, and the "
+                         "sound effects (WebAudio, made in code). Then write README.md and the store page store/index.html (the pitch, the features, the capsule and screenshots)."),
+        ("Integrator", "Integrator. Make the parts one working game: play it from the title to the victory screen in a headless browser and fix whatever is broken in any file. Then "
+                       "take store/shot_1.png to shot_3.png of the running game at good moments, make store/capsule.png at exactly 616 x 353, and build the release zip in dist/ "
+                       "(unpack it into a temporary folder and run the game from there)."),
+        ("Playtester", "Playtester. Play the game like a player would, in a headless browser: take screenshots at the title, in each level, in a fight, at the boss and at the end, "
+                       "and look at them with look_at(). Write PLAYTEST.md: the ten most important problems, worst first, each concrete (what you did, what you saw, what it "
+                       "should be): bugs, controls that feel bad, things that look crude or unreadable, difficulty spikes, missing feedback. Change no game files."),
+        ("Polisher", "Polisher. Fix the problems in PLAYTEST.md, worst first, in whichever file they are; after each fix play it again to see it worked. Then take fresh store "
+                     "screenshots and rebuild the zip if anything visible changed. Finish when it is something you would be proud to put on Steam."))}
+
+
+_LEAD_CREATIVE = ("Director", "You are the creative director of this team and you own the quality of the release. Break the request into briefs for your workers in a sensible "
+                  "order, give each worker what it needs from the others (the shared decisions, the file names, the numbers), look at what they made (play it, take screenshots, "
+                  "look_at() them), and send a worker back with a precise note when something is broken, crude or not fun. Use the Playtester before you ship. Do not stop at "
+                  "a working demo: ship something a player would pay for.")
+TASKS.update({
+    "open_game": {"dir": "open_game", "split": "main", "score": _score_open, "marker": "game/index.html", "team": _open_game_team(),
+                  "edges": [("w0", "w1"), ("w0", "w2"), ("w0", "w3"), ("w1", "w4"), ("w2", "w4"), ("w3", "w4"), ("w4", "w5"), ("w5", "w6")],
+                  "lead": _LEAD_CREATIVE, "build": True, "open": True, "needs_browser": True},
+    "open_game_b": {"dir": "open_game", "split": "held", "score": _score_open, "marker": "game/index.html", "request_file": "request_b.txt", "team": _open_game_team(),
+                    "edges": [("w0", "w1"), ("w0", "w2"), ("w0", "w3"), ("w1", "w4"), ("w2", "w4"), ("w3", "w4"), ("w4", "w5"), ("w5", "w6")],
+                    "lead": _LEAD_CREATIVE, "build": True, "open": True, "needs_browser": True},
+})
+OPEN_TASKS = ("open_game",)
+
 ARMS = ("single", "pipeline", "pipeline_read", "lead")
 
 
@@ -702,7 +769,9 @@ def build_arm(name: str, arm: str) -> tuple[list[dict], list[dict], dict]:
                                        "its part does not meet the request. Finish only when the whole request is met and works.")
         nodes.append({**_agent("lead", title, desc, x=230 * len(ws)), "lead": True})
         return nodes, [{"from": n["id"], "to": "lead"} for n in nodes[:-1]], {}
-    if t["shape"] == "spec>(a,b)>int":      # Spec -> [A, B] -> Integrator
+    if t.get("edges"):                       # the task's own wiring
+        edges = [{"from": x, "to": y} for x, y in t["edges"]]
+    elif t["shape"] == "spec>(a,b)>int":      # Spec -> [A, B] -> Integrator
         edges = [{"from": "w0", "to": "w1"}, {"from": "w0", "to": "w2"}, {"from": "w1", "to": "w3"}, {"from": "w2", "to": "w3"}]
     elif t["shape"] == "spec>(a,b,c)>int":   # Spec -> [A, B, C] -> Integrator
         edges = [{"from": "w0", "to": f"w{i}"} for i in (1, 2, 3)] + [{"from": f"w{i}", "to": "w4"} for i in (1, 2, 3)]
@@ -828,7 +897,7 @@ def summarize(rows: list[dict], repeat: int, holdout: bool, minutes: float | Non
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--config")
-    ap.add_argument("--set", dest="which", choices=["build", "hard", "core", "frontier", "all"], default="build",
+    ap.add_argument("--set", dest="which", choices=["build", "hard", "core", "frontier", "open", "all"], default="build",
                     help="which tasks when --tasks is not given: frontier (studio_build, platform_build: broad jobs with 80-90 separately checked parts, a strong human team's day; default 45 minutes), build (game_build, site_build: real multi-skill builds like Jed's own team runs; the default), hard (big_app, fanout_facts, cross_bugs, contradictions: the ones a single assistant "
                          "can fail), core (cli_app, browser_game, seeded_bugs, chain_control: a single assistant did all four perfectly in 1-5 minutes; "
                          "keep them as the regression and cost set) or all")
@@ -846,9 +915,9 @@ def parse_args(argv=None):
 
 
 def pick_tasks(spec: str, holdout: bool, which: str = "build") -> list[str]:
-    base = list(CORE_TASKS + HARD_TASKS + BUILD_TASKS + FRONTIER_TASKS)
+    base = list(CORE_TASKS + HARD_TASKS + BUILD_TASKS + FRONTIER_TASKS + OPEN_TASKS)
     want = [x.strip().removesuffix("_b") for x in spec.split(",") if x.strip()] or \
-        list({"build": BUILD_TASKS, "hard": HARD_TASKS, "core": CORE_TASKS, "frontier": FRONTIER_TASKS, "all": CORE_TASKS + HARD_TASKS + BUILD_TASKS + FRONTIER_TASKS}[which])
+        list({"build": BUILD_TASKS, "hard": HARD_TASKS, "core": CORE_TASKS, "frontier": FRONTIER_TASKS, "open": OPEN_TASKS, "all": CORE_TASKS + HARD_TASKS + BUILD_TASKS + FRONTIER_TASKS}[which])
     bad = [w for w in want if w not in base]
     if bad:
         raise SystemExit(f"unknown task(s) {bad}: {', '.join(base)}")
@@ -858,7 +927,7 @@ def pick_tasks(spec: str, holdout: bool, which: str = "build") -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     a = parse_args(argv)
     if a.minutes is None:
-        a.minutes = 45.0 if a.which == "frontier" else 30.0 if a.which in ("build", "all") else 20.0
+        a.minutes = 45.0 if a.which in ("frontier", "open") else 30.0 if a.which in ("build", "all") else 20.0
     out = _out.Out.of(a)
     if a.offline:
         src = out.read(RAW)
