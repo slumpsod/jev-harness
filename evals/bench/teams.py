@@ -717,6 +717,21 @@ def build_arm(name: str, arm: str) -> tuple[list[dict], list[dict], dict]:
     return nodes, edges, {}
 
 
+def _keep_build(cfg, out, task: str, arm: str, rep: int) -> Path | None:
+    """A copy of what this run made (its project folder), beside the results: the run's own folder is removed at the end,
+    and the work is worth seeing, not only its score (teams_builds/<task>_<arm>_<n>/)."""
+    cases = sorted(cfg.workspace.parent.glob("case-*"), key=lambda c: int(c.name.split("-")[1]) if c.name.split("-")[1].isdigit() else 0)
+    if not cases or not (cases[-1] / "project").is_dir():
+        return None
+    dest = out.dir / "teams_builds" / f"{task}_{arm}_{rep + 1}"
+    try:
+        shutil.rmtree(dest, ignore_errors=True)
+        shutil.copytree(cases[-1] / "project", dest, ignore=shutil.ignore_patterns("__pycache__", "node_modules", ".venv", "*.db-journal"))
+        return dest
+    except OSError:
+        return None
+
+
 def run_arm(cfg, name: str, arm: str, minutes: float, rep: int = 0, parallel: int = 2) -> dict:
     """One task on one arm on a fresh workspace and project folder; scored by the hidden checks afterwards."""
     t = TASKS[name]
@@ -876,8 +891,9 @@ def main(argv: list[str] | None = None) -> int:
                 for arm in arms:      # (arms interleaved within a repeat: drift in the model hits all alike)
                     r = run_arm(cfg, task, arm, a.minutes, i, a.parallel)
                     rows.append(r)
+                    kept = _keep_build(cfg, out, task, arm, i)
                     print(f"{task}:{arm} #{i + 1}: score {r['score']:.2f} ({r['detail']}) {r['seconds']:.0f}s, {r['turns']} turns"
-                          + (", TIME LIMIT" if r["timed_out"] else ""), flush=True)
+                          + (", TIME LIMIT" if r["timed_out"] else "") + (f"\n  the build: {kept}" if kept else ""), flush=True)
     finally:
         shutil.rmtree(cfg.workspace.parent, ignore_errors=True)
     text = summarize(rows, a.repeat, a.holdout, a.minutes, skipped)
