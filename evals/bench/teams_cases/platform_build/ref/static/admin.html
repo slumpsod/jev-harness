@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Admin - @APP@</title></head>
+<body>
+<p><a href="/@PS@.html">Back</a></p>
+<h1>Users</h1>
+<div id="forbidden" hidden>Forbidden: admins only</div>
+<table id="user-table"><thead><tr><th>User</th><th>Role</th><th></th></tr></thead><tbody></tbody></table>
+<script src="/app.js"></script>
+<script>
+function load() {
+  api('GET', '/api/admin/users?per_page=@MAXPP@').then(function (r) {
+    if (r.status === 401) { location.href = '/'; return; }
+    if (r.status === 403) { document.getElementById('forbidden').hidden = false; return; }
+    var tb = document.querySelector('#user-table tbody');
+    tb.innerHTML = '';
+    r.body.items.forEach(function (u) {
+      var tr = document.createElement('tr');
+      tr.setAttribute('data-id', u.id);
+      tr.innerHTML = '<td class="username">' + esc(u.username) + '</td><td class="role">' + esc(u.role) + '</td><td><button class="toggle-role">Toggle role</button></td>';
+      tr.querySelector('.toggle-role').addEventListener('click', function () {
+        api('PUT', '/api/admin/users/' + u.id, { role: u.role === 'admin' ? 'user' : 'admin' }).then(load);
+      });
+      tb.appendChild(tr);
+    });
+  });
+}
+load();
+</script></body></html>

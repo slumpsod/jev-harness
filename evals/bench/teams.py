@@ -44,6 +44,22 @@ Each has a `_b` variant (another theme and another set of keys and HUD wording f
 of checks passed (partial credit). Needs Playwright + Chromium and Pillow. Never run live yet: the reference game and site (teams_cases/game_build/, site_build/) score
 1.0 and an empty folder 0 offline, which only proves the scorers.
 
+THE FRONTIER SET (--set frontier, default --minutes 45; written after one assistant (Qwen4-35B-A3B) scored 0.94-1.00 on every task above in 4-11 minutes, so a team could only tie). The
+aim is a single assistant that lands near 0.4-0.7 in 45 minutes because the job is BROAD: many independent, separately checked parts, the scope a strong human team ships in a day,
+which parallel workers should finish more of in the same time. Nothing here has been run live: the bands are guesses. Score = fraction of checks passed (partial credit); each part
+is checked on its own, so a missing subsystem costs only its own checks. Needs Playwright + Chromium and Pillow (and Python's standard library: Flask is not used).
+  studio_build   a game-studio deliverable far bigger than game_build: 6 data-driven levels (levels/level_N.json, which the checker edits in a temp copy to confirm the game reads them),
+                 four enemy behaviours (patrol, chase, shooter with bullets, sine flyer), coins and particles, a shop between levels priced from a given shop.json, saving and Continue in
+                 localStorage, key remapping, contrast and reduced-motion options, synthesized sound logged in window.__audio, a level editor page whose export the game loads, a tests/
+                 suite the checker runs (and breaks), art by code, a store page with screenshots and a 616x353 capsule, a release zip that runs: 33 numbered requirements, 87 checks.
+                 Team: Spec -> [Engine, Systems, Data and Editor, Art] -> Integrator -> QA and Release; lead arm: a Director over the same seven.
+  platform_build a full-stack web app on the standard library: http.server + SQLite JSON API, accounts with salted hashes and a session cookie, two related resources with CRUD, exact
+                 error bodies, pagination, filters and sorting, an admin role, CSV export, failed-login rate limiting, a 4-page frontend, a seed script and a unittest suite: 25 numbered
+                 requirements, 78 checks (HTTP with urllib, the frontend with headless Chromium, the team's own tests run against a stubbed server to see that they test something).
+                 Team: Spec -> [Core and Auth, Resources, Admin Seed and Tests, Frontend] -> Integrator.
+Each has a `_b` held-out variant (the checker's flavour: another theme, keys, HUD words, numbers and given shop.json for the studio; shelves and books instead of projects and tasks, other
+field names, limits and seed users for the platform). The reference solutions (teams_cases/studio_build/make_ref.py, platform_build/make_ref.py) score 1.0 offline and an empty folder 0.
+
 THE HARD SET (--set hard, the default; written after the first live run showed one assistant (Qwen4-35B-A3B) scoring 1.00 on all four tasks above in 0.7-5 minutes,
 so those are now the `core` set: a regression and cost check). These are big enough to overflow one worker's attention or context, not trickier wording. The aim is
 a single assistant that fails 30-70% within --minutes 20 (the default is now 20); NONE of this has been run live, the bands are guesses:
@@ -555,6 +571,98 @@ BUILD_TASKS = ("game_build", "site_build")
 for _n in ("game_build", "game_build_b", "site_build", "site_build_b"):
     TASKS[_n]["needs_browser"] = True
 
+
+# ---------------------------------------------------------------- the FRONTIER set: jobs a strong human team ships in a day (written after one assistant scored 0.94-1.00 on every
+# task above in 4-11 minutes): BROAD, many independent separately-checked parts, so a team working in parallel can finish more of them in the same time
+def _setup_studio(task: dict, folder: Path) -> None:
+    _load("teams_studio_spec", CASES / "studio_build" / "spec.py").write_given(folder, task["flavor"])
+
+
+def _fill_studio(task: dict, text: str) -> str:
+    return _load("teams_studio_spec", CASES / "studio_build" / "spec.py").fill(text, task["flavor"])
+
+
+def _fill_platform(task: dict, text: str) -> str:
+    return _load("teams_platform_spec", CASES / "platform_build" / "spec.py").fill(text, task["flavor"])
+
+
+def _studio_team() -> dict:
+    return {"workers": _briefs(
+        ("Spec and Architect", "Spec and architect. Read the request and write SPEC.md in the project folder: the game's name, the file layout, and how the game page is split into files (for example "
+                               "game/index.html loading game/engine.js, game/systems.js and game/audio.js as plain <script> tags in a fixed order) with, for each file, the exact functions and "
+                               "window.__game fields it owns and the hooks the others call (events such as onKill, onCoin, onHurt, onShoot, onBuy, onLevelDone; who writes window.__audio; who writes "
+                               "localStorage and under which keys; the order of the key handlers). Copy every numbered requirement and every number of the request (speeds, ranges, timers, "
+                               "particle counts, key names) into the section of the worker who owns it, drop none. Also fix: the level and shop file formats, the palette and sizes of the art, the "
+                               "ids of the editor's elements, the shared constants. Then create the empty folders and stub files with only signatures. Write no logic."),
+        ("Engine", "Engine. Following SPEC.md write the core of the game page (game/index.html and game/engine.js): the canvas and #hud, window.__game with every field of the request, "
+                   "loading levels/level_N.json and shop.json with fetch (and ready), load(n), step(dt) with small sub-steps, the __manual rule, movement, jump, attack, contact damage and "
+                   "invulnerability, the four enemy behaviours (patrol, chase, shooter with bullets, flyer), coins and pickups, goal and boss, game over, victory, pause, restart, the title "
+                   "screen and its Enter key, drawing with the PNGs of art/. Leave the shop, saving, settings, accessibility, sound and particles to the Systems worker: call its hooks as "
+                   "SPEC.md says (guard the calls so the page works before they exist). Test it with a headless browser."),
+        ("Systems", "Systems. Following SPEC.md write game/systems.js and game/audio.js (loaded by game/index.html): the shop state and its keys (reading shop.json's prices and effects, "
+                    "Not enough coins), the save written when the shop opens and the continue key, the settings screen (difficulty, key remapping with F1-F4 and the persisted keys, "
+                    "contrast with the body class and palette, reduced motion), localStorage persistence of the settings, the WebAudio synthesized sounds with window.__audio.played "
+                    "(only while sound is on), and the particle system with particleCount (counts, lifetime 0.6 s, cap 200, none with reduced motion). Hook into the Engine as SPEC.md says; "
+                    "if the Engine is not finished test against a tiny stand-in and then against the real page."),
+        ("Data and Editor", "Data and editor. Following SPEC.md write: the six level files levels/level_1.json to level_6.json (the exact schema and the design rules of the request: "
+                            "enemy types and counts per level, at least three coins, goals, a boss on level 6); editor/index.html (the canvas, the tool buttons with data-tool, name and width "
+                            "inputs, undo, export, import, erase, exactly as the request says) ; and tests/run_tests.py (at least eight tests of the levels and shop.json, 'N passed', non-zero "
+                            "exit and 'failed' when the data is broken). Run the tests, and try the editor in a headless browser: export a level and load it into the game."),
+        ("Art", "Art. Following SPEC.md make all eleven PNG files in art/ with a Python script you keep (tools/make_art.py) using Pillow: three backgrounds of at least 640 x 360 (layered, "
+                "textured, at least 20 colours), the hero, the four enemies, the boss and the coin as sprites with a transparent background and an outline (at least 6 colours, in one "
+                "consistent hand drawn style) and a tile. Open the files and look at them (sizes, transparency, colours) before you say you are done."),
+        ("Integrator", "Integrator. Serve the project folder with a local web server and play the game with a headless browser (Playwright, window.__manual = true, step in small steps): "
+                       "check every numbered rule of the request on the engine side (items 3-12), the enemies (13-16), coins (17), the shop and saving (18-20), settings and accessibility "
+                       "(21-23), sound and particles (24-25), and that the level files and the editor's export load in the game. Fix what fails in whichever file it is. Do not do the "
+                       "release work."),
+        ("QA and Release", "QA and release. With the game integrated: write README.md (what it is, a Controls section with every key, how to run it by serving the folder, the editor, "
+                           "the tests, how to build the zip); take store/shot_1.png, shot_2.png and shot_3.png of the running game at different moments with a headless browser, make "
+                           "store/capsule.png at exactly 616 x 353 with Pillow and write store/index.html (a title, a description of at least 100 words, all four images with alt text); "
+                           "build the release zip in dist/ with the files the request lists, unpack it into a temporary folder, serve that and run the game from there; run "
+                           "`python tests/run_tests.py`. Then go through the request's items 1-33 once more and fix or report anything that does not hold."))}
+
+
+def _platform_team() -> dict:
+    return {"workers": _briefs(
+        ("Spec and Architect", "Spec and architect. Read the request and write SPEC.md in the project folder: the file layout of app/ (for example app/server.py with the HTTP handler and the "
+                               "routing table, app/db.py for the connection, schema and password hashing, app/auth.py, app/resources.py, app/admin.py, app/limits.py, app/seed.py), every "
+                               "function the files share with its exact signature (how a handler gets the request and returns a status, a body and headers; how an error is raised so "
+                               "the exact error bodies of the request come out; the validation helpers; how the current user is found), the SQL schema with the table and column names, the "
+                               "route table with the module of each route, the exact error bodies and the order of the checks, and the element ids of the pages. Copy every numbered "
+                               "requirement into the section of the worker who owns it, drop none. Then create the stub files with only signatures. Write no logic."),
+        ("Core and Auth", "Core and auth. Following SPEC.md write app/server.py (--port, --db, --rate-window, --rate-max, ThreadingHTTPServer, the static file serving, the routing, "
+                          "JSON in and out, invalid_json, not_found, method_not_allowed), app/db.py (schema creation, connection, salted password hashing) and the accounts: register with "
+                          "its validation, login with the session cookie, logout, /api/me, sessions in the database, the 401 rule and the failed-login rate limiter with Retry-After. Test "
+                          "with real HTTP requests."),
+        ("Resources", "Resources. Following SPEC.md write the two related resources in app/resources.py: create, read, replace and delete for both with the exact validation bodies, "
+                      "ownership (403) and the checks order, cascade delete, the paged list shape, the filters, the sort and the CSV export with correct quoting. Use the core's helpers. "
+                      "Test every endpoint, every validation code and every filter with real requests."),
+        ("Admin, Seed and Tests", "Admin, seed and tests. Following SPEC.md write app/admin.py (the user list, role change, delete with cascade and the self-delete rule), app/seed.py "
+                                  "(idempotent, exactly the data of the request), and the tests/ suite: at least 12 unittest tests that start the server themselves on a free port with a "
+                                  "temporary database and exercise accounts, resources, errors, paging, filters, CSV and admin, and that would fail if the server broke. Run them."),
+        ("Frontend", "Frontend. Following SPEC.md write the static pages in app/static/ (index, the list page, the detail page, admin) and their JavaScript: every element id, name and class "
+                     "of the request, the fetch calls with the session cookie, the error display, the pagination with the page-info text and the disabled buttons, the filter select and the "
+                     "export link, redirects when not signed in, escaping of text (no innerHTML of raw data). Try each page with a headless browser against the running server once "
+                     "the backend exists."),
+        ("Integrator", "Integrator. Start the server (python app/server.py --port N --db PATH), run the whole request against it with real HTTP calls (every numbered item and every exact "
+                       "error body) and with a headless browser on the pages, run the seed twice and the test suite, write README.md (start command, seed, tests and a list of at least "
+                       "ten /api/ endpoint lines) and fix what fails in whichever file it is. Finish only when everything holds."))}
+
+
+TASKS.update({
+    "studio_build": {"dir": "studio_build", "split": "main", "score": _score_build, "marker": "game/index.html", "flavor": "a", "setup_fn": _setup_studio, "fmt": _fill_studio,
+                     "team": _studio_team(), "shape": "spec>(a,b,c,d)>int>rel", "lead": _LEAD_DIRECTOR, "build": True, "frontier": True},
+    "studio_build_b": {"dir": "studio_build", "split": "held", "score": _score_build, "marker": "game/index.html", "flavor": "b", "setup_fn": _setup_studio, "fmt": _fill_studio,
+                       "team": _studio_team(), "shape": "spec>(a,b,c,d)>int>rel", "lead": _LEAD_DIRECTOR, "build": True, "frontier": True},
+    "platform_build": {"dir": "platform_build", "split": "main", "score": _score_build, "marker": "app/server.py", "flavor": "a", "fmt": _fill_platform,
+                       "team": _platform_team(), "shape": "spec>(a,b,c,d)>int", "lead": _LEAD_DIRECTOR, "build": True, "frontier": True},
+    "platform_build_b": {"dir": "platform_build", "split": "held", "score": _score_build, "marker": "app/server.py", "flavor": "b", "fmt": _fill_platform,
+                         "team": _platform_team(), "shape": "spec>(a,b,c,d)>int", "lead": _LEAD_DIRECTOR, "build": True, "frontier": True},
+})
+FRONTIER_TASKS = ("studio_build", "platform_build")
+for _n in ("studio_build", "studio_build_b", "platform_build", "platform_build_b"):
+    TASKS[_n]["needs_browser"] = True
+
 ARMS = ("single", "pipeline", "pipeline_read", "lead")
 
 
@@ -598,6 +706,10 @@ def build_arm(name: str, arm: str) -> tuple[list[dict], list[dict], dict]:
         edges = [{"from": "w0", "to": "w1"}, {"from": "w0", "to": "w2"}, {"from": "w1", "to": "w3"}, {"from": "w2", "to": "w3"}]
     elif t["shape"] == "spec>(a,b,c)>int":   # Spec -> [A, B, C] -> Integrator
         edges = [{"from": "w0", "to": f"w{i}"} for i in (1, 2, 3)] + [{"from": f"w{i}", "to": "w4"} for i in (1, 2, 3)]
+    elif t["shape"] == "spec>(a,b,c,d)>int":   # Spec -> [A, B, C, D] -> Integrator
+        edges = [{"from": "w0", "to": f"w{i}"} for i in (1, 2, 3, 4)] + [{"from": f"w{i}", "to": "w5"} for i in (1, 2, 3, 4)]
+    elif t["shape"] == "spec>(a,b,c,d)>int>rel":   # Spec -> [A, B, C, D] -> Integrator -> QA and Release
+        edges = [{"from": "w0", "to": f"w{i}"} for i in (1, 2, 3, 4)] + [{"from": f"w{i}", "to": "w5"} for i in (1, 2, 3, 4)] + [{"from": "w5", "to": "w6"}]
     elif t["shape"] == "fan":                # every reader -> the last worker
         edges = [{"from": f"w{i}", "to": f"w{len(ws) - 1}"} for i in range(len(ws) - 1)]
     else:
@@ -701,14 +813,14 @@ def summarize(rows: list[dict], repeat: int, holdout: bool, minutes: float | Non
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--config")
-    ap.add_argument("--set", dest="which", choices=["build", "hard", "core", "all"], default="build",
-                    help="which tasks when --tasks is not given: build (game_build, site_build: real multi-skill builds like Jed's own team runs; the default), hard (big_app, fanout_facts, cross_bugs, contradictions: the ones a single assistant "
+    ap.add_argument("--set", dest="which", choices=["build", "hard", "core", "frontier", "all"], default="build",
+                    help="which tasks when --tasks is not given: frontier (studio_build, platform_build: broad jobs with 80-90 separately checked parts, a strong human team's day; default 45 minutes), build (game_build, site_build: real multi-skill builds like Jed's own team runs; the default), hard (big_app, fanout_facts, cross_bugs, contradictions: the ones a single assistant "
                          "can fail), core (cli_app, browser_game, seeded_bugs, chain_control: a single assistant did all four perfectly in 1-5 minutes; "
                          "keep them as the regression and cost set) or all")
     ap.add_argument("--tasks", default="", help="comma list of task names (e.g. big_app,cross_bugs,cli_app); with --holdout their _b variants are used")
     ap.add_argument("--arms", default=",".join(ARMS), help=f"comma list of {', '.join(ARMS)}")
     ap.add_argument("--repeat", type=int, default=2)
-    ap.add_argument("--minutes", type=float, default=None, help="the team's time limit per run, the same for every arm (default 30 for the build set, 20 otherwise)")
+    ap.add_argument("--minutes", type=float, default=None, help="the team's time limit per run, the same for every arm (default 45 for the frontier set, 30 for the build set, 20 otherwise)")
     ap.add_argument("--parallel", type=int, choices=[1, 2], default=2,
                     help="team arms: ready branches side by side (2, both model slots, how teams are used) or one at a time (1)")
     ap.add_argument("--holdout", action="store_true", help="the held-out variants (cli_app_b, browser_game_b, seeded_bugs_b, chain_control_b)")
@@ -719,9 +831,9 @@ def parse_args(argv=None):
 
 
 def pick_tasks(spec: str, holdout: bool, which: str = "build") -> list[str]:
-    base = list(CORE_TASKS + HARD_TASKS + BUILD_TASKS)
+    base = list(CORE_TASKS + HARD_TASKS + BUILD_TASKS + FRONTIER_TASKS)
     want = [x.strip().removesuffix("_b") for x in spec.split(",") if x.strip()] or \
-        list({"build": BUILD_TASKS, "hard": HARD_TASKS, "core": CORE_TASKS, "all": CORE_TASKS + HARD_TASKS + BUILD_TASKS}[which])
+        list({"build": BUILD_TASKS, "hard": HARD_TASKS, "core": CORE_TASKS, "frontier": FRONTIER_TASKS, "all": CORE_TASKS + HARD_TASKS + BUILD_TASKS + FRONTIER_TASKS}[which])
     bad = [w for w in want if w not in base]
     if bad:
         raise SystemExit(f"unknown task(s) {bad}: {', '.join(base)}")
@@ -731,7 +843,7 @@ def pick_tasks(spec: str, holdout: bool, which: str = "build") -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     a = parse_args(argv)
     if a.minutes is None:
-        a.minutes = 30.0 if a.which in ("build", "all") else 20.0
+        a.minutes = 45.0 if a.which == "frontier" else 30.0 if a.which in ("build", "all") else 20.0
     out = _out.Out.of(a)
     if a.offline:
         src = out.read(RAW)

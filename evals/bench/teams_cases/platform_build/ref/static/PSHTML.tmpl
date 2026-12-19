@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>@PS@ - @APP@</title>
+<style>body{font-family:sans-serif;max-width:720px;margin:2em auto}li{margin:4px 0}form{margin:1em 0}</style></head>
+<body>
+<p>Signed in as <span id="whoami"></span> <button id="logout">Sign out</button> <a href="/admin.html">Admin</a></p>
+<h1>@PS@</h1>
+<form id="@P@-form"><input name="name" placeholder="name"> <input name="@PDESC@" placeholder="@PDESC@"> <button type="submit">Add</button></form>
+<ul id="@P@-list"></ul>
+<p><button id="prev">Previous</button> <span id="page-info"></span> <button id="next">Next</button></p>
+<script src="/app.js"></script>
+<script>
+var page = 1, pages = 1;
+function load() {
+  api('GET', '/api/@PS@?per_page=@UIPER@&page=' + page).then(function (r) {
+    if (!r.ok) return;
+    pages = r.body.pages;
+    if (page > Math.max(pages, 1)) { page = Math.max(pages, 1); return load(); }
+    var ul = document.getElementById('@P@-list');
+    ul.innerHTML = '';
+    r.body.items.forEach(function (it) {
+      var li = document.createElement('li');
+      li.setAttribute('data-id', it.id);
+      li.innerHTML = '<a href="/@P@.html?id=' + it.id + '">' + esc(it.name) + '</a> <button class="delete">Delete</button>';
+      li.querySelector('.delete').addEventListener('click', function () { api('DELETE', '/api/@PS@/' + it.id).then(load); });
+      ul.appendChild(li);
+    });
+    document.getElementById('page-info').textContent = 'Page ' + Math.min(page, Math.max(pages, 1)) + ' of ' + Math.max(pages, 1);
+    document.getElementById('prev').disabled = page <= 1;
+    document.getElementById('next').disabled = page >= pages;
+  });
+}
+requireLogin().then(function (me) {
+  document.getElementById('whoami').textContent = me.username;
+  document.getElementById('logout').addEventListener('click', function () { api('POST', '/api/logout').then(function () { location.href = '/'; }); });
+  document.getElementById('prev').addEventListener('click', function () { page--; load(); });
+  document.getElementById('next').addEventListener('click', function () { page++; load(); });
+  document.getElementById('@P@-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target;
+    api('POST', '/api/@PS@', { name: f.elements.name.value, @PDESC@: f.elements["@PDESC@"].value }).then(function (r) { if (r.ok) { f.reset(); load(); } });
+  });
+  load();
+});
+</script></body></html>

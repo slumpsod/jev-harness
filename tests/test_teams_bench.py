@@ -216,7 +216,7 @@ def test_cli_parses_args(tb):
     assert (a.tasks, a.arms, a.repeat, a.minutes, a.holdout, a.no_preflight, a.offline) == ("cli_app,browser_game", "single,pipeline,lead", 2, 15.0, True, True, True)
     assert tb.pick_tasks("cli_app,browser_game", True) == ["cli_app_b", "browser_game_b"]
     assert tb.pick_tasks("", False, "core") == ["cli_app", "browser_game", "seeded_bugs", "chain_control"]
-    assert tb.pick_tasks("", False, "hard") == ["big_app", "fanout_facts", "cross_bugs", "contradictions"] and len(tb.pick_tasks("", True, "all")) == 10
+    assert tb.pick_tasks("", False, "hard") == ["big_app", "fanout_facts", "cross_bugs", "contradictions"] and len(tb.pick_tasks("", True, "all")) == 12
     assert tb.pick_tasks("", False) == ["game_build", "site_build"] and tb.pick_tasks("", True) == ["game_build_b", "site_build_b"]
     with pytest.raises(SystemExit):
         tb.pick_tasks("nope", False)
@@ -584,3 +584,202 @@ def test_build_set_default_minutes(tb, monkeypatch, tmp_path):
     seen.clear()
     tb.main(base)
     assert [t for t, _ in seen] == ["game_build", "site_build"]
+
+
+# ---------------------------------------------------------------- the frontier set (studio_build, platform_build)
+def _mk(name, variant, dest):
+    spec = importlib.util.spec_from_file_location("mk_" + name + variant, CASES / name / "make_ref.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.build(dest, variant)
+
+
+def _chk(name):
+    spec = importlib.util.spec_from_file_location("chk_" + name, CASES / name / "check.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _edit(path, old, new):
+    t = Path(path).read_text(encoding="utf-8")
+    assert old in t, old
+    Path(path).write_text(t.replace(old, new), encoding="utf-8")
+
+
+def test_frontier_set_registration_and_teams(tb):
+    assert tb.pick_tasks("", False, "frontier") == ["studio_build", "platform_build"] and tb.pick_tasks("", True, "frontier") == ["studio_build_b", "platform_build_b"]
+    assert tb.pick_tasks("studio_build", True) == ["studio_build_b"] and "frontier" in tb.parse_args(["--set", "frontier"]).which
+    assert len(tb.workers_of("studio_build")) == 7 and len(tb.workers_of("platform_build")) == 6
+    for name, nodes, edges in (("studio_build", 7, 9 + 0), ("platform_build_b", 6, 8)):
+        n, e, o = tb.build_arm(name, "pipeline")
+        assert len(n) == nodes and len(e) == edges + (0 if name == "platform_build_b" else 0), (name, len(n), len(e))
+        ids = {x["id"] for x in n}
+        assert all(x["from"] in ids and x["to"] in ids for x in e)
+        assert len(tb.build_arm(name, "single")[0]) == 1 and tb.build_arm(name, "lead")[0][-1]["title"] == "Director"
+    # the studio team ends in the release node, fed by the integrator; the platform team ends in its integrator
+    n, e, _ = tb.build_arm("studio_build", "pipeline")
+    assert {"from": "w5", "to": "w6"} in e and sum(1 for x in e if x["from"] == "w0") == 4
+    assert [t for t, _ in tb.workers_of("studio_build")][-2:] == ["Integrator", "QA and Release"] and tb.workers_of("platform_build")[-1][0] == "Integrator"
+
+
+def test_frontier_default_minutes(tb, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    seen = []
+
+    def fake(cfg, task, arm, minutes, rep=0, parallel=2):
+        seen.append((task, minutes))
+        return {"stage": "teams", "task": task, "split": "main", "arm": arm, "rep": rep, "seconds": 1.0, "status": "ok", "error": "", "timed_out": False, "score": 1.0,
+                "gate": True, "detail": "x", "pass": True, "turns": 1, "calls": 1, "output_tokens": 1, "check": None, "redo": 0}
+    monkeypatch.setattr(tb, "run_arm", fake)
+    monkeypatch.setattr(tb, "fresh_cfg", lambda c: SimpleNamespace(workspace=tmp_path / "ws" / "w"))
+    monkeypatch.setattr(tb, "have_browser", lambda: "")
+    base = ["--no-preflight", "--repeat", "1", "--arms", "single", "--out", str(tmp_path / "out")]
+    assert tb.main(base + ["--set", "frontier"]) == 0
+    assert [t for t, _ in seen] == ["studio_build", "platform_build"] and all(m == 45.0 for _, m in seen)
+    seen.clear()
+    assert tb.main(base + ["--set", "frontier", "--holdout", "--minutes", "9"]) == 0
+    assert [t for t, _ in seen] == ["studio_build_b", "platform_build_b"] and all(m == 9.0 for _, m in seen)
+
+
+def test_studio_request_numbers_variants_and_given_file(tb, tmp_path):
+    a, b = tb.request_for("studio_build", tmp_path / "p"), tb.request_for("studio_build_b", tmp_path / "p")
+    assert "[[" not in a and "[[" not in b and "Lantern Run" in a and "Rust Orbit" in b and "Energy: 3" in b and "HP: 3" in a
+    assert "200 pixels per second" in a and "240 pixels per second" in b and "ArrowRight" in a and "ArrowRight" not in b
+    for n in range(1, 34):
+        assert re.search(rf"^\s*{n}\. ", a, re.M), f"item {n} of the studio request"
+    p = _project(tb, "studio_build", tmp_path)
+    assert json.loads((p / "shop.json").read_text())["items"][0]["price"] == 30                       # (the given shop.json is there from the start)
+    p2 = tmp_path / "pb"
+    tb.setup_project("studio_build_b", p2)
+    assert json.loads((p2 / "shop.json").read_text())["items"][0]["price"] == 40
+
+
+def test_platform_request_numbers_and_variants(tb, tmp_path):
+    a, b = tb.request_for("platform_build", tmp_path / "p"), tb.request_for("platform_build_b", tmp_path / "p")
+    assert "@" not in a.replace("@media", "") and "@" not in b
+    assert "/api/projects" in a and "/api/shelves" in b and "/api/projects" not in b and '"@APP@"' not in a and "Tasklane" in a and "Shelfmark" in b
+    for n in range(1, 26):
+        assert re.search(rf"^\s*{n}\. ", a, re.M), f"item {n} of the platform request"
+    assert "per_page (integer 1 to 50" in a and "1 to 30" in b
+
+
+@pytest.mark.skipif(not FULL, reason="TEAMS_BENCH_FULL=1: the reference game takes ~20 s to score")
+def test_studio_reference_scores_one_and_empty_zero(tb, tmp_path):
+    if not _browser(tb):
+        pytest.skip("no Playwright/Chromium")
+    p = _project(tb, "studio_build", tmp_path)
+    r = _score(tb, "studio_build", p, tmp_path)
+    assert r["score"] <= 0.02 and r["gate"] is False, r["detail"]                 # (only "shop.json is unchanged" holds: the file is given)
+    assert r["detail"].startswith("1/87 checks")
+    _mk("studio_build", "a", p)
+    r = _score(tb, "studio_build", p, tmp_path)
+    assert r["gate"] and r["score"] == 1.0, r["detail"]
+    assert "87/87" in r["detail"] or "/87 checks" in r["detail"]
+
+
+@pytest.mark.skipif(not FULL, reason="TEAMS_BENCH_FULL=1: the _b reference game")
+def test_studio_b_reference_scores_one_and_the_variants_differ(tb, tmp_path):
+    if not _browser(tb):
+        pytest.skip("no Playwright/Chromium")
+    p = _project(tb, "studio_build_b", tmp_path)
+    _mk("studio_build", "b", p)
+    r = _score(tb, "studio_build_b", p, tmp_path)
+    assert r["gate"] and r["score"] == 1.0, r["detail"]
+    r = _chk("studio_build").score(p, "a", only={"title_state", "move_clamp", "shop_given", "hud"})
+    assert r["score"] < 1.0, r                       # (the a checker does not accept the b game)
+
+
+STUDIO_BREAKS = {
+    # name: (file, old, new, the checks it must cost, and only those)
+    "no_editor": ("editor/index.html", None, None, {"editor_loads_empty_export", "editor_tools", "editor_enemies", "editor_objects", "editor_name_width", "editor_erase", "editor_undo",
+                                                    "editor_import", "editor_level_plays"}),
+    "no_buying": ("game/index.html", "function buy(i) {", "function buy(i) { return;", {"shop_reads_file", "buy_maxhp", "buy_reach", "buy_heal", "buy_poor", "snd_buy"}),
+    "no_save": ("game/index.html", "localStorage.setItem(CFG.SAVEKEY", "localStorage.setItem('x' + CFG.SAVEKEY", {"save_written", "continue"}),
+    "silent": ("game/index.html", "audio.played.push(name);", "", {"snd_jump", "snd_attack", "snd_coin", "snd_hurt", "snd_shoot", "snd_buy", "snd_mute"}),
+    "no_particles": ("game/index.html", "function puff(n) {", "function puff(n) { return;", {"particles_kill", "particles_coin", "particles_cap", "reduced_motion"}),
+    "flat_flyer": ("game/index.html", "e.y = e.y0 + CFG.FAMP * Math.sin(2 * Math.PI * g.lvTime / CFG.FPER);", "e.y = e.y0;", {"flyer"}),
+    "no_tests": ("tests/run_tests.py", None, None, {"layout", "tests_run", "tests_detect_breakage"}),
+    "level_3_without_shooter": ("levels/level_3.json", '"shooter"', '"patrol"', {"level_3_ok"}),
+    "chase_speed": ("game/index.html", "Math.min(Math.abs(d), CFG.CSPEED * s)", "Math.min(Math.abs(d), 0.5 * CFG.CSPEED * s)", {"chase_near"}),
+    "no_pause": ("game/index.html", "else if (k === 'p') {", "else if (k === 'P') {", {"pause"}),
+}
+
+
+@pytest.mark.skipif(not FULL, reason="TEAMS_BENCH_FULL=1: ten broken copies of the reference game")
+@pytest.mark.parametrize("flaw", sorted(STUDIO_BREAKS))
+def test_studio_a_missing_subsystem_costs_exactly_its_checks(tb, tmp_path, flaw):
+    if not _browser(tb):
+        pytest.skip("no Playwright/Chromium")
+    file, old, new, lost = STUDIO_BREAKS[flaw]
+    p = _mk("studio_build", "a", tmp_path / "proj")
+    if old is None:
+        (p / file).unlink()
+    else:
+        _edit(p / file, old, new)
+    chk = _chk("studio_build")
+    control = {"hud", "title_state", "patrol", "store_page", "level_types", "attack"}
+    r = chk.score(p, "a", only=lost | control | {"zip_runs"})
+    assert set(r["failed"]) == lost, (flaw, r["failed"])
+
+
+def test_studio_check_count_and_names_unique():
+    chk = _chk("studio_build")
+    names = [n for n, _ in chk.CHECKS]
+    assert len(names) == len(set(names)) and 70 <= len(names) <= 95, len(names)
+
+
+def test_platform_check_count_and_names_unique():
+    chk = _chk("platform_build")
+    names = [n for n, _ in chk.CHECKS]
+    assert len(names) == len(set(names)) and 60 <= len(names) <= 85, len(names)
+
+
+def test_platform_empty_folder_scores_zero_fast(tb, tmp_path):
+    p = _project(tb, "platform_build", tmp_path)
+    t0 = __import__("time").time()
+    r = _chk("platform_build").score(p, "a", only={"layout", "health", "register_ok", "seed_data", "tests_run", "csv_basic", "rate_limit_block", "session_survives_restart", "concurrent"})
+    assert r["score"] == 0.0 and r["gate"] is False and len(r["failed"]) == r["total"], r
+    assert __import__("time").time() - t0 < 60
+
+
+@pytest.mark.skipif(not FULL, reason="TEAMS_BENCH_FULL=1: the reference platform takes ~70 s to score")
+@pytest.mark.parametrize("variant,name", [("a", "platform_build"), ("b", "platform_build_b")])
+def test_platform_reference_scores_one(tb, tmp_path, variant, name):
+    if not _browser(tb):
+        pytest.skip("no Playwright/Chromium")
+    p = _project(tb, name, tmp_path)
+    _mk("platform_build", variant, p)
+    r = _score(tb, name, p, tmp_path)
+    assert r["gate"] and r["score"] == 1.0, r["detail"]
+    assert "/78 checks" in r["detail"] or "78/78" in r["detail"]
+
+
+PLATFORM_BREAKS = {
+    "unsalted": ("app/server.py", 'salt = secrets.token_hex(16)', 'salt = "00" * 16', {"password_salted"}, {"password_salted", "password_hashed", "login_ok", "register_ok"}),
+    "pages_floor": ("app/server.py", '"pages": -(-total // per)', '"pages": total // per', {"page_shape", "page_slice"}, {"page_shape", "page_slice", "page_validation", "page_empty", "parent_create"}),
+    "csv_unquoted": ("app/server.py", "w.writerow([r[k] for k in C_FIELDS])", 'buf.write(",".join(str(r[k]) for k in C_FIELDS) + "\\r\\n")', {"csv_quoting"},
+                     {"csv_quoting", "csv_basic", "csv_filter_sort_paging", "child_create"}),
+    "no_rate_limit": ("app/server.py", "if len(f) >= self.maxn:", "if False:", {"rate_limit_block", "rate_limit_good_logins_free", "rate_limit_window", "rate_limit_defaults"},
+                      {"rate_limit_block", "rate_limit_good_logins_free", "rate_limit_window", "rate_limit_defaults", "login_ok", "login_bad"}),
+    "no_seed": ("app/seed.py", None, None, {"layout", "seed_data", "seed_idempotent"}, {"layout", "seed_data", "seed_idempotent", "health"}),
+    "no_tests": ("tests/test_api.py", None, None, {"layout", "tests_run", "tests_detect_breakage"}, {"layout", "tests_run", "tests_detect_breakage", "health"}),
+    "admin_open_to_all": ("app/server.py", 'if u["role"] != "admin":\n            raise Err(403, {"error": "forbidden"})\n        return u', "return u", {"admin_forbidden", "admin_role"},
+                          {"admin_forbidden", "admin_role", "admin_list", "me"}),
+    "frontend_no_admin_page": ("app/static/admin.html", None, None, {"layout", "ui_admin", "ui_admin_forbidden", "ui_static_pages"}, {"layout", "ui_admin", "ui_admin_forbidden", "ui_static_pages", "ui_login"}),
+}
+
+
+@pytest.mark.skipif(not FULL, reason="TEAMS_BENCH_FULL=1: eight broken copies of the reference platform")
+@pytest.mark.parametrize("flaw", sorted(PLATFORM_BREAKS))
+def test_platform_a_missing_part_costs_exactly_its_checks(tb, tmp_path, flaw):
+    if not _browser(tb):
+        pytest.skip("no Playwright/Chromium")
+    file, old, new, lost, subset = PLATFORM_BREAKS[flaw]
+    p = _mk("platform_build", "a", tmp_path / "proj")
+    if old is None:
+        (p / file).unlink()
+    else:
+        _edit(p / file, old, new)
+    r = _chk("platform_build").score(p, "a", only=subset)
+    assert set(r["failed"]) == lost, (flaw, r["failed"])
