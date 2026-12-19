@@ -40,6 +40,15 @@ dashboard's Blueprint page draws it; the user runs it with a request. You compos
   runnable version first (a playable skeleton) and the extras after, so a run that is cut short at
   its time limit still leaves something that works. Open-ended parts ("test everything", "make it
   better") need an end: say what to test and to report a list.
+- **One owner per program.** Code that runs as one program (a game's page and scripts, one app) has
+  ONE worker who writes all of it, a whole playable version first. The others make what is separate
+  from it (art files to the owner's list of names and sizes, the store page and the release, docs) and
+  test it (a playtester who plays to the end and writes a list; then the owner fixes the list). Split
+  the code itself only where the parts meet through a small written interface (a server's API and its
+  frontend), never by layers of one program (logic, drawing, HUD). Live (2026-12-19): both teams that
+  split one game that way shipped a boss that could not be beaten (a flag one worker checked and no
+  worker set; a sleep state nothing left), while one assistant alone shipped the best game of four,
+  judged blind. Ask the checker and the playtester to reach every level and the boss, not just start it.
 - **A lead**: when one assistant should direct the others - plan, give them briefs, judge what they
   make and send work back - make it a lead: `{"title": "Director", "persona": ..., "desc": ...,
   "team": ["Art", "Code"]}`. The team is wired into it and works only when it gives them a brief. Use

@@ -115,6 +115,12 @@ def _norm_nodes(raw: Any) -> list[dict]:
                 raise BlueprintError(f"node '{nid}': a block node points at a saved blueprint by id") from None
         node = {"id": nid, "kind": kind, "title": str(n.get("title") or "").strip()[:TITLE_CAP],
                 "desc": str(n.get("desc") or "")[:DESC_CAP], "persona": persona, "block": block, "x": x, "y": y}
+        try:   # how much of the team's time this worker gets against the others (an owner who builds the whole program: 3)
+            w = float(n.get("weight") or 1)
+        except (TypeError, ValueError):
+            w = 1.0
+        if w != 1:
+            node["weight"] = max(0.25, min(8.0, w))
         if n.get("lead"):
             if kind != "agent":
                 raise BlueprintError(f"node '{nid}': only an assistant can lead (a block cannot)")
@@ -827,6 +833,12 @@ CHECK_RUN = (
     "and compare them with what was asked (sizes, counts, names, contents). Writing: quote the lines that meet each "
     "requirement. Do not change, fix or add any file of the team's: you only look (a quick test of your own goes "
     "in your own folder).\n"
+    "Reach EVERY part, not only the start: a game's every level, its boss (it can be hurt and beaten) and its end "
+    "screens; an app's every page and flow. Use the work's own hooks (a level select, a debug flag, its state object) "
+    "when playing there would take too long. Work made by several workers breaks where the parts meet: a flag one "
+    "sets that another never reads, a file one writes under a name another never asks for, a state nothing leaves. "
+    "Test there: each level shows its own art, the boss wakes, takes damage and dies, every screen can be reached "
+    "and left.\n"
     "Then answer: the first line exactly `VERDICT: PASS` or `VERDICT: FIX <worker title>` (the earliest worker at "
     "fault), then one line per requirement of the request: `- [x] <requirement> - <evidence: the command you ran and "
     "what it printed, or the quoted line>` or `- [ ] <requirement> - <what is wrong>`. PASS only when every "
@@ -971,15 +983,18 @@ class _Run:
     def stopped(self) -> bool:
         return self.cancel.is_set() or self.timed_out.is_set()
 
-    def share(self) -> float:
+    def share(self, nid: str | None = None) -> float:
         """The deadline for the turn about to start: an even share of the time left among the nodes still to finish
         (and the check), but at least SHARE_FLOOR of it, so one worker cannot spend the whole team's time (live: a QA
         worker told to "try to break the game" ran 114 of the run's 150 minutes and the run ended with nothing)."""
         end = self.t_start + float(self.cfg["timeout_minutes"]) * 60
         now = time.time()
         left = end - now
-        todo = sum(1 for n in self.seq if n not in self.answers) + (1 if self.opts["check"] and self.depth == 0 else 0)
-        share = left * max(1.0 / max(1, todo), SHARE_FLOOR)
+        # weighted: a node's `weight` (default 1) against the nodes still to finish (and the check, weight 1)
+        wt = lambda n: float(self.nodes[n].get("weight", 1)) if n in self.nodes else 1.0
+        todo = sum(wt(n) for n in self.seq if n not in self.answers) + (1 if self.opts["check"] and self.depth == 0 else 0)
+        mine = wt(nid) if nid is not None else 1.0
+        share = left * max(mine / max(1.0, todo), SHARE_FLOOR)
         return now + max(60.0, min(left - SHARE_RESERVE, share))
 
     def emit(self, step: dict) -> None:
@@ -1043,7 +1058,7 @@ class _Run:
                                       self.answers.get(nid, "") if feedback else "",
                                       [(_title(self.nodes[u]), self.files.get(u, [])) for u in self.incoming[nid]]
                                       if prompt_node is None else None, self.opts.get("accept", False))
-                _working(h, step, self.share())
+                _working(h, step, self.share(nid))
                 r = h.turn(prompt, force=node["persona"] or None)
                 lead = r.tasks[0] if r.tasks else None
                 step["answer"] = r.answer or ""

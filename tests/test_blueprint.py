@@ -950,3 +950,15 @@ def test_each_team_worker_starts_fresh_instead_of_continuing_the_last_workers_co
     second = llm.seen[-1]
     assert not any("SECRET-FROM-RESEARCH-STEP" in str(m.get("content")) for m in second)   # not the last worker's steps
     assert any("researched" in str(m.get("content")) for m in second)                     # but its answer, as handed on
+
+
+def test_a_weighted_worker_gets_more_of_the_teams_time(bps):
+    """One owner builds the whole program (weight 3), a helper and the check get the rest."""
+    nodes = [dict(TEAM[0], weight=3), TEAM[1]]
+    b = bps.save("Ship", nodes, WIRES)
+    assert b["nodes"][0]["weight"] == 3
+    h = ClockHarness(["built", "helped", "VERDICT: PASS"])
+    t0 = time.time()
+    run_blueprint(b, "ship the page", bps.get, lambda oe: h, threading.Event(), 60 * 60, cfg={"timeout_minutes": 60})
+    first = h.deadlines[0] - t0
+    assert 35 * 60 < first < 37 * 60          # 3 of 5 (3 + 1 + the check): 36 minutes, not 20

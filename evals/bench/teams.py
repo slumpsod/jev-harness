@@ -716,6 +716,29 @@ def _open_game_team() -> dict:
                      "screenshots and rebuild the zip if anything visible changed. Finish when it is something you would be proud to put on Steam."))}
 
 
+def _open_owner_team() -> list[dict]:
+    """One owner per program (written after a blind judge ranked one assistant's game first and both split teams'
+    last: their parts broke where they met). The Builder writes the whole game; helpers do what is separate from it."""
+    return [
+        {"title": "Builder", "weight": 5, "desc": "Builder: you own the game's code and art, and nobody else writes them. Build the whole game the request asks for, "
+                  "a complete playable version from the title to the victory screen first, then deepen it (game feel, levels, enemies, the boss, art). Write "
+                  "NOTES.md for your team: how to run it, the controls, the hooks in window.__game (add a level select and a way to jump to the boss, for "
+                  "testing), and the file layout. Do not make the store page, screenshots or zip: others do."},
+        {"title": "Playtester", "desc": "Playtester. Read NOTES.md, then play the game in a headless browser like a player would: every level, the boss to its "
+                  "defeat, game over, every screen (use the hooks in NOTES.md to get to later parts). Take screenshots and look at them with look_at(). "
+                  "Write PLAYTEST.md: the ten most important problems, worst first, each concrete (what you did, what you saw, what it should be): "
+                  "anything that cannot be reached or finished first (a boss that cannot be hurt, a level that cannot be cleared), then bugs, crude or "
+                  "unreadable visuals, missing feedback, difficulty. Change no game files."},
+        {"title": "Release", "desc": "Release. Read NOTES.md and make the release around the game without changing the game itself: README.md (pitch, "
+                  "controls, how to run), the store page store/index.html (pitch, features, screenshots, capsule) and tools/release.py, a script that takes "
+                  "store/shot_1.png to shot_3.png of the running game at good moments (headless browser, the hooks in NOTES.md), makes store/capsule.png "
+                  "at exactly 616 x 353 from the game's art, builds the zip in dist/ and checks it runs from a temporary folder. Run it once."},
+        {"title": "Finisher", "weight": 2, "desc": "Finisher: you now own the game. Fix the problems in PLAYTEST.md, worst first (anything that cannot be reached or "
+                  "finished before anything else); after each fix play that part again to see it works. Then play from the title to the victory screen once more, "
+                  "and run python tools/release.py so the screenshots and the zip show the final game."},
+    ]
+
+
 _LEAD_CREATIVE = ("Director", "You are the creative director of this team and you own the quality of the release. Break the request into briefs for your workers in a sensible "
                   "order, give each worker what it needs from the others (the shared decisions, the file names, the numbers), look at what they made (play it, take screenshots, "
                   "look_at() them), and send a worker back with a precise note when something is broken, crude or not fun. Use the Playtester before you ship. Do not stop at "
@@ -723,14 +746,14 @@ _LEAD_CREATIVE = ("Director", "You are the creative director of this team and yo
 TASKS.update({
     "open_game": {"dir": "open_game", "split": "main", "score": _score_open, "marker": "game/index.html", "team": _open_game_team(),
                   "edges": [("w0", "w1"), ("w0", "w2"), ("w0", "w3"), ("w1", "w4"), ("w2", "w4"), ("w3", "w4"), ("w4", "w5"), ("w5", "w6")],
-                  "lead": _LEAD_CREATIVE, "build": True, "open": True, "needs_browser": True},
+                  "lead": _LEAD_CREATIVE, "owner_team": _open_owner_team, "build": True, "open": True, "needs_browser": True},
     "open_game_b": {"dir": "open_game", "split": "held", "score": _score_open, "marker": "game/index.html", "request_file": "request_b.txt", "team": _open_game_team(),
                     "edges": [("w0", "w1"), ("w0", "w2"), ("w0", "w3"), ("w1", "w4"), ("w2", "w4"), ("w3", "w4"), ("w4", "w5"), ("w5", "w6")],
-                    "lead": _LEAD_CREATIVE, "build": True, "open": True, "needs_browser": True},
+                    "lead": _LEAD_CREATIVE, "owner_team": _open_owner_team, "build": True, "open": True, "needs_browser": True},
 })
 OPEN_TASKS = ("open_game",)
 
-ARMS = ("single", "pipeline", "pipeline_read", "lead")
+ARMS = ("single", "pipeline", "pipeline_read", "lead", "owner")
 
 
 def request_for(name: str, folder: Path) -> str:
@@ -761,6 +784,12 @@ def build_arm(name: str, arm: str) -> tuple[list[dict], list[dict], dict]:
     t = TASKS[name]
     if arm == "single":
         return [_agent("one", "Assistant", "Do the whole request.")], [], {"check": False}
+    if arm == "owner":   # one owner per program: Builder -> [Playtester, Release] -> Finisher
+        if "owner_team" not in t:
+            raise SystemExit(f"{name} has no owner team (the open set has)")
+        ow = t["owner_team"]()
+        nodes = [{**_agent(f"o{i}", n["title"], n["desc"], x=230 * i), **({"weight": n["weight"]} if "weight" in n else {})} for i, n in enumerate(ow)]
+        return nodes, [{"from": "o0", "to": "o1"}, {"from": "o0", "to": "o2"}, {"from": "o1", "to": "o3"}, {"from": "o2", "to": "o3"}], {}
     ws = workers_of(name)
     nodes = [_agent(f"w{i}", title, desc, x=230 * i) for i, (title, desc) in enumerate(ws)]
     if arm == "lead":

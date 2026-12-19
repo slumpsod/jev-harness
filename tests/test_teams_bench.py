@@ -188,8 +188,14 @@ def test_every_task_and_arm_builds_a_valid_blueprint(tb, tmp_path):
     bps = blueprint.Blueprints(tmp_path / "bp.db", {"timeout_minutes": 1, "max_blueprints": 200})
     for name in tb.TASKS:
         for arm in tb.ARMS:
+            if arm == "owner" and "owner_team" not in tb.TASKS[name]:
+                continue   # (the owner arm is the open set's)
             nodes, edges, opts = tb.build_arm(name, "pipeline" if arm == "pipeline_read" else arm)
             bp = bps.save(f"{name} {arm}", nodes, edges, options=opts)
+            if arm == "owner":
+                assert [n["title"] for n in bp["nodes"]] == ["Builder", "Playtester", "Release", "Finisher"]
+                assert bp["nodes"][0]["weight"] == 5 and len(bp["edges"]) == 4
+                continue
             if arm == "single":
                 assert len(bp["nodes"]) == 1 and bp["options"] == {"check": False}
             elif arm == "lead":
