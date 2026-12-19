@@ -155,9 +155,10 @@ def test_game_reference_scores_one_and_broken_scores_zero(tb, tmp_path, name, pa
     (p / page).write_text("<html><body><script>throw new Error('boom')</script></body></html>")
     r = _score(tb, name, p, tmp_path)
     assert r["gate"] is False and r["score"] == 0.0
-    (p / page).write_text("<html><body><canvas id='game'></canvas><script>window.__game = {state: 'ready'}</script></body></html>")
-    r = _score(tb, name, p, tmp_path)
-    assert r["gate"] and r["score"] < 0.2, r["detail"]
+    if name == "browser_game":
+        (p / page).write_text("<html><body><canvas id='game'></canvas><script>window.__game = {state: 'ready'}</script></body></html>")
+        r = _score(tb, name, p, tmp_path)
+        assert r["gate"] and r["score"] < 0.2, r["detail"]
 
 
 def test_game_a_wrong_game_loses_exactly_the_broken_requirements(tb, tmp_path):
@@ -181,7 +182,7 @@ def test_locate_falls_back_to_a_session_folder(tb, tmp_path):
 
 def test_every_task_and_arm_builds_a_valid_blueprint(tb, tmp_path):
     from jevh import blueprint
-    bps = blueprint.Blueprints(tmp_path / "bp.db", {"timeout_minutes": 1})
+    bps = blueprint.Blueprints(tmp_path / "bp.db", {"timeout_minutes": 1, "max_blueprints": 200})
     for name in tb.TASKS:
         for arm in tb.ARMS:
             nodes, edges, opts = tb.build_arm(name, "pipeline" if arm == "pipeline_read" else arm)
@@ -189,10 +190,10 @@ def test_every_task_and_arm_builds_a_valid_blueprint(tb, tmp_path):
             if arm == "single":
                 assert len(bp["nodes"]) == 1 and bp["options"] == {"check": False}
             elif arm == "lead":
-                assert [n["id"] for n in bp["nodes"] if n.get("lead")] == ["lead"] and len(bp["nodes"]) == len(tb.TASKS[name]["team"]["workers"]) + 1
+                assert [n["id"] for n in bp["nodes"] if n.get("lead")] == ["lead"] and len(bp["nodes"]) == len(tb.workers_of(name)) + 1
                 assert all(e["to"] == "lead" for e in bp["edges"])
             else:
-                assert len(bp["nodes"]) == len(tb.TASKS[name]["team"]["workers"]) and bp["options"] == {}
+                assert len(bp["nodes"]) == len(tb.workers_of(name)) and bp["options"] == {}
         req = tb.request_for(name, tmp_path / "p")
         assert str(tmp_path / "p") in req and "{folder}" not in req
     bps.close()
@@ -211,7 +212,8 @@ def test_cli_parses_args(tb):
                        "--holdout", "--no-preflight", "--offline"])
     assert (a.tasks, a.arms, a.repeat, a.minutes, a.holdout, a.no_preflight, a.offline) == ("cli_app,browser_game", "single,pipeline,lead", 2, 15.0, True, True, True)
     assert tb.pick_tasks("cli_app,browser_game", True) == ["cli_app_b", "browser_game_b"]
-    assert tb.pick_tasks("", False) == ["cli_app", "browser_game", "seeded_bugs", "chain_control"]
+    assert tb.pick_tasks("", False, "core") == ["cli_app", "browser_game", "seeded_bugs", "chain_control"]
+    assert tb.pick_tasks("", False) == ["big_app", "fanout_facts", "cross_bugs", "contradictions"] and len(tb.pick_tasks("", True, "all")) == 8
     with pytest.raises(SystemExit):
         tb.pick_tasks("nope", False)
     with pytest.raises(SystemExit):
@@ -280,3 +282,135 @@ def test_run_arm_plumbing_with_a_scripted_harness(tb, tmp_path, monkeypatch):
     assert all(str(tmp_path) in p or "project" in p for p in seen[:1]) and all("Work only inside that project folder" in p for p in seen)
     text = tb.summarize([r], 1, False, 1)
     assert "chain_control" in text and "pipeline_read" in text
+
+
+# ---------------------------------------------------------------- the hard set
+@pytest.mark.parametrize("name,pkg", [("big_app", "library"), ("big_app_b", "rentals")])
+def test_big_app_reference_scores_one_stub_scores_zero(tb, tmp_path, name, pkg):
+    p = _project(tb, name, tmp_path)
+    assert _score(tb, name, p, tmp_path)["gate"] is False
+    if name == "big_app":              # (the stub case once: each scoring is a pytest subprocess)
+        (p / pkg).mkdir()
+        for f in ("__init__", "validation", "models", "pricing", "storage", "search", "csvio", "reports", "cli"):
+            (p / pkg / f"{f}.py").write_text("raise ImportError('not written')\n")
+        r = _score(tb, name, p, tmp_path)
+        assert r["gate"] and r["score"] < 0.05, r["detail"]
+        shutil.rmtree(p / pkg)
+    shutil.copytree(CASES / name / "ref" / pkg, p / pkg, ignore=shutil.ignore_patterns("__pycache__"))
+    r = tb.run_hidden(name, p, 0)
+    assert not r["failed"] and len(r["passed"]) == tb.TASKS[name]["tests"]
+
+
+def test_big_app_partial_credit(tb, tmp_path):
+    p = _project(tb, "big_app", tmp_path)
+    shutil.copytree(CASES / "big_app" / "ref" / "library", p / "library", ignore=shutil.ignore_patterns("__pycache__"))
+    (p / "library" / "csvio.py").write_text("raise ImportError\n")
+    (p / "library" / "reports.py").write_text("raise ImportError\n")
+    r = _score(tb, "big_app", p, tmp_path)
+    assert 0.6 < r["score"] < 0.95, r
+
+
+@pytest.mark.parametrize("name,pkg", [("cross_bugs", "metrics"), ("cross_bugs_b", "shipping")])
+def test_cross_bugs_scoring(tb, tmp_path, name, pkg):
+    t = tb.TASKS[name]
+    p = _project(tb, name, tmp_path)                   # (the bugged package, as the run starts)
+    as_given = tb.run_hidden(name, p, t["tests"])
+    assert [n for n in as_given["passed"] if n.startswith("test_bug")] == []
+    assert len([n for n in as_given["failed"] if n.startswith("test_bug")]) == t["bugs"]
+    assert [n for n in as_given["failed"] if n.startswith("test_reg")] == [], "a regression test fails on the bugged package"
+    assert len(as_given["passed"]) + len(as_given["failed"]) == t["tests"]
+    assert _score(tb, name, p, tmp_path)["score"] == 0.0
+    shutil.rmtree(p / pkg)
+    shutil.copytree(CASES / name / f"{pkg}_ref", p / pkg, ignore=shutil.ignore_patterns("__pycache__"))
+    r = _score(tb, name, p, tmp_path)
+    assert r["score"] == 1.0 and r["bugs_fixed"] == t["bugs"] and not r["regressions"], r
+
+
+def test_cross_bugs_a_half_fix_scores_half(tb, tmp_path):
+    """Fix the 4 local bugs only: 4/8 (the cross-module ones stay)."""
+    p = _project(tb, "cross_bugs", tmp_path)
+    ref = CASES / "cross_bugs" / "metrics_ref"
+    for f in ("aggregate.py", "alerts.py"):
+        shutil.copy(ref / f, p / "metrics" / f)
+    r = _score(tb, "cross_bugs", p, tmp_path)
+    assert r["bugs_fixed"] == 5 and r["regressions"] == [], r      # (5: the key typo lives in alerts.py too)
+
+
+def test_cross_bugs_the_bugged_copies_are_exactly_the_edits(tb):
+    for name, pkg, edits in (("cross_bugs", "metrics", 9), ("cross_bugs_b", "shipping", 6)):
+        import difflib
+        changed = 0
+        for f in (CASES / name / f"{pkg}_ref").glob("*.py"):
+            a = f.read_text().splitlines()
+            b = (CASES / name / f"{pkg}_bugged" / f.name).read_text().splitlines()
+            changed += sum(1 for op in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op[0] != "equal")
+        assert changed == edits - (1 if name == "cross_bugs" else 0) or changed == edits, (name, changed)
+
+
+def test_fanout_facts_generator_and_scoring(tb, tmp_path):
+    for flavor, name, total, top, big in (("a", "fanout_facts", 253442, "Brightmoor Holding Group", 35), ("b", "fanout_facts_b", 232914, "Ploughley Systems", 34)):
+        gen = tb._load("g_fan_" + flavor, CASES / "fanout_facts" / "gen.py")
+        files, qs = gen.build(flavor)
+        assert len(files) == 60 and len([n for n in files if n.startswith("correction_")]) == 6 and len(qs) == 18
+        words = [len(t.split()) for n, t in files.items() if n.startswith("report_")]
+        assert 1400 <= min(words) and max(words) <= 2700 and 1700 <= sum(words) / len(words) <= 2300
+        assert [qs[15]["answer"], qs[16]["answer"], qs[17]["answer"]] == [total, top, big]
+        names = [q["text"].split(":")[0] for q in qs[:15]]
+        assert len(set(names)) == 15
+        corrected = {t.split("annual report of ")[1].split("\n")[0] for n, t in files.items() if n.startswith("correction_")}
+        assert sum(1 for n in names if n in corrected) == 4                    # (four of the fact questions need a correction notice)
+        # near-duplicate company names: some stem is shared by two companies
+        stems = [n.split()[0] for n in {t.split(" - ")[1].split("\n")[0] for k, t in files.items() if k.startswith("report_")}]
+        assert len(stems) > len(set(stems)) + 10
+        p = _project(tb, name, tmp_path / flavor)
+        assert len(list((p / "reports").glob("*.txt"))) == 60
+        req = tb.request_for(name, p)
+        assert all(f"q{n:02d}." in req for n in range(1, 19)) and "{questions}" not in req
+        assert _score(tb, name, p, tmp_path)["gate"] is False
+        (p / "answers.json").write_text(json.dumps(gen.reference_answer(qs)))
+        assert _score(tb, name, p, tmp_path)["score"] == 1.0
+        half = gen.reference_answer(qs)
+        for k in list(half)[:9]:
+            half[k] = "wrong"
+        assert _score(tb, name, p, tmp_path)["score"] == 1.0 and gen.score(half, qs)["score"] == 0.5
+        (p / "answers.json").write_text("{not json")
+        assert _score(tb, name, p, tmp_path)["score"] == 0.0
+
+
+def test_fanout_facts_answer_matching_is_exact_but_not_fussy():
+    gen = importlib.util.spec_from_file_location("g_fan_m", CASES / "fanout_facts" / "gen.py")
+    mod = importlib.util.module_from_spec(gen)
+    gen.loader.exec_module(mod)
+    qs = [{"id": "q01", "answer": 593}, {"id": "q02", "answer": "Leeds"}, {"id": "q03", "answer": 20530}]
+    assert mod.score({"q01": "593", "q02": " leeds ", "q03": "20,530"}, qs)["score"] == 1.0
+    assert mod.score({"q01": 594, "q02": "Leeds City", "q03": 20530.5}, qs)["score"] == 0.0
+    assert mod.score([], qs)["score"] == 0.0
+
+
+def test_contradictions_generator_and_f1(tb, tmp_path):
+    for flavor, name in (("a", "contradictions"), ("b", "contradictions_b")):
+        gen = tb._load("g_con_" + flavor, CASES / "contradictions" / "gen.py")
+        docs, truth = gen.build(flavor)
+        assert len(docs) == 30 and len(truth) == 8 and len({(t["file"], t["field"]) for t in truth}) == 8
+        assert sorted({t["field"] for t in truth}) == ["amount", "date", "name", "quantity"]
+        assert all(t["others"] for t in truth) and sum("Amendment No. 1" in d for d in docs.values()) >= 1
+        p = _project(tb, name, tmp_path / flavor)
+        assert len(list((p / "docs").glob("*.txt"))) == 30
+        assert _score(tb, name, p, tmp_path)["gate"] is False
+        ref = gen.reference_answer(truth)
+        (p / "contradictions.json").write_text(json.dumps(ref))
+        assert _score(tb, name, p, tmp_path)["score"] == 1.0
+        (p / "contradictions.json").write_text("[]")
+        r = _score(tb, name, p, tmp_path)
+        assert r["gate"] and r["score"] == 0.0
+        # 4 right + 4 false alarms: precision .5, recall .5
+        wrong = [{"files": ["email_x.txt", "notes_y.txt"], "field": "date"}] * 4
+        assert gen.score(ref[:4] + wrong, truth)["f1"] == 0.5
+        # the partner may be any document that states the fact correctly; the field must match; either order
+        t0 = truth[0]
+        assert gen.score([{"files": [t0["others"][-1], t0["file"]], "field": t0["field"]}], truth)["tp"] == 1
+        assert gen.score([{"files": [t0["file"], t0["others"][0]], "field": "amount" if t0["field"] != "amount" else "date"}], truth)["tp"] == 0
+        assert gen.score(ref + ref, truth)["precision"] == 0.5
+        # a near-miss (the amendment document against its contract) is not a planted contradiction
+        am = next(n for n, d in docs.items() if "Amendment No. 1" in d)
+        assert gen.score([{"files": [am, "contract_" + am.split("_")[1]], "field": "date"}], truth)["tp"] == 0

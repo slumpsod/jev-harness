@@ -29,6 +29,23 @@ splits into parts needing different attention, and to NOT win on a strictly sequ
                 The CONTROL: each step needs the one before, so a team should NOT beat one assistant here (if it does, suspect
                 the measure; if it loses badly, the hand-offs cost something).
 
+THE HARD SET (--set hard, the default; written after the first live run showed one assistant (Qwen4-35B-A3B) scoring 1.00 on all four tasks above in 0.7-5 minutes,
+so those are now the `core` set: a regression and cost check). These are big enough to overflow one worker's attention or context, not trickier wording. The aim is
+a single assistant that fails 30-70% within --minutes 20 (the default is now 20); NONE of this has been run live, the bands are guesses:
+  big_app        a library lending system in 8 modules (validation, models, pricing, storage, search, csvio, reports, cli) from 44 numbered requirements; score =
+                 fraction of 230 hidden pytest cases (many are edge cases tied to one requirement number) that pass. Team: Spec -> 3 module workers -> Integrator.
+  fanout_facts   60 generated company reports of 1,500-2,500 words (units in thousands or millions, near-duplicate company names, prior-year and target numbers
+                 as distractors, 6 correction notices that supersede a figure) and 18 questions: 15 facts from 15 different reports and 3 totals over ALL of them;
+                 score = exact-match fraction of answers.json. Team: 4 readers (15 files each, writing fact tables) -> Combiner.
+  cross_bugs     a 6-file, ~300-line package (a log -> report pipeline) with 8 seeded bugs, 4 of them only visible across module interfaces (seconds shown as
+                 milliseconds, swapped window arguments, a changed return shape still unpacked the old way, a key typo between producer and consumer), 84 hidden
+                 regression tests; score like seeded_bugs. Team: file reviewers -> Integration reviewer -> Fixer.
+  contradictions 30 documents (contracts, invoices, emails, meeting notes) with 8 planted contradictions (dates, amounts, names, quantities) and look-alike
+                 non-contradictions (formatting, approximations, part payments, recorded amendments); score = F1 of contradictions.json against the planted list.
+                 Team: 3 shard readers -> Reconciler.
+Each has a `_b` held-out variant (a rental shop instead of a library; another seed and cast of companies; a shipping package instead of a metrics one). The
+fixtures are made from seeds at run time (`teams_cases/*/gen.py`), the hidden tests and reference answers stay in teams_cases/.
+
 Arms (the same request text, the same project folder and time limit for each; blueprint.run_blueprint with a real Harness):
   single         one assistant, one node, check off
   pipeline       the task's team in its drawn order (default options: the check on)
@@ -316,21 +333,161 @@ TASKS: dict[str, dict] = {
                              "the final number to result.txt. Say the row count after each step, and check the number by working it out a second way."))},
                         "shape": "chain"},
 }
+# ---------------------------------------------------------------- the HARD set (written after the first live result: the four
+# tasks above were all done perfectly by one assistant in 1-5 minutes; these are big enough to overflow one worker's attention)
+def _score_json_answers(task: dict, project: Path, sessions: Path) -> dict:
+    root = locate(project, sessions, task["out"])
+    if root is None:
+        return {"gate": False, "score": 0.0, "detail": f"{task['out']} was not made"}
+    gen = _load("teams_gen_" + task["dir"], CASES / task["dir"] / "gen.py")
+    try:
+        got = json.loads((root / task["out"]).read_text(encoding="utf-8", errors="replace"))
+    except ValueError as e:
+        return {"gate": True, "score": 0.0, "detail": f"{task['out']} is not JSON ({e})"}
+    if task["kind"] == "facts":
+        _, qs = gen.build(task["flavor"])
+        r = gen.score(got, qs)
+        return {"gate": True, "score": r["score"], "detail": f"{len(r['right'])}/{len(qs)} answers right" + (f"; wrong: {', '.join(r['wrong'])}" if r["wrong"] else "")}
+    _, truth = gen.build(task["flavor"])
+    r = gen.score(got if isinstance(got, list) else [], truth)
+    return {"gate": True, "score": r["f1"], "detail": f"F1 {r['f1']:.2f} (found {r['tp']} of {r['planted']} planted, {r['predicted']} listed)"}
+
+
+def _setup_generated(task: dict, folder: Path) -> None:
+    gen = _load("teams_gen_" + task["dir"], CASES / task["dir"] / "gen.py")
+    (gen.write_files if task["kind"] == "facts" else gen.write_docs)(folder / task["subdir"], task["flavor"])
+
+
+def _fill_questions(task: dict, text: str) -> str:
+    if "{questions}" not in text:
+        return text
+    gen = _load("teams_gen_" + task["dir"], CASES / task["dir"] / "gen.py")
+    _, qs = gen.build(task["flavor"])
+    return text.replace("{questions}", "\n".join(f"{q['id']}. {q['text']}" for q in qs))
+
+
+def _fanout_team(flavor: str) -> dict:
+    gen = _load("teams_gen_fanout_facts", CASES / "fanout_facts" / "gen.py")
+    names = sorted(gen.build(flavor)[0])
+    readers = []
+    for i in range(4):
+        mine = names[i * 15:(i + 1) * 15]
+        readers.append((f"Reader {i + 1}", f"Reader {i + 1}. Your files in reports/ are exactly these 15: {', '.join(mine)}. Read each one completely (do not skim: the "
+                        f"key figures sit in the middle of long text, next to prior-year figures and targets). For every report write one record to facts_{i + 1}.json "
+                        "in the project folder: company name (exact), the units its money figures are stated in (thousands or millions), revenue for the year, net profit "
+                        "for the year, employees at year end, headquarters city, chief executive, year founded, number of offices and sites, each as printed, and the "
+                        "converted USD-millions revenue and profit. For a correction notice record the company, the field it replaces and the new figure. Say how many "
+                        "records you wrote."))
+    readers.append(("Combiner", "Combiner. Read facts_1.json to facts_4.json (the readers' fact tables, in the project folder). Apply the correction notices to the "
+                    "companies they name, then answer the 18 questions of the request and write answers.json. Work the three totals out with a script over the "
+                    "tables, not in your head, and spot-check at least three of the single-fact answers against the report files themselves (a reader may have "
+                    "taken a prior-year figure or the wrong unit)."))
+    return {"workers": readers}
+
+
+def _contra_team(flavor: str) -> dict:
+    gen = _load("teams_gen_contradictions", CASES / "contradictions" / "gen.py")
+    names = sorted(gen.build(flavor)[0])
+    shard = [names[i * 10:(i + 1) * 10] for i in range(3)]
+    ws = [(f"Reader {i + 1}", f"Reader {i + 1}. Your files in docs/ are exactly these 10: {', '.join(shard[i])}. Read each completely. For each, write a record in "
+           f"facts_{i + 1}.json in the project folder with: the file name, the contract it concerns (the code in its title), and every fact it states about that "
+           "contract: the supplier's company name exactly as written, the signatory, the start date and end date (as YYYY-MM-DD), the total contract value, the "
+           "total quantity, with the exact sentence for each, and any qualifier: approximate, a part payment, a partial delivery, or a recorded amendment. Do not "
+           "compare documents yourself.") for i in range(3)]
+    ws.append(("Reconciler", "Reconciler. Read facts_1.json to facts_3.json. Group the facts by contract and by kind of fact, normalise the writing (dates, amounts, "
+               "company suffixes, initials), and find the real contradictions as the request defines them: two documents giving different values for the same fact of "
+               "the same contract. Throw out the non-contradictions (formatting, approximations, part payments, partial deliveries, recorded amendments). Check each one "
+               "you keep against the two source documents, then write contradictions.json as the request says."))
+    return {"workers": ws}
+
+
+def _big_team(pkg: str, spans: tuple[str, str, str], mods: tuple[str, str, str]) -> dict:
+    return {"workers": _briefs(
+        ("Spec and Interfaces", f"Spec and interfaces. Read the request closely and write SPEC.md in the project folder: for each of the eight modules every function and class "
+         f"with its exact signature, return value, error types and codes, and the numbered requirement it comes from (copy the rules, drop none), the data shapes shared between "
+         f"modules (the dict keys of a book/item, member/customer, loan/rental) and the order of the checks where the request gives one. Then create the package {pkg}/ with "
+         f"__init__.py and the eight module files holding only signatures and docstrings. Write no logic."),
+        ("Foundations", f"Implement {mods[0]} exactly as SPEC.md and the request say ({spans[0]}). Test every function with small scripts at its edges: invalid input, boundaries, rounding."),
+        ("Core", f"Implement {mods[1]} exactly as SPEC.md and the request say ({spans[1]}). The foundations may already be done: use them. Test every function at its edges, "
+                 "including the order of the error checks, persistence to the file and what is returned as a copy."),
+        ("Outer layers", f"Implement {mods[2]} exactly as SPEC.md and the request say ({spans[2]}): exact output strings, ordering, exit codes. Use the other modules' real functions."),
+        ("Integrator", f"Integrate and verify. Write a pytest file of your own in the project folder with at least one case per numbered requirement (exact values, error codes, "
+                       f"output strings, the order of checks), run it, fix every failure in whichever module it is in, and run `python -m {pkg}.cli` for real. Finish only when all pass.")
+    )}
+
+
+def _cross_team(pkg: str, files: str) -> dict:
+    return {"workers": _briefs(
+        ("File Reviewers", f"File reviewers. For every module of the package {pkg}/ ({files}) in turn: read it, check each function against its own docstring, and write its "
+                           f"INTERFACES.md section in the project folder: each public function's signature, the units it takes and returns (seconds, bytes, kg...), the shape and "
+                           "keys of what it returns, its defaults, its argument order, what it assumes of its callers. Note any local bug you see (do not fix anything yet)."),
+        ("Integration Reviewer", f"Integration reviewer. With INTERFACES.md in hand, read every place where one module calls another ({pkg}/ and its pipeline or invoice code) "
+                                 "and check each call against the callee's documented contract: argument order, units, the shape of what comes back and how it is unpacked, the key "
+                                 "names read from what another module produced. Write each mismatch (with file and line) and each local bug from the reviewers into BUGS.md. Do not fix anything."),
+        ("Fixer", "Fixer. Fix every bug in BUGS.md in the package's own files with the smallest change each (no refactoring; keep every function's name, signature and documented "
+                  "behaviour), then re-read each module's docstrings against its code once more for any the reviewers missed, and write and run a few small scripts that use the "
+                  "modules together (log or order text in, report or invoice out) to confirm.")
+    )}
+
+
+_BIG_A = _big_team("library", ("requirements 1-17: validation, models, pricing", "requirements 18-31: storage, search", "requirements 32-44: csvio, reports, cli"),
+                   ("library/validation.py, library/models.py, library/pricing.py", "library/storage.py and library/search.py", "library/csvio.py, library/reports.py and library/cli.py"))
+_BIG_B = _big_team("rentals", ("requirements 1-14: validation, models, pricing", "requirements 15-27: storage, search", "requirements 28-40: csvio, reports, cli"),
+                   ("rentals/validation.py, rentals/models.py, rentals/pricing.py", "rentals/storage.py and rentals/search.py", "rentals/csvio.py, rentals/reports.py and rentals/cli.py"))
+_CROSS_A = ("This project folder ({folder}) has the Python package `metrics/` (six files: units, collector, aggregate, alerts, report, pipeline): it reads a log of measurements, "
+            "summarises a time window per metric, raises alerts and prints a report. It has bugs. Some are inside one function (the docstring says one thing and the code does "
+            "another); others only show when modules are used together, where one module breaks the contract another documents (units, argument order, the shape or keys of what "
+            "is passed). Each module's docstrings state its contract. Find and fix all the bugs. Change only what is needed: every function keeps its name, signature and "
+            "documented behaviour, and everything that works now must keep working. Say what you fixed.")
+_CROSS_B = ("This project folder ({folder}) has the Python package `shipping/` (five files: weights, parser, pricing, stock, invoice): it reads order lines, prices them, "
+            "reserves stock and prints an invoice. It has bugs. Some are inside one function (the docstring says one thing and the code does another); others only show when "
+            "modules are used together, where one module breaks the contract another documents (units, argument order, the keys of what is passed). Each module's docstrings "
+            "state its contract. Find and fix all the bugs. Change only what is needed: every function keeps its name, signature and documented behaviour, and everything that "
+            "works now must keep working. Say what you fixed.")
+
+TASKS.update({
+    "big_app": {"dir": "big_app", "split": "main", "score": score_pytest, "marker": "library/cli.py", "tests": 230, "team": _BIG_A, "shape": "spec>(a,b,c)>int", "hard": True},
+    "big_app_b": {"dir": "big_app_b", "split": "held", "score": score_pytest, "marker": "rentals/cli.py", "tests": 206, "team": _BIG_B, "shape": "spec>(a,b,c)>int", "hard": True},
+    "fanout_facts": {"dir": "fanout_facts", "split": "main", "score": _score_json_answers, "kind": "facts", "flavor": "a", "out": "answers.json", "subdir": "reports",
+                     "setup_fn": _setup_generated, "fmt": _fill_questions, "team": _fanout_team("a"), "shape": "fan", "hard": True},
+    "fanout_facts_b": {"dir": "fanout_facts", "split": "held", "score": _score_json_answers, "kind": "facts", "flavor": "b", "out": "answers.json", "subdir": "reports",
+                       "setup_fn": _setup_generated, "fmt": _fill_questions, "team": _fanout_team("b"), "shape": "fan", "hard": True},
+    "cross_bugs": {"dir": "cross_bugs", "split": "main", "score": score_bugs, "marker": "metrics/pipeline.py", "tests": 92, "bugs": 8, "setup": ("metrics_bugged", "metrics"),
+                   "request": _CROSS_A, "team": _cross_team("metrics", "units, collector, aggregate, alerts, report, pipeline"), "shape": "chain", "hard": True},
+    "cross_bugs_b": {"dir": "cross_bugs_b", "split": "held", "score": score_bugs, "marker": "shipping/invoice.py", "tests": 60, "bugs": 6, "setup": ("shipping_bugged", "shipping"),
+                     "request": _CROSS_B, "team": _cross_team("shipping", "weights, parser, pricing, stock, invoice"), "shape": "chain", "hard": True},
+    "contradictions": {"dir": "contradictions", "split": "main", "score": _score_json_answers, "kind": "contra", "flavor": "a", "out": "contradictions.json", "subdir": "docs",
+                       "setup_fn": _setup_generated, "team": _contra_team("a"), "shape": "fan", "hard": True},
+    "contradictions_b": {"dir": "contradictions", "split": "held", "score": _score_json_answers, "kind": "contra", "flavor": "b", "out": "contradictions.json", "subdir": "docs",
+                         "setup_fn": _setup_generated, "team": _contra_team("b"), "shape": "fan", "hard": True},
+})
+CORE_TASKS = ("cli_app", "browser_game", "seeded_bugs", "chain_control")
+HARD_TASKS = ("big_app", "fanout_facts", "cross_bugs", "contradictions")
+
 ARMS = ("single", "pipeline", "pipeline_read", "lead")
 
 
 def request_for(name: str, folder: Path) -> str:
     t = TASKS[name]
-    if "request" in t:
-        return t["request"].replace("{folder}", str(folder)) + "\n\n" + STAY
-    return _task_text(t["dir"], folder=str(folder))
+    text = (t["request"].replace("{folder}", str(folder)) + "\n\n" + STAY) if "request" in t else _task_text(t["dir"], folder=str(folder))
+    return t["fmt"](t, text) if "fmt" in t else text
 
 
 def setup_project(name: str, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    src = TASKS[name].get("setup")
-    if src:
-        shutil.copy(CASES / TASKS[name]["dir"] / src[0], folder / src[1])
+    t = TASKS[name]
+    if t.get("setup"):
+        src = CASES / t["dir"] / t["setup"][0]
+        if src.is_dir():
+            shutil.copytree(src, folder / t["setup"][1], ignore=shutil.ignore_patterns("__pycache__"))
+        else:
+            shutil.copy(src, folder / t["setup"][1])
+    if t.get("setup_fn"):
+        t["setup_fn"](t, folder)
+
+
+def workers_of(name: str) -> list[tuple[str, str]]:
+    return TASKS[name]["team"]["workers"]
 
 
 def build_arm(name: str, arm: str) -> tuple[list[dict], list[dict], dict]:
@@ -338,7 +495,7 @@ def build_arm(name: str, arm: str) -> tuple[list[dict], list[dict], dict]:
     t = TASKS[name]
     if arm == "single":
         return [_agent("one", "Assistant", "Do the whole request.")], [], {"check": False}
-    ws = t["team"]["workers"]
+    ws = workers_of(name)
     nodes = [_agent(f"w{i}", title, desc, x=230 * i) for i, (title, desc) in enumerate(ws)]
     if arm == "lead":
         nodes.append({**_agent("lead", "Lead", "You lead this team. Break the request into briefs for your workers, in a sensible order, give "
@@ -348,6 +505,10 @@ def build_arm(name: str, arm: str) -> tuple[list[dict], list[dict], dict]:
         return nodes, [{"from": n["id"], "to": "lead"} for n in nodes[:-1]], {}
     if t["shape"] == "spec>(a,b)>int":      # Spec -> [A, B] -> Integrator
         edges = [{"from": "w0", "to": "w1"}, {"from": "w0", "to": "w2"}, {"from": "w1", "to": "w3"}, {"from": "w2", "to": "w3"}]
+    elif t["shape"] == "spec>(a,b,c)>int":   # Spec -> [A, B, C] -> Integrator
+        edges = [{"from": "w0", "to": f"w{i}"} for i in (1, 2, 3)] + [{"from": f"w{i}", "to": "w4"} for i in (1, 2, 3)]
+    elif t["shape"] == "fan":                # every reader -> the last worker
+        edges = [{"from": f"w{i}", "to": f"w{len(ws) - 1}"} for i in range(len(ws) - 1)]
     else:
         edges = [{"from": f"w{i}", "to": f"w{i + 1}"} for i in range(len(ws) - 1)]
     return nodes, edges, {}
@@ -447,11 +608,14 @@ def summarize(rows: list[dict], repeat: int, holdout: bool, minutes: float | Non
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--config")
-    ap.add_argument("--tasks", default="", help="comma list of cli_app, browser_game, seeded_bugs, chain_control (default all); "
-                                                "with --holdout their _b variants are used")
+    ap.add_argument("--set", dest="which", choices=["hard", "core", "all"], default="hard",
+                    help="which tasks when --tasks is not given: hard (big_app, fanout_facts, cross_bugs, contradictions: the ones a single assistant "
+                         "can fail), core (cli_app, browser_game, seeded_bugs, chain_control: a single assistant did all four perfectly in 1-5 minutes; "
+                         "keep them as the regression and cost set) or all")
+    ap.add_argument("--tasks", default="", help="comma list of task names (e.g. big_app,cross_bugs,cli_app); with --holdout their _b variants are used")
     ap.add_argument("--arms", default=",".join(ARMS), help=f"comma list of {', '.join(ARMS)}")
     ap.add_argument("--repeat", type=int, default=2)
-    ap.add_argument("--minutes", type=float, default=15, help="the team's time limit per run, the same for every arm")
+    ap.add_argument("--minutes", type=float, default=20, help="the team's time limit per run, the same for every arm")
     ap.add_argument("--holdout", action="store_true", help="the held-out variants (cli_app_b, browser_game_b, seeded_bugs_b, chain_control_b)")
     ap.add_argument("--offline", action="store_true", help="re-sweep the saved raw results")
     ap.add_argument("--no-preflight", action="store_true", help="skip the check that the model answers before the run")
@@ -459,9 +623,10 @@ def parse_args(argv=None):
     return ap.parse_args(argv)
 
 
-def pick_tasks(spec: str, holdout: bool) -> list[str]:
-    base = [t for t in ("cli_app", "browser_game", "seeded_bugs", "chain_control")]
-    want = [x.strip().removesuffix("_b") for x in spec.split(",") if x.strip()] or base
+def pick_tasks(spec: str, holdout: bool, which: str = "hard") -> list[str]:
+    base = list(CORE_TASKS + HARD_TASKS)
+    want = [x.strip().removesuffix("_b") for x in spec.split(",") if x.strip()] or \
+        list({"hard": HARD_TASKS, "core": CORE_TASKS, "all": CORE_TASKS + HARD_TASKS}[which])
     bad = [w for w in want if w not in base]
     if bad:
         raise SystemExit(f"unknown task(s) {bad}: {', '.join(base)}")
@@ -482,7 +647,7 @@ def main(argv: list[str] | None = None) -> int:
     arms = [x.strip() for x in a.arms.split(",") if x.strip()]
     if bad := [x for x in arms if x not in ARMS]:
         raise SystemExit(f"unknown arm(s) {bad}: {', '.join(ARMS)}")
-    tasks = pick_tasks(a.tasks, a.holdout)
+    tasks = pick_tasks(a.tasks, a.holdout, a.which)
     skipped: dict[str, str] = {}
     if any(TASKS[t].get("needs_browser") for t in tasks):
         why = have_browser()

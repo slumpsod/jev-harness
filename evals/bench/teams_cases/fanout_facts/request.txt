@@ -1,0 +1,7 @@
+The folder reports/ in this project folder ({folder}) holds 60 text files: 54 annual reports of companies (report_01.txt to report_54.txt, each 1,500 to 2,500 words) and 6 correction notices (correction_1.txt to correction_6.txt). Several companies have near-identical names ("Alder Holdings" and "Alder Holding Group" are two different companies), so match names exactly. Reports state their money figures in USD millions or in USD thousands: the header of the financial section says which. A report also quotes other numbers (prior-year figures, targets, capital spending, disposals): answer with the figure for the year the question asks about. A correction notice replaces the one figure of its report that it names: use the corrected figure for that company everywhere, including in the totals.
+
+Answer these 18 questions and write the answers to answers.json in the project folder: one JSON object whose keys are "q01" to "q18" and whose values are the answers (a plain number for numbers, with no commas or units; a string for names and cities).
+
+{questions}
+
+Read the files: the answers are not guessable. Your answer should say that answers.json is written.

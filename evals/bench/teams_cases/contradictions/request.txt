@@ -1,0 +1,12 @@
+The folder docs/ in this project folder ({folder}) holds 30 text documents about six supply contracts: the contracts themselves, invoices, emails and meeting notes (about 5 documents per contract, each file named after its kind and the supplier). Some documents state a fact about a contract that DISAGREES with what another document says about the same fact of the same contract.
+
+Find every such contradiction and write them to contradictions.json in the project folder: a JSON list with one object per contradiction, like
+  {"files": ["invoice1_acme.txt", "contract_acme.txt"], "field": "amount"}
+where "files" are the two document file names that disagree (the one that is wrong and one document that states the right value) and "field" is one of "date", "amount", "name" or "quantity" (a start or end date is "date"; the supplier's company name or the signatory's name is "name").
+
+What counts and what does not:
+ - It is a contradiction when two documents give different values for the same fact of the same contract: a different date, a different total contract value, a different company or person, a different total quantity.
+ - It is NOT a contradiction when: the value is only written differently (2025-03-03 and March 3, 2025; $12,000 and 12,000 USD), rounded and said to be approximate ("about $12k"), shortened (a company name without "Ltd", "D. Whitfield" for "Dana Whitfield"); when a document gives a different number that is a part of the total and says so (part payment 1 of 3, the first delivery covered some of the units); or when a document explicitly records an amendment that changed a value.
+ - List each contradiction once. Do not list pairs that merely look suspicious: a wrong entry costs as much as a missed one.
+
+Read every document; do not guess from the file names. Your answer should say how many contradictions you found.

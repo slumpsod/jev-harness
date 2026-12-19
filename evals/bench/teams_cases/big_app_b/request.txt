@@ -1,0 +1,60 @@
+Build a tool rental shop system in Python 3 (standard library only) as a package called `rentals` inside this project folder: {folder}
+It has exactly these eight modules with exactly these functions. Everything below is a numbered requirement and each is checked. Dates are datetime.date objects. "Raises ValueError" means exactly that exception type.
+
+rentals/validation.py
+ 1. valid_sku(s) -> bool: 2 to 4 capital letters, a hyphen, then exactly 3 digits ("DRL-001").
+ 2. valid_customer_id(s) -> bool: the capital letter C followed by exactly 4 digits.
+ 3. valid_phone(s) -> bool: after removing spaces, hyphens and round brackets, an optional leading + and then 10 to 12 digits, nothing else.
+ 4. normalize_name(s) -> str: whitespace collapsed to single spaces and trimmed, each word's first letter capital and the rest lowercase. ValueError if nothing is left.
+ 5. parse_date(s) -> date: "YYYY-MM-DD" or "MM/DD/YYYY" (month first); ValueError for anything else or a date that does not exist.
+
+rentals/models.py (plain dicts)
+ 6. make_item(sku, name, category, daily_rate, qty=1, tags=()) -> {"sku", "name" (whitespace collapsed), "category", "daily_rate" (float rounded to 2 decimals), "qty", "tags" (stripped, lowercased, no repeats, sorted, empties dropped)}. ValueError for an invalid sku, an empty name, a category other than power, hand, garden, ladder, a rate that is not a number above 0 and at most 500, a qty that is not an int from 0 to 50.
+ 7. make_customer(cid, name, phone, tier="regular") -> {"cid", "name" (normalize_name), "phone" (digits and a leading + only), "tier"}. ValueError for an invalid id or phone or a tier other than regular, gold.
+ 8. make_rental(sku, cid, start, days, qty=1) -> {"sku", "cid", "start", "days", "due": start + days days, "qty", "returned": None}. ValueError unless days is an int from 1 to 90 and qty an int from 1 to 10.
+ 9. rental_status(r, today) -> "returned" if it has a return date; else "late" if today is after the due date; else "due_today" if today is the due date; else "out".
+10. days_late(r, today) -> int >= 0: days from the due date to the return date if returned, otherwise to today; 0 if not late.
+
+rentals/pricing.py (money is a float rounded to cents)
+11. rental_cost(daily_rate, days, qty=1) -> each full 7 days is billed as 5 days, the days left over at the full rate: cost = rate * (days // 7 * 5 + days % 7) * qty. ValueError if days or qty is below 1.
+12. late_fee(daily_rate, late_days, qty=1) -> 0.0 for no late days; otherwise 1.5 times the daily rate for each late day and each unit, never more than 100.00 per unit.
+13. deposit_for(daily_rate, qty=1) -> twice the daily rate times qty, but at least 20.00 and at most 200.00.
+14. apply_code(total, code) -> the total after a discount code (case-insensitive, surrounding spaces ignored): "WELCOME10" takes 10 per cent off, "FLAT5" takes 5.00 off but not below 0, "HALFOFF" halves it. ValueError for another code.
+
+rentals/storage.py
+15. class ShopError(Exception) with a .code string. class Shop(path) holds items (dict by sku), customers (dict by id) and rentals (list), saves them to the JSON file at `path` after every change, and loads the file if it exists (missing is an empty shop; a file that cannot be read back raises ValueError). Dates survive the round trip as dates.
+16. Shop.add_item(sku, name, category, daily_rate, qty=1, tags=()) -> the item dict (made with make_item). A sku already there keeps its first details and gets the qty added, never above 50.
+17. Shop.add_customer(cid, name, phone, tier="regular") -> the customer dict; ShopError("duplicate_customer") for an id already there.
+18. Shop.active_rentals(cid=None, sku=None) -> copies of the rentals with no return date (filtered when given), sorted by due date, then sku. Shop.available(sku) -> the item's qty less the qty of its active rentals (KeyError for an unknown sku).
+19. Shop.rent(sku, cid, today, days, qty=1) -> the new rental dict, with "cost" (rental_cost) and "deposit" (deposit_for, but half of it, rounded to cents, for a gold customer). ShopError codes, checked in this order: "no_customer", "no_item", "banned" (the customer has an active rental that is late today), "limit" (the customer's active rental quantities plus this qty would be more than 4 for a regular customer or 8 for a gold one), "qty" (more than are available). A bad days or qty value is a ValueError.
+20. Shop.return_item(sku, cid, today) -> the rental with "returned" set to today, "late_fee" (late_fee for the days late and qty) and "total_charge" (cost plus late fee); ShopError("no_rental") if the customer has no active rental of that item.
+21. Shop.extend(sku, cid, today, extra_days) -> the rental with days and due date moved on by extra_days and "cost" recalculated for the new total days. ValueError unless extra_days is an int from 1 to 14. ShopError codes: "no_rental", then "late" (today is after the due date), then "too_long" (the total days would pass 90).
+
+rentals/search.py (these take a list of item dicts)
+22. find_items(items, query) -> the items whose name or sku contains the query (case-insensitive, query trimmed); an item whose sku equals the query comes first, the others sorted by lowercase name; an empty query gives [].
+23. by_category(items, category) -> the items of that category.
+24. filter_tags(items, tags, mode="all") -> items with all (mode "all") or any (mode "any") of the tags (stripped, lowercased); no tags means every item; ValueError for another mode.
+25. available_only(items, rentals) -> the items with at least one unit not out on an active rental (a rental with no return date; count qty).
+26. sort_items(items, key="name", reverse=False) -> a new list sorted by "name" (lowercase), "rate" (daily_rate) or "qty", ties by lowercase name; ValueError for another key.
+27. paginate(items, page, per_page=5) -> (the items of that page, the number of pages, at least 1); an empty list for a page past the end; ValueError if page or per_page is below 1.
+
+rentals/csvio.py (comma separated, "\n" line ends, the csv module's quoting)
+28. export_items_csv(items) -> text: header sku,name,category,daily_rate,qty,tags and a row per item (rate with 2 decimals, tags joined with ";").
+29. import_items_csv(text) -> (items, errors): the same header is required (ValueError if the text is empty or the header differs). Each row becomes an item with make_item (empty qty means 1). A bad row (wrong field count, a rate that is not a number, or anything make_item rejects) is skipped and recorded as (its 1-based line number in the file, the message); blank rows are ignored; rows with the same sku are merged into the first (qty added, never above 50).
+30. export_rentals_csv(rentals) -> header sku,cid,start,due,qty,returned and a row per rental (dates as YYYY-MM-DD, returned empty if None).
+31. import_customers_csv(text) -> (customers, errors): header cid,name,phone,tier; rows made with make_customer (empty tier means regular); bad rows as in 29; a cid already seen in the file is an error "duplicate customer id".
+
+rentals/reports.py
+32. late_report(shop, today) -> a list of {"cid", "sku", "days_late", "fee"} for the active rentals that are late, most days late first, then cid, then sku; fee is late_fee for that rental.
+33. revenue(rentals) -> the sum of (cost + late_fee) over the rentals that have been returned (a rental missing a key counts 0 for it), rounded to cents. revenue_by_category(shop) -> {category: that sum for the returned rentals of its items}, categories in alphabetical order, only categories with revenue.
+34. utilisation(shop) -> units out on active rentals divided by total units in stock, rounded to 3 decimals; 0.0 when there is no stock.
+35. customer_summary(shop, cid, today) -> {"name", "tier", "active": total qty out, "late": how many active rentals are late, "fees_due": the sum of their late fees}.
+
+rentals/cli.py
+36. main(argv=None) -> int (it returns the exit code, never raises SystemExit); `python -m rentals.cli ...` runs it. Global options before the command: --db PATH (default shop.json) and --today DATE (parse_date format; default the real today).
+37. add-item SKU NAME CATEGORY RATE [--qty N] [--tag T ...] prints "Added item SKU (N in stock)" (N the total now); add-customer CID NAME PHONE [--tier T] prints "Added customer CID".
+38. rent SKU CID DAYS [--qty N] prints "Due YYYY-MM-DD, cost $X.XX, deposit $X.XX"; return SKU CID prints "Returned, total $X.XX" and, when the late fee is above zero, " (late fee $X.XX)" after it; extend SKU CID DAYS prints "Extended, due YYYY-MM-DD".
+39. find QUERY [--category C] [--available] prints a line per item "SKU | Name | category | $R.RR/day | FREE/QTY" in find_items order (free units over stock), or "(no items)"; late prints "CID SKU Nd $F.FF" per line in late_report order, or "(nothing late)".
+40. Errors: a ShopError prints "error: <code>" to stderr and returns 1; a ValueError (bad data, bad date), bad arguments or an unknown command prints "error: <message>" to stderr and returns 2. Success returns 0.
+
+This is a lot of code: plan it before you write it, keep the modules consistent with each other, and test it by running it. Do not leave anything half-built. Your answer should say where the files are.

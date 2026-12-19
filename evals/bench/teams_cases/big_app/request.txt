@@ -1,0 +1,64 @@
+Build a library lending system in Python 3 (standard library only) as a package called `library` inside this project folder: {folder}
+It has exactly these eight modules with exactly these functions. Everything below is a numbered requirement and each is checked. Dates are datetime.date objects. "Raises ValueError" means exactly that exception type.
+
+library/validation.py
+ 1. valid_isbn(s) -> bool: True for an ISBN-13: spaces and hyphens are ignored, then exactly 13 digits whose check sum is right (digits weighted 1,3,1,3,... from the left, sum divisible by 10). 978-3-16-148410-0 is valid.
+ 2. valid_member_id(s) -> bool: the letter M (capital) followed by exactly 5 digits, nothing else.
+ 3. normalize_name(s) -> str: extra whitespace collapsed to single spaces and trimmed; every word's first letter capital and the rest lowercase, also after a hyphen or an apostrophe ("o'neil-smith  jr" -> "O'Neil-Smith Jr"). ValueError if nothing is left.
+ 4. valid_email(s) -> bool: one @; a local part of at least one of letters, digits and . _ + -; a domain of at least two dot-separated labels, each non-empty, of letters, digits and hyphens, and neither starting nor ending with a hyphen.
+ 5. parse_date(s) -> date: "YYYY-MM-DD" or "DD/MM/YYYY" (surrounding spaces allowed); ValueError for anything else, including a date that does not exist.
+ 6. clean_tags(seq) -> list: each tag stripped and lowercased, empty ones dropped, no repeats, sorted.
+
+library/models.py (plain dicts)
+ 7. make_book(isbn, title, author, copies=1, year=None, tags=()) -> {"isbn": the 13 digits only, "title": whitespace collapsed, "author": normalize_name, "copies": int, "year": int or None, "tags": clean_tags}. ValueError for an invalid isbn, an empty title, copies that is not an int from 0 to 99, a year that is not None or an int from 1450 to 2100.
+ 8. make_member(member_id, name, email, tier="standard") -> {"member_id", "name" (normalize_name), "email" (lowercased), "tier"}. ValueError for an invalid member id or email or a tier other than standard, premium, student.
+ 9. make_loan(isbn, member_id, start, days) -> {"isbn", "member_id", "start", "due": start + days days, "returned": None, "renewals": 0, "days": days}. ValueError unless days is an int from 1 to 60.
+10. loan_limit(tier) -> how many books at once: standard 3, premium 8, student 5. ValueError for another tier.
+11. loan_days(tier) -> the default loan length in days: standard 14, premium 28, student 21. ValueError for another tier.
+12. loan_status(loan, today) -> "returned" if it has a return date; else "overdue" if today is after the due date; else "due_soon" if the due date is 2 days or less away (due today counts); else "active".
+13. days_overdue(loan, today) -> int >= 0: the days from the due date to the return date if returned, otherwise to today; 0 if not late.
+
+library/pricing.py (money is a float rounded to cents)
+14. fine_for(days_late, tier) -> a fine: 0.0 for 1 day late or less; otherwise days_late times the daily rate (standard 0.25, premium 0.10, student 0.15), never more than 20.00. ValueError for another tier.
+15. membership_fee(tier, months) -> months times the monthly price (standard 0, premium 4.50, student 1.50), less 10 per cent when months is 12 or more. ValueError unless months is an int from 1 to 36, or for another tier.
+16. lost_book_charge(price, age_years) -> the book's price reduced by 10 per cent for each full 5 years of age but never below half the price, plus a flat 5.00 processing fee. ValueError for a negative price or age.
+17. apply_waiver(fine, code) -> the fine after a waiver: "HALF" halves it (rounded to cents), "ALL" makes it 0.0, "SMALL" makes it 0.0 if the fine is 5.00 or less and leaves it otherwise. ValueError for another code.
+
+library/storage.py
+18. class LibraryError(Exception) with a .code string. class Library(path) holds books (dict by isbn), members (dict by member id) and loans (list), and saves them to the JSON file at `path` after every change, loading the file if it exists (a missing file is an empty library; a file that cannot be read back raises ValueError). Dates survive the round trip as dates.
+19. Library.add_book(isbn, title, author, copies=1, year=None, tags=()) -> the book dict, made with make_book. A book whose isbn is already there keeps its first details and gets the copies added, never above 99.
+20. Library.add_member(member_id, name, email, tier="standard") -> the member dict; raises LibraryError("duplicate_member") for an id already there.
+21. Library.active_loans(member_id=None, isbn=None) -> copies of the loans with no return date (filtered by member and/or isbn when given), sorted by due date, then isbn.
+22. Library.available_copies(isbn) -> the book's copies less its active loans (KeyError for an unknown isbn).
+23. Library.checkout(isbn, member_id, today, days=None) -> the new loan (days defaults to loan_days of the member's tier; an explicit days outside 1-60 is a ValueError). It raises LibraryError with these codes, checked in this order: "no_member", "no_book", "already" (the member has this book out now), "blocked" (the member has an active loan that is overdue today), "limit" (the member already has loan_limit books out), "no_copies" (no copy free).
+24. Library.return_book(isbn, member_id, today) -> the loan with "returned" set to today and a "fine" (fine_for the days overdue and the member's tier). LibraryError("no_loan") when the member has no active loan of that book.
+25. Library.renew(isbn, member_id, today) -> the loan with its due date moved on by the loan's own `days` and "renewals" set to 1. LibraryError codes: "no_loan", then "overdue" (today is after the due date), then "renewed" (it has been renewed already).
+
+library/search.py (these take a list of book dicts)
+26. search_title(books, query) -> the books whose title contains every word of the query (case-insensitive, any order); an empty query gives []. Ordered: a title equal to the query first, then titles starting with it, then the rest; within each group alphabetical by lowercase title.
+27. by_author(books, author) -> the books whose author matches ignoring case, punctuation and extra spaces ("o'neil, a." matches "O'Neil A").
+28. filter_tags(books, tags, mode="all") -> books having all (mode "all") or at least one (mode "any") of the tags (tags compared stripped and lowercased); no tags means every book; ValueError for another mode.
+29. available_only(books, loans) -> the books with at least one copy not out on an active loan (a loan with no return date).
+30. sort_books(books, key="title", reverse=False) -> a new list sorted by "title" or "author" (lowercase), "year" or "copies", ties by lowercase title; for "year" the books with no year always come last, in title order, whatever reverse is. ValueError for another key.
+31. paginate(items, page, per_page=10) -> {"items": that page's items, "page": page, "pages": how many pages (at least 1), "total": len(items)}; a page past the end has no items; ValueError if page or per_page is below 1.
+
+library/csvio.py (comma separated, "\n" line ends, the csv module's quoting)
+32. export_books_csv(books) -> text: the header isbn,title,author,copies,year,tags, then a row per book (year empty when None; tags joined with ";").
+33. import_books_csv(text) -> (books, errors): the same header is required (ValueError if the text is empty or the header differs). Each row becomes a book with make_book (empty copies means 1, empty year None, tags split on ";"). A bad row is skipped and recorded as (its 1-based line number in the file, the error message) and does not stop the rest. Blank rows are ignored. Rows with the same isbn are merged into the first: copies added, never above 99.
+34. export_loans_csv(loans) -> text with the header isbn,member_id,start,due,returned,renewals and a row per loan (dates as YYYY-MM-DD, returned empty if None).
+35. import_members_csv(text) -> (members, errors): header member_id,name,email,tier; rows made with make_member (empty tier means standard); bad rows as in 33; a member id seen earlier in the same file is an error "duplicate member id".
+
+library/reports.py
+36. overdue_report(lib, today) -> a list of {"member_id", "isbn", "days_overdue", "fine"} for the active loans that are overdue, most days overdue first, then member id, then isbn; fine is fine_for that member's tier.
+37. popular_books(loans, n=5) -> the n most-borrowed books as (isbn, count) over all the given loans, highest count first, ties by isbn.
+38. member_summary(lib, member_id, today) -> {"name", "tier", "active": number of active loans, "overdue": how many of them are overdue, "fines_due": the sum of fine_for over those overdue loans}.
+39. inventory_summary(lib) -> {"titles": number of books, "copies": total copies, "on_loan": active loans, "available": copies less on_loan}.
+
+library/cli.py
+40. main(argv=None) -> int (it returns the exit code, never raises SystemExit); `python -m library.cli ...` runs it. Global options before the command: --db PATH (default library.json) and --today DATE (a parse_date date; default the real today).
+41. add-book ISBN TITLE AUTHOR [--copies N] [--year Y] [--tag T ...] prints "Added book ISBN13 (N copies)" (N the total now); add-member ID NAME EMAIL [--tier T] prints "Added member ID".
+42. checkout ISBN MEMBER [--days N] prints "Due YYYY-MM-DD"; return ISBN MEMBER prints "Returned", followed by " fine $X.XX" when the fine is above zero; renew ISBN MEMBER prints "Renewed, due YYYY-MM-DD". An isbn given with hyphens is accepted.
+43. search QUERY [--tag T] [--available] prints a line per book, "ISBN | Title | Author | FREE/COPIES" (free copies over total copies), in search_title order, or "(no books)"; overdue prints "MEMBER ISBN Nd $F.FF" per line in overdue_report order, or "(none overdue)".
+44. Errors: a LibraryError prints "error: <code>" to stderr and returns 1; a ValueError (bad data, bad date) or bad arguments or an unknown command prints "error: <message>" to stderr and returns 2. Success returns 0.
+
+This is a lot of code: plan it before you write it, keep the modules consistent with each other, and test it by running it. Do not leave anything half-built. Your answer should say where the files are.
