@@ -724,17 +724,21 @@ def _open_owner_team() -> list[dict]:
                   "a complete playable version from the title to the victory screen first, then deepen it (game feel, levels, enemies, the boss, art). Write "
                   "NOTES.md for your team: how to run it, the controls, the hooks in window.__game (add a level select and a way to jump to the boss, for "
                   "testing), and the file layout. Do not make the store page, screenshots or zip: others do."},
-        {"title": "Playtester", "desc": "Playtester. Read NOTES.md, then play the game in a headless browser like a player would: every level, the boss to its "
-                  "defeat, game over, every screen (use the hooks in NOTES.md to get to later parts). Take screenshots and look at them with look_at(). "
+        {"title": "Playtester", "weight": 1.5, "desc": "Playtester. Read NOTES.md. FIRST, in your first few steps, write one script that uses the hooks in "
+                  "NOTES.md to visit every level or room and the boss, hurts the boss until it dies (place the player next to it if it keeps away), and reaches "
+                  "the victory and game-over screens, printing what happened at each stop; run it, and save it as tools/playthrough.py for the Finisher. Only "
+                  "then play like a player would and take screenshots, looking at them with look_at(). "
                   "Write PLAYTEST.md: the ten most important problems, worst first, each concrete (what you did, what you saw, what it should be): "
                   "anything that cannot be reached or finished first (a boss that cannot be hurt, a level that cannot be cleared), then bugs, crude or "
-                  "unreadable visuals, missing feedback, difficulty. Change no game files."},
+                  "unreadable visuals, missing feedback, difficulty. Change no game files, and keep your screenshots and scratch files out of the project "
+                  "(a temporary folder): the release must look clean."},
         {"title": "Release", "desc": "Release. Read NOTES.md and make the release around the game without changing the game itself: README.md (pitch, "
                   "controls, how to run), the store page store/index.html (pitch, features, screenshots, capsule) and tools/release.py, a script that takes "
                   "store/shot_1.png to shot_3.png of the running game at good moments (headless browser, the hooks in NOTES.md), makes store/capsule.png "
                   "at exactly 616 x 353 from the game's art, builds the zip in dist/ and checks it runs from a temporary folder. Run it once."},
         {"title": "Finisher", "weight": 2, "desc": "Finisher: you now own the game. Fix the problems in PLAYTEST.md, worst first (anything that cannot be reached or "
-                  "finished before anything else); after each fix play that part again to see it works. Then play from the title to the victory screen once more, "
+                  "finished before anything else); after each fix play that part again to see it works. Then run python tools/playthrough.py (fix it if the game changed) "
+                  "so every level, the boss and the end screens are known to work, "
                   "and run python tools/release.py so the screenshots and the zip show the final game."},
     ]
 
