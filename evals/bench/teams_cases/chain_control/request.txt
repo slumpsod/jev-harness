@@ -1,0 +1,16 @@
+The file orders.csv in this project folder ({folder}) holds 600-odd order lines (columns order_id, customer, region, product, qty, unit_price, date, status). Work through the 12 steps below IN ORDER, each on the rows the step before it left, and write the final number, and nothing else (like 1234.56, two decimals), into a file called result.txt in the same folder.
+
+ 1. Strip leading and trailing spaces from every field, and lowercase the region and status fields.
+ 2. Drop every row whose qty is not a whole number (empty, "3.5", words) or whose unit_price is not a number (empty, "n/a", words).
+ 3. Several rows share an order_id: for each order_id keep only the LAST of its rows in file order and drop the others. (Keep the file order of the rows that stay.)
+ 4. Keep only rows whose status is "shipped" or "delivered".
+ 5. Add a column total = qty * unit_price.
+ 6. Keep only rows whose date is from 2025-04-01 to 2025-12-31 inclusive.
+ 7. Add up total per customer over the rows that are left; keep only the rows of customers whose sum is strictly more than 500.
+ 8. For rows with qty of 10 or more, replace total by total * 0.9 (a 10 percent discount).
+ 9. Add up the (discounted) total per region; drop all rows of the region with the smallest sum.
+10. Add up total per product over the rows left; find the 3 products with the largest sums (a tie goes to the product that comes first alphabetically).
+11. Keep only the rows of those 3 products, and work out the mean of total over those rows.
+12. The final number is that mean multiplied by the number of distinct customers among those rows, rounded to 2 decimals. Write it to result.txt.
+
+Make sure the number is right: check each step's row count makes sense and keep any intermediate file in the project folder. Your answer should say the number.

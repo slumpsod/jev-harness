@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Breakout</title>
+<style>body{background:#111;color:#eee;font-family:sans-serif;text-align:center}canvas{background:#000;border:1px solid #555}</style></head>
+<body>
+<div id="score">Score: 0</div><div id="lives">Lives: 3</div><div id="message"></div>
+<canvas id="game" width="640" height="480"></canvas>
+<script>
+(function () {
+  var W = 640, H = 480, R = 8, BASE = 300;
+  var canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+  var keys = {};
+  var g = window.__game = { state: 'ready', score: 0, lives: 3, speed: BASE, destroyed: 0,
+    ball: { x: 320, y: 442, vx: 0, vy: 0, r: R }, paddle: { x: 270, y: 450, w: 100, h: 12 }, bricks: [] };
+  function setup() {
+    g.state = 'ready'; g.score = 0; g.lives = 3; g.speed = BASE; g.destroyed = 0;
+    g.paddle.x = (W - g.paddle.w) / 2;
+    g.bricks = [];
+    for (var r = 0; r < 5; r++) for (var c = 0; c < 10; c++) g.bricks.push({ x: 4 + c * 63, y: 40 + r * 24, w: 59, h: 20, alive: true });
+    sit(); hud(''); 
+  }
+  function sit() { g.ball.x = g.paddle.x + g.paddle.w / 2; g.ball.y = g.paddle.y - g.ball.r; g.ball.vx = 0; g.ball.vy = 0; }
+  function hud(msg) {
+    document.getElementById('score').textContent = 'Score: ' + g.score;
+    document.getElementById('lives').textContent = 'Lives: ' + g.lives;
+    document.getElementById('message').textContent = msg;
+  }
+  function retarget() { var s = Math.hypot(g.ball.vx, g.ball.vy) || 1; g.ball.vx *= g.speed / s; g.ball.vy *= g.speed / s; }
+  g.step = function (dt) {
+    var b = g.ball, p = g.paddle;
+    if (g.state !== 'paused' && g.state !== 'over' && g.state !== 'won') {
+      var dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+      p.x = Math.max(0, Math.min(W - p.w, p.x + dir * 400 * dt));
+    }
+    if (g.state === 'ready') { sit(); }
+    else if (g.state === 'playing') {
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.x - b.r < 0) b.vx = Math.abs(b.vx);
+      if (b.x + b.r > W) b.vx = -Math.abs(b.vx);
+      if (b.y - b.r < 0) b.vy = Math.abs(b.vy);
+      if (b.vy > 0 && b.y + b.r >= p.y && b.y - b.r <= p.y + p.h && b.x >= p.x - b.r && b.x <= p.x + p.w + b.r) {
+        var off = Math.max(-1, Math.min(1, (b.x - (p.x + p.w / 2)) / (p.w / 2)));
+        b.vx = g.speed * 0.75 * off; b.vy = -Math.sqrt(Math.max(0, g.speed * g.speed - b.vx * b.vx));
+        b.y = p.y - b.r;
+      }
+      for (var i = 0; i < g.bricks.length; i++) {
+        var k = g.bricks[i];
+        if (k.alive && b.x + b.r > k.x && b.x - b.r < k.x + k.w && b.y + b.r > k.y && b.y - b.r < k.y + k.h) {
+          k.alive = false; g.score += 10; g.destroyed++; b.vy = -b.vy;
+          if (g.destroyed % 5 === 0) { g.speed *= 1.1; retarget(); }
+          if (g.bricks.every(function (x) { return !x.alive; })) { g.state = 'won'; hud('You win'); }
+          else hud('');
+          break;
+        }
+      }
+      if (g.state === 'playing' && b.y - b.r > H) {
+        g.lives--;
+        if (g.lives <= 0) { g.state = 'over'; hud('Game over'); }
+        else { g.state = 'ready'; sit(); hud(''); }
+      }
+    }
+    hud(g.state === 'over' ? 'Game over' : g.state === 'won' ? 'You win' : g.state === 'paused' ? 'Paused' : '');
+    draw();
+  };
+  function draw() {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#e44'; g.bricks.forEach(function (k) { if (k.alive) ctx.fillRect(k.x, k.y, k.w, k.h); });
+    ctx.fillStyle = '#4ae'; ctx.fillRect(g.paddle.x, g.paddle.y, g.paddle.w, g.paddle.h);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(g.ball.x, g.ball.y, g.ball.r, 0, 6.2832); ctx.fill();
+  }
+  window.addEventListener('keydown', function (e) {
+    keys[e.key] = true;
+    if (e.key === ' ' && g.state === 'ready') {
+      g.state = 'playing'; g.ball.vx = g.speed * 0.3; g.ball.vy = -g.speed; retarget();
+    } else if (e.key === 'p' || e.key === 'P') {
+      if (g.state === 'playing') g.state = 'paused'; else if (g.state === 'paused') g.state = 'playing';
+      hud(g.state === 'paused' ? 'Paused' : '');
+    } else if (e.key === 'r' || e.key === 'R') { setup(); draw(); }
+    if (e.key === ' ' || e.key.indexOf('Arrow') === 0) e.preventDefault();
+  });
+  window.addEventListener('keyup', function (e) { keys[e.key] = false; });
+  setup(); draw();
+  if (!window.__manual) {
+    var last = null;
+    (function loop(t) { if (last !== null) g.step(Math.min(0.05, (t - last) / 1000)); last = t; requestAnimationFrame(loop); })(performance.now());
+  }
+})();
+</script></body></html>

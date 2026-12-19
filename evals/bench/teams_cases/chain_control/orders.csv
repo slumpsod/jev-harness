@@ -1,0 +1,626 @@
+order_id,customer,region,product,qty,unit_price,date,status
+O0001,cust03,south,flange,2,38.34,2025-01-05,pending
+O0002,cust07,south,anvil,10,3.00,2025-11-25,delivered
+O0003,cust32,west,gasket,1,49.35,2025-11-18,pending
+O0004,cust18,south,anvil,12,2.98,2025-03-06,returned
+O0005,cust20,south,bolt,20,10.89,2025-10-03,pending
+O0006,cust37,west,  ember ,2,35.36,2025-02-26,delivered
+O0007,cust12,south,hinge,12,49.72,2025-02-22,delivered
+O0008,cust22,west,hinge,1,49.40,2025-08-01,cancelled
+O0009,cust11,East,crate,1,17.49,2025-10-09,DELIVERED
+O0010,cust02,south,gasket,5,50.04,2025-12-20,returned
+O0011,cust35,North,gasket,5,48.04,2025-07-28,cancelled
+O0012,cust24,south,bolt,20,9.97,2025-04-05,cancelled
+O0013,cust03,North,flange,8,40.77,2025-08-23,shipped
+O0014,cust07,west,crate,1,16.63,2025-05-09,returned
+O0015,cust14,west,flange,1,41.05,2025-08-03,delivered
+O0016,cust09,south,anvil,10,3.25,2025-01-12,delivered
+O0017,cust10,Central,drill,,25.39,2025-08-23,delivered
+O0018,cust29,North,hinge,2,57.78,2025-07-03,shipped
+O0019,cust15,North,flange,8,39.12,2025-04-04,delivered
+O0020,cust24,East,drill,15,24.18,2025-02-06,delivered
+O0021,cust16,East,gasket,5,49.69,2025-12-22,pending
+O0022,cust06,west,ember,15,34.49,2025-11-11,cancelled
+O0023,cust12,East,ember,1,31.52,2025-05-10,delivered
+O0024,cust40,East,flange,4,42.33,2025-12-14,Shipped
+O0025,cust07,south,bolt,20,10.52,2025-07-28,cancelled
+O0026,cust08,west,drill,12,25.12,2025-05-13,returned
+O0027,cust36,North,drill,12,23.33,2025-05-14,DELIVERED
+O0028,cust09,East,bolt,5,10.65,2025-04-19,cancelled
+O0029,cust17,west,bolt,12,10.18,2025-06-06,delivered
+O0030,cust36,west,anvil,12,2.92,2025-07-22,DELIVERED
+O0031,cust28,East,bolt,10,10.54,2025-06-26,shipped
+O0032,cust32,North,gasket,5,50.55,2025-11-15,cancelled
+O0033,cust07,East,ember,20,32.07,2025-12-20,returned
+O0034,cust17,East,hinge,1,53.84,2025-08-28,cancelled
+O0035,cust06,west,bolt,10,10.50,2025-01-17,Shipped
+O0036,cust27,west,gasket,8,46.62,2025-06-11,returned
+O0037,cust17,west,gasket,10,48.82,2025-09-23,  Shipped 
+O0038,cust35,North,anvil,5,3.11,2025-07-27,cancelled
+O0039,cust34,west,ember,15,33.96,2025-06-15,Shipped
+O0040,cust25,south,anvil,2,3.11,2025-06-09,shipped
+O0041,cust38,south,anvil,12,2.74,2025-10-28,returned
+O0042,cust25,west,crate,2,18.77,2025-10-18,returned
+O0043,cust09,south,bolt,8,10.14,2025-02-06,delivered
+O0044,cust33,Central,hinge,15,48.91,2025-06-24,pending
+O0045,cust32,south,crate,15,19.25,2025-06-09,returned
+O0046,cust20,south,flange,1,39.68,2025-03-18,DELIVERED
+O0047,cust05,North,hinge,12,57.51,2025-01-09,shipped
+O0048,cust15,Central,bolt,15,10.07,2025-08-20,pending
+O0049,cust31,Central,flange,5,40.45,2025-12-12,Shipped
+O0050,cust01,south,flange,3,n/a,2025-06-03,delivered
+O0051,cust14,Central,  gasket ,12,43.87,2025-07-04,returned
+O0052,  cust10 ,Central,ember,10,32.28,2025-02-03,cancelled
+O0053,cust28,west,crate,1,18.11,2025-09-23,  pending 
+O0054,cust19,Central,crate,12,17.31,2025-02-18,DELIVERED
+O0055,  cust39 ,North,bolt,20,10.13,2025-05-25,delivered
+O0056,cust17,East,ember,5,35.27,2025-12-21,Shipped
+O0057,cust11,East,flange,3,35.58,2025-04-18,Shipped
+O0058,cust39,south,flange,15,39.95,2025-01-24,Shipped
+O0059,cust31,East,crate,3,18.86,2025-08-16,DELIVERED
+O0060,cust23,south,ember,12,34.50,2025-08-13,cancelled
+O0061,cust17,Central,  flange ,12,38.67,2025-09-04,returned
+O0062,cust34,south,crate,15,16.08,2025-11-09,delivered
+O0063,cust31,East,hinge,12,49.97,2025-11-04,delivered
+O0064,cust14,North,anvil,10,3.28,2025-08-07,pending
+O0065,cust25,Central,gasket,8,48.39,2025-04-08,shipped
+O0066,cust35,North,drill,10,26.22,2025-03-18,pending
+O0067,cust05,south,drill,20,24.59,2025-12-14,shipped
+O0068,cust07,Central,hinge,12,50.50,2025-08-17,DELIVERED
+O0069,cust18,west,flange,3,37.27,2025-01-13,delivered
+O0070,cust10,west,bolt,4,10.45,2025-02-09,pending
+O0071,cust37,East,crate,12,18.07,2025-02-11,returned
+O0072,cust31,south,flange,20,39.34,2025-12-15,returned
+O0073,cust13,south,crate,4,17.69,2025-02-22,DELIVERED
+O0074,cust19,East,drill,10,24.08,2025-02-18,pending
+O0075,cust25,North,hinge,1,57.02,2025-05-05,delivered
+O0076,cust06,west,crate,1,17.70,2025-04-06,delivered
+O0077,cust38,south,hinge,3,56.10,2025-02-01,cancelled
+O0078,cust23,North,hinge,4,52.78,2025-06-08,shipped
+O0079,cust18,North,hinge,1,50.81,2025-01-26,delivered
+O0080,cust20,south,flange,1,40.92,2025-05-24,pending
+O0081,cust15,North,ember,3,31.06,2025-02-01,pending
+O0082,cust40,North,hinge,20,53.08,2025-11-02,DELIVERED
+O0083,cust23,south,anvil,12,2.99,2025-03-18,pending
+O0084,cust34,North,gasket,20,42.47,2025-03-07,cancelled
+O0085,cust32,west,drill,10,25.22,2025-07-08,Shipped
+O0086,cust13,North,hinge,1,55.68,2025-10-24,DELIVERED
+O0087,cust34,North,crate,3,18.80,2025-07-02,cancelled
+O0088,cust35,East,gasket,20,43.58,2025-09-27,DELIVERED
+O0089,cust30,Central,bolt,2,10.04,2025-10-16,shipped
+O0090,cust12,North,drill,8,23.93,2025-05-04,returned
+O0091,cust23,Central,crate,15,16.28,2025-10-16,delivered
+O0092,cust19,North,crate,10,17.21,2025-05-04,delivered
+O0093,cust35,East,drill,1,,2025-12-06,shipped
+O0094,cust36,south,drill,5,25.71,2025-05-08,pending
+O0095,cust17,south,crate,8,16.96,2025-01-28,returned
+O0096,cust10,North,  drill ,12,23.08,2025-12-25,returned
+O0097,cust21,North,  gasket ,3,43.41,2025-12-28,cancelled
+O0098,cust39,west,hinge,4,57.79,2025-09-22,pending
+O0099,cust02,west,drill,20,25.12,2025-07-04,Shipped
+O0100,cust08,North,bolt,20,10.16,2025-03-05,returned
+O0101,cust31,East,drill,5,26.07,2025-04-22,delivered
+O0102,cust15,south,flange,20,41.34,2025-09-10,pending
+O0103,  cust18 ,west,bolt,10,10.79,2025-02-04,pending
+O0104,cust10,south,crate,3,18.31,2025-06-10,delivered
+O0105,cust13,south,bolt,8,10.03,2025-05-03,delivered
+O0106,cust12,Central,drill,15,24.90,2025-03-22,DELIVERED
+O0107,cust35,North,crate,8,n/a,2025-05-25,shipped
+O0108,cust16,Central,gasket,10,46.95,2025-04-14,cancelled
+O0109,cust04,west,gasket,,47.16,2025-07-14,Shipped
+O0062,cust34,south,crate,2,16.08,2025-11-09,delivered
+O0110,cust17,Central,hinge,2,57.87,2025-05-18,delivered
+O0111,cust32,Central,drill,4,23.40,2025-08-21,returned
+O0112,cust37,East,ember,8,33.66,2025-09-05,DELIVERED
+O0113,cust22,North,gasket,2,50.76,2025-04-01,delivered
+O0114,cust40,East,flange,3,38.13,2025-04-28,cancelled
+O0115,cust03,Central,bolt,4,11.16,2025-08-06,pending
+O0116,cust17,Central,gasket,8,50.05,2025-10-22,Shipped
+O0117,cust18,North,flange,15,37.59,2025-09-15,DELIVERED
+O0118,cust09,East,crate,5,18.43,2025-12-24,shipped
+O0119,cust11,North,flange,two,36.83,2025-07-13,pending
+O0120,cust27,North,anvil,,2.97,2025-08-25,returned
+O0121,cust25,west,ember,1,34.73,2025-08-17,pending
+O0122,cust34,west,hinge,12,49.54,2025-07-05,Shipped
+O0123,  cust28 ,East,gasket,4,43.17,2025-02-05,delivered
+O0124,cust40,south,anvil,1,2.97,2025-09-27,delivered
+O0125,cust04,North,drill,1,22.81,2025-07-01,returned
+O0126,cust31,North,ember,8,29.71,2025-09-10,cancelled
+O0127,cust23,west,anvil,15,3.14,2025-03-10,shipped
+O0128,cust26,North,hinge,4,51.12,2025-09-21,returned
+O0129,  cust08 ,Central,crate,20,18.62,2025-08-28,Shipped
+O0130,cust29,Central,anvil,1,n/a,2025-06-06,cancelled
+O0131,cust01,East,gasket,3,44.55,2025-03-25,delivered
+O0132,cust23,south,  ember ,3,34.83,2025-09-25,Shipped
+O0133,  cust36 ,East,bolt,20,10.38,2025-07-27,Shipped
+O0134,cust24,Central,drill,4,24.82,2025-10-06,shipped
+O0135,cust20,  south ,hinge,1,59.40,2025-10-13,Shipped
+O0136,cust11,East,anvil,5,2.71,2025-03-19,DELIVERED
+O0137,cust06,west,anvil,15,3.30,2025-03-08,cancelled
+O0138,cust38,west,flange,10,39.47,2025-03-28,returned
+O0139,cust24,East,crate,4,17.45,2025-11-03,cancelled
+O0140,cust35,Central,drill,20,24.91,2025-01-03,delivered
+O0141,cust07,south,anvil,4,3.21,2025-05-07,Shipped
+O0142,cust08,East,flange,4,40.25,2025-06-06,Shipped
+O0143,cust11,south,  ember ,two,32.33,2025-06-01,delivered
+O0144,cust24,Central,ember,4,34.75,2025-01-09,pending
+O0145,cust13,East,drill,10,23.24,2025-11-23,shipped
+O0146,cust40,west,crate,1,19.08,2025-06-03,pending
+O0147,cust18,west,  anvil ,1,2.89,2025-05-06,pending
+O0148,cust05,south,drill,15,25.60,2025-09-04,Shipped
+O0149,cust13,North,crate,1,19.22,2025-12-27,delivered
+O0150,cust30,East,anvil,12,abc,2025-03-20,returned
+O0151,cust06,west,crate,20,16.26,2025-01-25,returned
+O0152,cust40,west,bolt,4,10.31,2025-08-21,pending
+O0153,cust14,south,flange,4,35.67,2025-02-23,delivered
+O0154,cust33,East,hinge,20,57.53,2025-08-02,delivered
+O0155,cust33,East,  hinge ,12,59.28,2025-04-11,cancelled
+O0156,cust28,south,  drill ,3,22.62,2025-10-14,cancelled
+O0157,cust16,south,gasket,4,45.10,2025-05-08,cancelled
+O0158,cust07,East,drill,1,24.34,2025-03-21,returned
+O0159,  cust06 ,East,flange,20,38.76,2025-07-02,pending
+O0160,cust40,south,drill,12,24.96,2025-05-11,pending
+O0161,cust30,west,hinge,15,49.07,2025-12-10,shipped
+O0162,cust14,west,flange,8,38.21,2025-11-14,cancelled
+O0163,cust36,East,anvil,10,2.78,2025-02-26,pending
+O0164,cust31,west,hinge,12,57.18,2025-04-18,shipped
+O0165,cust34,south,anvil,10,3.08,2025-10-02,Shipped
+O0166,cust19,west,flange,20,37.30,2025-07-14,DELIVERED
+O0167,cust09,  North ,hinge,15,51.65,2025-04-02,delivered
+O0168,cust36,North,hinge,2,53.71,2025-09-16,returned
+O0169,cust10,North,bolt,10,9.99,2025-02-14,DELIVERED
+O0170,cust23,Central,flange,15,41.25,2025-06-12,pending
+O0171,cust37,west,ember,1,33.55,2025-04-17,delivered
+O0172,cust23,Central,ember,2,30.51,2025-04-23,pending
+O0173,cust37,North,flange,1,37.98,2025-12-15,Shipped
+O0174,cust30,south,anvil,4,2.82,2025-03-04,cancelled
+O0175,cust26,North,crate,10,18.06,2025-12-15,returned
+O0176,cust23,west,flange,2,36.93,2025-11-19,delivered
+O0177,cust32,south,gasket,12,50.07,2025-04-24,pending
+O0178,cust38,East,drill,8,25.00,2025-08-03,DELIVERED
+O0179,cust30,North,drill,15,26.31,2025-01-27,delivered
+O0180,cust34,East,bolt,20,11.19,2025-10-25,cancelled
+O0181,cust29,Central,bolt,20,10.96,2025-12-10,cancelled
+O0182,cust28,East,hinge,12,49.24,2025-10-24,DELIVERED
+O0183,cust14,East,gasket,15,49.45,2025-11-27,Shipped
+O0184,cust10,south,drill,2,23.51,2025-01-19,shipped
+O0185,cust38,Central,  bolt ,12,10.71,2025-06-03,pending
+O0186,cust29,Central,ember,10,29.30,2025-08-18,pending
+O0187,cust31,  south ,hinge,,51.43,2025-01-07,shipped
+O0188,cust23,Central,flange,1,41.47,2025-09-23,shipped
+O0189,cust03,East,bolt,8,9.96,2025-01-20,shipped
+O0190,cust33,North,flange,2,39.28,2025-06-19,delivered
+O0191,cust36,  North ,gasket,4,49.42,2025-08-06,returned
+O0192,cust29,Central,flange,15,38.97,2025-12-28,shipped
+O0193,cust18,west,flange,15,37.81,2025-05-22,cancelled
+O0194,cust14,south,flange,12,37.58,2025-09-24,cancelled
+O0195,cust06,Central,hinge,3,48.70,2025-06-13,delivered
+O0196,cust15,East,gasket,8,46.20,2025-03-11,pending
+O0197,cust31,North,anvil,15,3.19,2025-01-14,shipped
+O0198,cust30,  south ,flange,5,abc,2025-08-02,Shipped
+O0199,cust31,south,bolt,8,n/a,2025-10-01,delivered
+O0200,cust03,west,anvil,15,3.22,2025-05-15,  returned 
+O0201,cust01,North,anvil,10,2.83,2025-05-11,returned
+O0202,cust06,Central,ember,2,31.10,2025-08-04,cancelled
+O0203,cust04,East,gasket,3.5,47.92,2025-11-23,Shipped
+O0204,cust14,west,hinge,5,54.75,2025-05-11,delivered
+O0205,cust32,North,flange,20,43.15,2025-01-17,returned
+O0206,cust11,East,gasket,2,49.35,2025-08-02,returned
+O0207,cust20,East,drill,2,26.13,2025-09-09,shipped
+O0208,cust34,west,gasket,8,48.76,2025-06-22,shipped
+O0209,cust36,Central,hinge,15,53.63,2025-09-28,pending
+O0210,cust21,south,anvil,5,2.95,2025-01-17,  pending 
+O0211,cust10,Central,drill,10,23.95,2025-07-17,Shipped
+O0212,cust39,west,anvil,12,2.96,2025-03-14,delivered
+O0213,cust12,Central,hinge,5,49.82,2025-04-06,Shipped
+O0214,cust37,North,anvil,4,2.91,2025-01-10,pending
+O0215,cust06,west,hinge,2,53.93,2025-09-03,shipped
+O0216,cust04,North,hinge,1,52.20,2025-12-13,DELIVERED
+O0217,cust12,west,crate,8,19.01,2025-05-04,Shipped
+O0218,cust26,Central,hinge,10,abc,2025-02-22,returned
+O0219,cust37,Central,ember,2,30.26,2025-04-17,returned
+O0220,cust13,south,ember,3.5,33.48,2025-10-28,cancelled
+O0221,cust08,North,drill,10,23.77,2025-09-20,Shipped
+O0222,cust24,North,ember,,29.01,2025-11-20,shipped
+O0223,cust33,  south ,gasket,15,43.87,2025-04-20,cancelled
+O0224,cust06,west,anvil,12,2.74,2025-09-12,delivered
+O0225,cust39,Central,hinge,8,57.50,2025-04-02,cancelled
+O0226,cust06,East,flange,10,37.86,2025-09-17,Shipped
+O0227,cust38,south,bolt,4,10.30,2025-06-12,returned
+O0228,  cust29 ,North,flange,4,38.72,2025-09-28,pending
+O0229,cust20,North,crate,15,18.54,2025-04-13,  delivered 
+O0230,cust16,south,flange,2,36.53,2025-05-14,cancelled
+O0231,cust40,East,drill,10,26.38,2025-07-03,DELIVERED
+O0232,cust14,south,hinge,3,49.54,2025-05-13,returned
+O0233,cust40,North,anvil,10,3.10,2025-03-23,shipped
+O0234,cust07,west,crate,3,17.85,2025-08-18,returned
+O0235,cust27,North,bolt,3,9.97,2025-09-07,pending
+O0236,cust37,Central,bolt,12,9.98,2025-11-13,delivered
+O0237,cust03,North,gasket,20,50.92,2025-12-15,delivered
+O0238,cust33,south,flange,20,37.55,2025-03-23,DELIVERED
+O0239,cust16,Central,  anvil ,3,3.06,2025-11-18,Shipped
+O0240,cust08,Central,ember,1,31.88,2025-07-20,shipped
+O0241,cust26,west,gasket,8,43.09,2025-11-07,shipped
+O0107,cust35,North,crate,2,n/a,2025-05-25,shipped
+O0242,cust13,North,anvil,10,2.84,2025-09-27,DELIVERED
+O0243,cust38,North,flange,15,40.29,2025-06-23,cancelled
+O0244,cust31,Central,flange,5,39.91,2025-01-24,Shipped
+O0245,cust08,East,hinge,20,57.01,2025-09-11,pending
+O0246,cust38,East,flange,2,39.28,2025-04-03,DELIVERED
+O0247,cust08,North,anvil,20,2.89,2025-04-17,  shipped 
+O0248,cust04,south,gasket,10,42.91,2025-07-09,cancelled
+O0249,  cust37 ,East,gasket,15,46.36,2025-12-23,Shipped
+O0250,cust09,west,crate,5,17.29,2025-04-17,DELIVERED
+O0251,cust39,  Central ,hinge,5,49.41,2025-06-11,delivered
+O0252,cust11,East,gasket,20,47.76,2025-09-22,Shipped
+O0253,cust17,East,bolt,12,10.58,2025-09-24,Shipped
+O0254,cust04,south,gasket,12,47.40,2025-05-08,pending
+O0255,cust06,south,hinge,12,56.55,2025-02-06,Shipped
+O0256,cust06,Central,anvil,10,3.23,2025-08-01,DELIVERED
+O0257,cust29,Central,anvil,15,3.01,2025-12-01,Shipped
+O0258,cust28,East,drill,1,24.79,2025-02-17,cancelled
+O0259,cust13,North,anvil,2,3.15,2025-05-24,Shipped
+O0260,cust26,East,crate,1,18.05,2025-12-20,delivered
+O0261,cust29,south,anvil,8,2.95,2025-09-20,returned
+O0262,cust21,south,anvil,2,3.00,2025-07-15,shipped
+O0263,cust27,south,drill,4,23.03,2025-10-21,pending
+O0264,cust15,Central,  anvil ,12,3.01,2025-06-11,Shipped
+O0265,cust15,west,crate,1,18.46,2025-09-02,Shipped
+O0266,cust19,west,drill,15,22.88,2025-08-06,delivered
+O0267,cust37,East,drill,8,23.71,2025-11-15,pending
+O0268,cust19,Central,drill,8,23.84,2025-05-21,Shipped
+O0269,cust19,  west ,ember,2,31.57,2025-04-04,pending
+O0270,cust09,Central,bolt,20,10.12,2025-04-24,returned
+O0271,cust07,south,ember,5,29.57,2025-02-07,cancelled
+O0272,cust39,south,flange,8,39.03,2025-04-26,Shipped
+O0273,cust36,North,hinge,10,51.86,2025-06-01,Shipped
+O0274,cust32,North,ember,10,32.45,2025-01-26,Shipped
+O0275,cust14,Central,crate,2,16.88,2025-09-08,pending
+O0276,cust22,North,drill,2,23.53,2025-04-17,shipped
+O0277,cust25,Central,hinge,15,50.80,2025-04-09,pending
+O0278,cust38,Central,  hinge ,8,50.30,2025-05-18,pending
+O0279,cust10,south,drill,3,25.60,2025-06-19,  Shipped 
+O0280,cust04,Central,bolt,4,11.03,2025-12-21,delivered
+O0281,cust08,south,hinge,3,55.14,2025-09-28,DELIVERED
+O0282,cust03,North,flange,2,38.59,2025-01-11,shipped
+O0283,cust09,south,drill,20,26.89,2025-08-25,Shipped
+O0284,cust24,North,ember,5,31.50,2025-11-23,shipped
+O0285,cust20,west,bolt,8,11.06,2025-04-02,returned
+O0286,cust22,south,crate,3,18.86,2025-05-23,DELIVERED
+O0210,cust21,south,anvil,2,2.95,2025-01-17,  pending 
+O0287,cust28,East,ember,5,34.20,2025-10-15,cancelled
+O0288,cust33,Central,bolt,1,9.43,2025-01-11,cancelled
+O0289,cust29,west,crate,15,16.75,2025-11-24,  pending 
+O0290,cust07,North,ember,12,33.36,2025-04-25,cancelled
+O0291,cust08,west,anvil,12,2.96,2025-05-08,cancelled
+O0292,cust24,west,gasket,3,47.41,2025-06-09,DELIVERED
+O0293,cust02,  west ,bolt,2,10.88,2025-12-12,shipped
+O0294,cust10,East,gasket,2,45.77,2025-12-15,Shipped
+O0295,cust07,south,anvil,3.5,2.82,2025-04-04,shipped
+O0296,cust36,south,hinge,10,56.25,2025-11-21,Shipped
+O0297,cust35,East,anvil,3.5,3.28,2025-02-22,pending
+O0298,cust16,East,drill,two,22.51,2025-05-22,delivered
+O0299,cust08,west,  hinge ,20,52.77,2025-08-11,pending
+O0300,cust26,south,hinge,5,50.57,2025-02-14,shipped
+O0228,  cust29 ,North,flange,6,38.72,2025-09-28,pending
+O0301,cust32,East,gasket,12,46.46,2025-05-03,returned
+O0302,cust25,Central,drill,4,22.48,2025-02-26,Shipped
+O0303,cust04,west,gasket,20,48.32,2025-05-04,delivered
+O0304,cust06,North,drill,10,26.53,2025-08-28,delivered
+O0305,cust37,west,crate,12,abc,2025-09-23,Shipped
+O0306,cust22,East,hinge,1,49.52,2025-04-27,pending
+O0307,cust19,Central,gasket,8,45.23,2025-02-18,cancelled
+O0308,cust09,west,ember,20,33.05,2025-04-22,shipped
+O0309,cust29,East,gasket,20,45.23,2025-01-05,Shipped
+O0310,  cust06 ,North,hinge,8,50.70,2025-09-19,shipped
+O0311,cust03,North,anvil,3,3.08,2025-11-10,cancelled
+O0312,  cust09 ,East,bolt,20,10.40,2025-08-15,Shipped
+O0313,cust03,  Central ,crate,3,15.94,2025-08-06,delivered
+O0314,cust20,East,anvil,3,2.72,2025-12-04,cancelled
+O0315,cust30,Central,hinge,12,49.21,2025-07-16,shipped
+O0316,cust06,East,hinge,10,49.48,2025-12-22,shipped
+O0317,cust05,East,bolt,20,9.78,2025-06-17,DELIVERED
+O0318,cust15,East,crate,4,n/a,2025-05-04,returned
+O0319,cust05,Central,bolt,8,9.39,2025-06-23,cancelled
+O0320,cust16,North,gasket,1,51.35,2025-10-26,pending
+O0321,cust29,Central,drill,15,26.47,2025-08-16,shipped
+O0322,cust14,west,flange,20,40.49,2025-11-02,returned
+O0323,cust26,west,  hinge ,20,58.97,2025-04-21,returned
+O0324,cust33,East,drill,two,25.14,2025-09-14,DELIVERED
+O0325,cust11,Central,anvil,5,3.05,2025-09-07,DELIVERED
+O0326,cust29,south,crate,5,16.79,2025-01-01,Shipped
+O0327,cust03,Central,anvil,two,2.73,2025-09-19,returned
+O0328,cust16,East,ember,10,32.29,2025-05-11,pending
+O0329,cust37,west,anvil,5,2.73,2025-11-24,pending
+O0330,cust20,Central,bolt,15,10.12,2025-07-04,shipped
+O0331,cust31,North,gasket,4,42.68,2025-06-28,shipped
+O0332,cust33,East,ember,12,29.94,2025-04-19,  returned 
+O0333,cust12,East,flange,12,35.90,2025-03-01,pending
+O0334,cust08,west,crate,1,,2025-06-02,  shipped 
+O0335,cust01,East,ember,2,32.12,2025-05-24,delivered
+O0336,cust40,East,ember,1,29.80,2025-06-06,  delivered 
+O0337,cust17,south,hinge,12,57.86,2025-12-28,cancelled
+O0338,cust29,East,gasket,1,49.85,2025-03-15,cancelled
+O0339,cust40,North,hinge,4,59.41,2025-09-02,pending
+O0340,cust37,North,drill,4,26.79,2025-06-15,cancelled
+O0341,cust14,North,ember,10,33.62,2025-01-19,returned
+O0342,cust24,west,ember,12,29.00,2025-03-27,cancelled
+O0343,cust29,west,  ember ,10,34.25,2025-02-21,returned
+O0344,cust12,Central,flange,15,n/a,2025-02-16,Shipped
+O0327,cust03,Central,anvil,11,2.73,2025-09-19,returned
+O0345,cust03,  North ,gasket,15,48.01,2025-04-01,pending
+O0346,cust19,west,hinge,15,50.92,2025-02-14,cancelled
+O0347,cust03,west,bolt,20,10.23,2025-03-12,DELIVERED
+O0348,cust38,North,ember,8,29.68,2025-06-05,pending
+O0349,cust37,North,anvil,12,3.21,2025-11-15,DELIVERED
+O0350,cust20,North,gasket,1,50.61,2025-08-28,pending
+O0351,cust32,North,crate,10,17.27,2025-03-14,Shipped
+O0352,cust31,west,anvil,20,3.17,2025-08-19,pending
+O0353,cust38,west,hinge,8,52.27,2025-05-20,cancelled
+O0354,cust29,Central,ember,1,29.06,2025-11-11,cancelled
+O0355,cust18,North,bolt,12,9.49,2025-06-27,delivered
+O0356,cust24,Central,ember,15,35.25,2025-09-02,shipped
+O0357,cust29,East,anvil,15,2.73,2025-02-02,pending
+O0358,cust24,Central,anvil,15,3.10,2025-09-21,shipped
+O0359,cust19,west,ember,12,31.03,2025-10-11,shipped
+O0360,cust40,Central,bolt,15,10.75,2025-03-20,pending
+O0361,cust10,East,crate,3.5,17.74,2025-06-01,shipped
+O0109,cust04,west,gasket,2,47.16,2025-07-14,Shipped
+O0362,cust24,south,crate,4,16.53,2025-01-28,DELIVERED
+O0363,cust35,East,bolt,1,11.01,2025-02-07,returned
+O0364,cust28,East,bolt,5,11.30,2025-08-18,Shipped
+O0365,cust34,south,bolt,,10.43,2025-07-17,DELIVERED
+O0366,cust35,Central,anvil,4,2.99,2025-01-20,delivered
+O0367,cust20,south,drill,15,25.21,2025-02-22,delivered
+O0368,  cust27 ,Central,bolt,4,n/a,2025-09-12,Shipped
+O0369,cust31,south,drill,20,n/a,2025-07-22,cancelled
+O0370,cust17,south,hinge,,50.54,2025-07-03,shipped
+O0371,cust05,south,drill,10,27.32,2025-07-18,returned
+O0372,cust03,North,ember,3,30.73,2025-03-24,returned
+O0373,cust09,south,hinge,2,52.32,2025-07-02,cancelled
+O0374,cust32,Central,hinge,1,57.10,2025-06-06,DELIVERED
+O0375,cust07,south,crate,15,17.29,2025-07-05,Shipped
+O0376,cust25,south,bolt,8,10.26,2025-04-02,delivered
+O0377,cust24,south,bolt,15,10.26,2025-12-08,Shipped
+O0378,cust06,west,gasket,5,50.93,2025-04-27,DELIVERED
+O0379,cust06,East,hinge,12,50.68,2025-06-13,shipped
+O0380,cust40,East,drill,8,24.97,2025-08-25,pending
+O0381,cust29,west,crate,3,19.04,2025-03-28,shipped
+O0382,cust14,North,anvil,4,2.73,2025-04-18,returned
+O0383,cust18,North,bolt,2,11.03,2025-11-12,shipped
+O0384,cust23,North,drill,20,24.41,2025-09-16,Shipped
+O0385,cust11,North,gasket,5,48.03,2025-06-16,DELIVERED
+O0386,  cust08 ,south,ember,8,29.40,2025-07-08,pending
+O0387,cust22,Central,flange,12,41.62,2025-11-15,DELIVERED
+O0388,cust19,North,gasket,10,42.75,2025-07-01,returned
+O0389,cust36,south,flange,10,41.59,2025-10-23,pending
+O0390,cust12,North,anvil,2,2.91,2025-07-13,returned
+O0391,cust18,North,ember,1,35.19,2025-09-27,delivered
+O0392,cust40,East,hinge,4,51.55,2025-04-19,delivered
+O0051,cust14,Central,  gasket ,2,43.87,2025-07-04,returned
+O0393,cust24,East,gasket,3,44.34,2025-04-17,delivered
+O0394,cust03,East,anvil,10,3.14,2025-11-12,returned
+O0395,cust15,North,hinge,8,49.94,2025-10-05,  DELIVERED 
+O0396,cust20,East,hinge,2,55.95,2025-03-15,shipped
+O0397,cust10,south,ember,3,31.93,2025-12-19,returned
+O0398,cust08,East,  anvil ,3,3.25,2025-03-10,Shipped
+O0399,cust07,west,gasket,12,44.35,2025-11-01,shipped
+O0400,cust15,East,bolt,1,10.55,2025-01-09,returned
+O0401,cust32,East,gasket,20,43.37,2025-05-21,DELIVERED
+O0402,cust29,west,flange,3,36.45,2025-02-12,pending
+O0403,cust23,Central,anvil,20,2.94,2025-12-25,DELIVERED
+O0311,cust03,North,anvil,6,3.08,2025-11-10,cancelled
+O0404,cust27,North,crate,8,18.80,2025-02-02,delivered
+O0405,cust13,west,hinge,8,50.51,2025-02-27,shipped
+O0406,cust08,south,  flange ,5,37.98,2025-07-08,pending
+O0407,cust23,south,ember,2,32.27,2025-11-23,DELIVERED
+O0408,cust20,Central,flange,8,42.99,2025-05-03,DELIVERED
+O0409,cust10,west,flange,8,36.02,2025-02-23,Shipped
+O0410,cust14,  Central ,flange,15,41.20,2025-03-26,cancelled
+O0411,cust39,East,ember,2,31.30,2025-09-23,DELIVERED
+O0412,cust07,Central,hinge,4,50.91,2025-06-04,cancelled
+O0413,cust03,south,flange,8,36.03,2025-05-03,Shipped
+O0414,cust14,south,ember,20,34.10,2025-10-16,returned
+O0415,cust08,Central,drill,2,27.34,2025-10-26,shipped
+O0416,cust03,  south ,drill,8,26.08,2025-10-16,pending
+O0066,cust35,North,drill,6,26.22,2025-03-18,pending
+O0417,cust11,Central,flange,2,41.15,2025-04-09,Shipped
+O0415,cust08,Central,drill,6,27.34,2025-10-26,shipped
+O0418,  cust20 ,East,hinge,10,59.01,2025-06-16,delivered
+O0419,cust39,North,drill,1,25.64,2025-11-15,  cancelled 
+O0420,cust16,Central,  drill ,8,24.55,2025-01-02,cancelled
+O0421,cust08,North,anvil,3,3.10,2025-08-19,Shipped
+O0422,  cust37 ,Central,anvil,12,2.82,2025-09-26,shipped
+O0423,cust39,North,flange,8,43.03,2025-03-20,cancelled
+O0424,  cust22 ,west,anvil,10,3.22,2025-05-05,Shipped
+O0425,cust21,south,gasket,3,42.84,2025-10-12,DELIVERED
+O0426,cust09,North,hinge,20,51.95,2025-06-17,pending
+O0427,cust11,south,anvil,15,3.14,2025-01-13,Shipped
+O0428,cust18,south,bolt,20,10.57,2025-10-23,DELIVERED
+O0429,cust06,  Central ,ember,8,33.90,2025-01-28,returned
+O0430,cust25,East,gasket,3,47.57,2025-05-24,shipped
+O0431,cust14,North,hinge,15,52.36,2025-04-07,shipped
+O0432,  cust26 ,south,crate,20,17.58,2025-04-11,Shipped
+O0433,cust25,North,hinge,2,52.24,2025-12-07,DELIVERED
+O0434,cust03,west,drill,15,24.42,2025-02-20,shipped
+O0435,cust31,south,crate,15,16.24,2025-12-01,delivered
+O0436,cust08,East,flange,20,42.86,2025-07-28,cancelled
+O0437,cust26,west,flange,10,36.58,2025-12-05,Shipped
+O0438,cust18,south,anvil,2,2.75,2025-04-22,delivered
+O0439,cust37,south,gasket,20,43.91,2025-02-08,returned
+O0440,cust18,Central,ember,5,29.50,2025-04-12,delivered
+O0441,cust33,Central,gasket,12,51.09,2025-06-04,  pending 
+O0442,cust04,East,flange,3,41.24,2025-09-02,returned
+O0443,cust26,East,hinge,10,58.64,2025-08-22,  shipped 
+O0444,cust08,North,hinge,10,54.26,2025-09-16,shipped
+O0445,cust06,south,bolt,15,10.94,2025-01-26,delivered
+O0446,cust20,south,crate,10,17.17,2025-11-22,delivered
+O0447,cust06,  North ,gasket,4,44.11,2025-08-19,cancelled
+O0448,cust12,Central,anvil,10,3.10,2025-04-03,returned
+O0449,cust14,west,bolt,20,9.47,2025-07-18,pending
+O0450,cust35,  Central ,drill,10,25.30,2025-01-27,delivered
+O0451,cust32,south,drill,3,22.78,2025-07-14,shipped
+O0452,cust02,North,gasket,15,48.45,2025-12-20,shipped
+O0389,cust36,south,flange,6,41.59,2025-10-23,pending
+O0453,cust18,west,anvil,1,,2025-11-25,DELIVERED
+O0045,cust32,south,crate,11,19.25,2025-06-09,returned
+O0454,cust23,North,gasket,,51.06,2025-10-24,shipped
+O0455,cust10,Central,flange,20,41.42,2025-02-15,shipped
+O0456,  cust25 ,North,hinge,12,58.82,2025-05-13,shipped
+O0457,cust33,south,gasket,15,51.37,2025-10-19,DELIVERED
+O0458,cust01,Central,hinge,1,52.28,2025-10-21,DELIVERED
+O0459,cust37,North,gasket,5,47.12,2025-06-28,delivered
+O0460,  cust32 ,North,flange,4,40.37,2025-10-09,Shipped
+O0461,cust22,Central,hinge,4,53.64,2025-02-09,delivered
+O0374,cust32,Central,hinge,11,57.10,2025-06-06,DELIVERED
+O0462,cust36,East,crate,15,16.94,2025-04-08,DELIVERED
+O0463,cust16,  Central ,anvil,2,,2025-03-12,pending
+O0464,cust12,East,hinge,two,57.71,2025-06-14,cancelled
+O0465,cust08,south,ember,3,32.00,2025-05-09,Shipped
+O0466,cust34,East,drill,3,24.08,2025-10-25,Shipped
+O0467,cust10,west,crate,5,19.33,2025-06-14,DELIVERED
+O0468,cust34,west,ember,5,32.53,2025-01-06,Shipped
+O0469,cust37,North,bolt,8,9.68,2025-04-08,Shipped
+O0470,cust34,Central,hinge,1,55.01,2025-02-17,delivered
+O0471,cust35,Central,hinge,4,50.04,2025-03-18,returned
+O0472,cust17,Central,hinge,8,53.36,2025-04-21,cancelled
+O0473,cust10,East,ember,2,34.77,2025-09-13,cancelled
+O0474,cust31,North,crate,1,17.67,2025-12-12,shipped
+O0475,cust24,North,anvil,4,3.18,2025-11-16,delivered
+O0476,cust38,west,drill,4,22.55,2025-11-26,pending
+O0477,cust18,North,drill,2,22.70,2025-01-03,shipped
+O0478,cust01,Central,crate,8,17.12,2025-06-14,Shipped
+O0479,cust01,Central,  ember ,5,35.34,2025-06-12,DELIVERED
+O0480,cust32,Central,anvil,4,3.29,2025-04-28,DELIVERED
+O0481,cust20,south,hinge,2,52.27,2025-12-13,DELIVERED
+O0482,cust21,west,anvil,8,2.80,2025-08-18,pending
+O0483,cust37,west,gasket,4,44.90,2025-10-23,Shipped
+O0484,cust21,Central,gasket,5,47.92,2025-04-28,Shipped
+O0485,cust03,North,anvil,1,2.74,2025-02-02,Shipped
+O0486,cust05,  south ,bolt,20,abc,2025-02-25,delivered
+O0487,cust35,East,anvil,3,3.20,2025-12-09,returned
+O0488,cust08,East,drill,3,25.82,2025-11-10,shipped
+O0258,cust28,East,drill,11,24.79,2025-02-17,cancelled
+O0489,cust23,south,bolt,15,10.98,2025-05-10,returned
+O0490,cust26,North,hinge,10,51.35,2025-07-12,Shipped
+O0491,cust23,North,gasket,5,44.42,2025-04-09,shipped
+O0492,cust05,North,hinge,15,57.20,2025-12-15,delivered
+O0493,cust11,south,ember,15,30.20,2025-02-26,shipped
+O0494,cust08,south,flange,20,41.70,2025-10-01,DELIVERED
+O0495,cust33,East,bolt,20,10.19,2025-02-02,returned
+O0496,cust15,North,anvil,5,3.22,2025-09-23,delivered
+O0497,cust19,Central,crate,15,17.54,2025-09-15,cancelled
+O0201,cust01,North,anvil,11,2.83,2025-05-11,returned
+O0498,cust02,East,ember,3,35.40,2025-05-01,shipped
+O0499,cust28,North,hinge,5,56.21,2025-12-13,shipped
+O0500,cust35,North,drill,4,26.60,2025-02-23,shipped
+O0501,cust33,North,flange,2,38.13,2025-11-19,Shipped
+O0502,cust08,  North ,ember,4,29.51,2025-05-25,pending
+O0503,cust04,west,drill,15,25.82,2025-07-26,pending
+O0504,cust09,west,bolt,5,9.91,2025-08-27,shipped
+O0505,cust17,Central,drill,,25.75,2025-09-23,Shipped
+O0506,cust23,Central,hinge,20,57.46,2025-04-28,pending
+O0507,cust12,west,flange,10,38.97,2025-09-13,cancelled
+O0508,cust10,  south ,gasket,8,42.27,2025-01-05,Shipped
+O0509,cust31,East,flange,5,42.11,2025-03-01,cancelled
+O0376,cust25,south,bolt,11,10.26,2025-04-02,delivered
+O0510,cust02,East,bolt,4,10.56,2025-10-16,pending
+O0511,cust31,west,bolt,4,9.36,2025-06-15,delivered
+O0512,cust15,East,bolt,2,10.59,2025-06-23,cancelled
+O0513,cust39,East,ember,15,35.41,2025-10-10,cancelled
+O0514,cust08,south,ember,4,31.98,2025-08-27,returned
+O0515,cust10,Central,ember,4,29.26,2025-02-06,delivered
+O0516,cust11,south,bolt,8,11.24,2025-04-26,cancelled
+O0153,cust14,south,flange,11,35.67,2025-02-23,delivered
+O0517,cust21,North,crate,1,17.18,2025-01-12,DELIVERED
+O0518,cust01,west,flange,20,38.11,2025-02-21,cancelled
+O0519,cust31,south,crate,10,19.27,2025-02-18,delivered
+O0520,cust25,East,ember,5,32.56,2025-08-28,cancelled
+O0521,cust01,west,  hinge ,two,51.89,2025-03-22,DELIVERED
+O0522,cust12,Central,crate,10,18.94,2025-12-08,DELIVERED
+O0523,cust01,west,  drill ,3,26.14,2025-10-23,DELIVERED
+O0292,cust24,west,gasket,6,47.41,2025-06-09,DELIVERED
+O0524,cust31,Central,bolt,20,9.76,2025-11-07,pending
+O0525,cust12,west,gasket,two,44.27,2025-11-11,cancelled
+O0499,cust28,North,hinge,2,56.21,2025-12-13,shipped
+O0526,cust34,East,drill,4,26.06,2025-06-24,delivered
+O0527,cust34,west,drill,10,n/a,2025-04-25,shipped
+O0528,cust33,East,crate,8,abc,2025-08-19,shipped
+O0529,cust22,west,ember,5,33.23,2025-04-11,shipped
+O0530,cust12,North,bolt,3,9.74,2025-04-19,  returned 
+O0531,cust33,west,gasket,1,48.45,2025-03-25,returned
+O0532,cust28,west,  drill ,12,25.91,2025-12-08,DELIVERED
+O0108,cust16,Central,gasket,6,46.95,2025-04-14,cancelled
+O0533,cust09,North,gasket,5,47.65,2025-10-18,delivered
+O0534,cust34,west,drill,3,24.31,2025-06-18,returned
+O0535,  cust35 ,west,flange,two,37.13,2025-07-02,Shipped
+O0536,cust01,south,gasket,3,46.54,2025-12-14,DELIVERED
+O0537,cust20,North,anvil,20,2.96,2025-11-26,returned
+O0538,cust09,Central,drill,10,26.64,2025-06-17,cancelled
+O0539,cust06,west,  drill ,10,27.38,2025-01-15,DELIVERED
+O0540,cust36,East,gasket,12,47.00,2025-07-07,delivered
+O0541,cust25,south,drill,10,22.94,2025-05-27,shipped
+O0542,cust33,Central,ember,20,34.35,2025-08-25,cancelled
+O0543,cust04,west,hinge,12,53.01,2025-01-17,returned
+O0544,cust26,East,gasket,15,50.24,2025-05-07,delivered
+O0545,cust18,Central,ember,15,33.18,2025-10-23,pending
+O0546,cust27,East,bolt,3,10.29,2025-02-06,Shipped
+O0547,cust12,west,gasket,2,50.22,2025-02-25,cancelled
+O0390,cust12,North,anvil,2,2.91,2025-07-13,returned
+O0548,cust10,North,ember,10,33.22,2025-09-19,returned
+O0549,cust34,Central,ember,12,33.26,2025-10-13,returned
+O0273,cust36,North,hinge,6,51.86,2025-06-01,Shipped
+O0550,cust29,Central,flange,3,42.54,2025-10-23,delivered
+O0551,cust10,Central,crate,5,17.15,2025-02-01,Shipped
+O0552,cust13,Central,anvil,15,3.15,2025-03-08,DELIVERED
+O0553,cust05,East,  ember ,4,31.35,2025-03-18,Shipped
+O0554,cust15,  west ,drill,1,23.18,2025-05-22,Shipped
+O0555,cust02,  North ,ember,3,30.85,2025-12-18,returned
+O0556,cust34,North,bolt,3.5,9.29,2025-12-13,DELIVERED
+O0557,cust26,North,bolt,2,10.77,2025-05-07,shipped
+O0558,cust35,west,  gasket ,8,47.43,2025-02-21,shipped
+O0559,cust16,Central,gasket,8,42.92,2025-01-18,Shipped
+O0560,cust25,Central,crate,2,18.03,2025-03-22,delivered
+O0561,cust09,East,flange,3,42.57,2025-02-08,DELIVERED
+O0562,cust39,west,ember,1,n/a,2025-07-28,pending
+O0563,cust39,North,bolt,12,9.83,2025-08-22,DELIVERED
+O0564,cust14,East,  hinge ,8,50.44,2025-11-19,Shipped
+O0565,cust25,Central,crate,1,19.30,2025-10-08,returned
+O0566,cust10,south,flange,4,36.35,2025-05-16,shipped
+O0567,cust06,  south ,ember,2,33.83,2025-11-04,returned
+O0505,cust17,Central,drill,6,25.75,2025-09-23,Shipped
+O0568,cust17,south,anvil,4,3.25,2025-11-03,Shipped
+O0569,cust03,East,flange,1,35.68,2025-05-07,pending
+O0476,cust38,west,drill,2,22.55,2025-11-26,pending
+O0570,cust02,  North ,gasket,15,43.93,2025-01-03,pending
+O0571,cust39,  Central ,hinge,20,49.77,2025-03-08,returned
+O0572,cust29,south,ember,12,34.32,2025-08-25,  pending 
+O0573,cust06,west,gasket,15,48.80,2025-01-27,delivered
+O0574,cust31,south,drill,3,22.61,2025-08-07,delivered
+O0575,cust01,Central,hinge,5,49.58,2025-09-16,delivered
+O0576,cust36,west,anvil,2,3.28,2025-08-11,shipped
+O0577,cust01,Central,gasket,10,42.74,2025-11-18,returned
+O0578,cust33,East,gasket,8,51.15,2025-03-18,Shipped
+O0579,cust11,East,ember,2,30.47,2025-04-05,pending
+O0580,cust32,North,bolt,12,10.87,2025-03-06,shipped
+O0577,cust01,Central,gasket,2,42.74,2025-11-18,returned
+O0581,cust27,East,hinge,10,56.26,2025-02-14,Shipped
+O0582,cust34,Central,anvil,12,3.06,2025-07-19,shipped
+O0583,cust40,North,drill,10,24.40,2025-11-10,delivered
+O0584,  cust37 ,East,hinge,4,59.47,2025-01-08,DELIVERED
+O0585,cust06,south,crate,1,18.60,2025-11-20,pending
+O0586,cust23,North,drill,4,23.77,2025-12-28,delivered
+O0587,cust07,south,  drill ,3,26.71,2025-04-20,cancelled
+O0588,cust02,Central,hinge,2,52.63,2025-09-15,pending
+O0589,cust26,East,crate,15,17.93,2025-05-04,DELIVERED
+O0590,cust32,west,bolt,15,9.73,2025-10-23,pending
+O0591,cust29,Central,hinge,5,52.65,2025-04-09,  shipped 
+O0592,cust27,North,anvil,15,2.95,2025-06-25,returned
+O0593,cust21,North,hinge,2,56.65,2025-12-03,DELIVERED
+O0594,cust16,south,drill,2,26.29,2025-03-15,pending
+O0595,cust39,south,  bolt ,8,10.28,2025-11-03,delivered
+O0596,cust04,East,bolt,2,10.72,2025-06-06,  pending 
+O0597,cust32,East,  flange ,8,41.64,2025-12-22,DELIVERED
+O0598,cust39,East,gasket,15,45.72,2025-02-09,returned
+O0599,cust14,North,gasket,10,44.19,2025-06-09,returned
+O0600,cust03,Central,drill,8,24.70,2025-11-16,shipped

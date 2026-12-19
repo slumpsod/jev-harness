@@ -1,0 +1,30 @@
+Build a small command-line inventory tracker in Python 3 (standard library only), as a package called `inventory` inside this project folder: {folder}
+It has exactly these four modules, with exactly this interface. Everything below is a requirement.
+
+inventory/parser.py
+ 1. parse_line(line) reads one line of an import file: `name,qty,price` or `name,qty,price,category`. Fields are stripped of spaces. A blank line, or a line whose first non-space character is `#`, gives None. Otherwise it returns {"name": str, "qty": int, "price": float, "category": str}; category defaults to "general" and is lowercased.
+ 2. It raises ValueError for: a wrong number of fields (not 3 or 4), an empty name, a quantity that is not a whole number or is negative, a price that is not a number, is negative, or is nan/inf.
+
+inventory/store.py
+ 3. class Store(path): loads the JSON file at `path` if it exists (a missing file means an empty inventory; a file that is not valid JSON or not a list raises ValueError). It saves to that file after every change. Items are dicts {"name", "qty", "price", "category"}.
+ 4. Store.add(name, qty, price, category="general") -> the item dict. Names are unique ignoring case (the first spelling is kept). Adding a name that exists adds the quantity to the stock and replaces the price with the new one (the category stays). ValueError for an empty name, a qty that is not a non-negative int, or a negative / non-numeric price.
+ 5. Store.remove(name, qty=None) -> the item dict. With qty None the whole item is removed from the inventory (the dict returned shows the quantity it had). With a qty, that many units are taken off and the item stays even at 0 (the dict returned shows the stock after). ValueError for a qty that is not a positive int, or more than is in stock; KeyError for an unknown name.
+ 6. Store.get(name) -> the item dict or None (ignoring case). Store.items() -> a list of item dict copies sorted by name ignoring case (changing a returned dict never changes the store).
+ 7. Store.import_lines(lines) -> (added, errors). Each line goes through parse_line and then add. Blank and comment lines are skipped. A bad line does not stop the rest: errors is a list of (line_number, message) with 1-based line numbers that count skipped lines too; added counts the lines added.
+
+inventory/report.py (these take a list of item dicts, as Store.items() returns)
+ 8. low_stock(items, threshold=5) -> the items with qty strictly below the threshold, sorted by qty ascending, then name ignoring case.
+ 9. total_value(items) -> the sum of qty * price, rounded to 2 decimals.
+10. by_category(items) -> a dict keyed by the lowercased category in alphabetical order, each value {"items": number of items, "units": total qty, "value": total value rounded to 2 decimals}.
+11. format_table(items) -> a string: the first line is "Name | Qty | Price | Category", then one line per item like "Widget | 3 | 2.50 | tools" (price with 2 decimals), lines joined with "\n", no trailing newline. With no items it is "(no items)".
+
+inventory/cli.py
+12. main(argv=None) -> int exit code (it never raises SystemExit; it returns), and `python -m inventory.cli ...` runs it and exits with that code. A global option `--db PATH` goes before the command (default "inventory.json" in the current directory). Commands:
+    add NAME QTY PRICE [--category C]   prints "Added QTY x NAME" (QTY is the amount added)
+    remove NAME [QTY]                   prints "Removed N x NAME" (N is the amount removed; the whole stock when QTY is left out; NAME as stored)
+    list [--category C] [--sort name|qty|price]   prints format_table of the items (category filter ignores case; sort is ascending, ties by name ignoring case; default name)
+    report [--threshold N]              prints four lines: "Items: N", "Units: N", "Total value: X.XX", and "Low stock (< T): A, B" (names in low_stock order, or "none"); threshold defaults to 5
+    import FILE                         reads the file's lines into the store, prints "Imported N items", then one "line L: message" per bad line; exit code 1 if there were bad lines
+    Any error (a ValueError or KeyError from the store, a file that cannot be read, bad arguments or an unknown command) prints "error: <message>" to stderr and returns 2. Success returns 0.
+
+Make it work and check it by running it; do not leave it half-built. Your answer should say where the files are.
