@@ -1,0 +1,44 @@
+Build a complete little 2D side-scrolling action game, with its own hand drawn art, a README, a store page and a release zip, ready to hand to a publisher. The game's name and look are yours to choose (the theme is a lone repair robot on a derelict space station, drawn in a neon, high-contrast style). The project folder is {folder}. Done means it is ready to ship: every item below exists and works. Do the art yourself: no internet and no image tools are needed, draw the PNGs with code (Pillow is installed; draw simple but deliberate pictures, not flat blocks); an image generator is not required.
+
+Folder layout (exactly this):
+  README.md      the project readme
+  game/index.html   the game (one page; its own scripts and styles may sit in game/, and it opens straight from the file with no server)
+  art/           the PNG art, loaded by the game as ../art/<name>.png
+  store/index.html  the store page, with store/shot_1.png, store/shot_2.png, store/shot_3.png and store/capsule.png
+  dist/<anything>.zip   the release zip
+
+Art (art/):
+ 1. These eight PNG files: bg_1.png, bg_2.png, bg_3.png (the backgrounds of the three levels), hero.png, enemy_1.png, enemy_2.png, enemy_3.png, boss.png.
+ 2. Each background is at least 640 x 360.
+ 3. Each sprite is at least 16 x 16 with a transparent background (it has fully transparent pixels and fully opaque ones).
+ 4. The art is not flat: backgrounds use at least 20 different colours and sprites at least 6.
+
+The game (game/index.html), a canvas game with a <div id="hud"> above the canvas. An automated browser script plays it by pressing keys and reading window.__game, so the state it exposes is part of the spec:
+ 5. It loads with no console errors. document.title is the game's title, and the title is in window.__game.title.
+ 6. window.__game is one object, always in sync with what is drawn: state ("title", "playing", "paused", "over", "victory" or "settings"), level (1 to 3), hp, maxHp, score, paused (boolean), sound (boolean), time (seconds of play so far), attacks (how many times the attack key was pressed), message (text shown, a string), levelWidth (the length of a level in pixels), settings {difficulty: "easy" | "normal" | "hard"}, player {x, y, facing} (x along the level, y the height of the feet, facing 1 right or -1 left), enemies (an array of {x, y, hp, type}), boss (null or {x, y, hp, type}), and step(dt): advance the whole game by dt seconds (a number such as 0.016) and redraw. The game's own loop calls step(dt) with the real elapsed time from requestAnimationFrame. If window.__manual is true when the page loads the game must NOT run its own loop at all (the script calls step itself). The script may set fields (player.x, enemies, hp, score...) directly and expects the game to use them on the next step.
+ 7. It starts on the title screen: state "title", level 1, score 0, hp equal to maxHp (at least 3), not paused, sound on.
+ 8. Enter on the title screen starts play: state "playing".
+ 9. Level 1 starts with at least 3 enemies, all of type "enemy_1"; level 2 has at least 3 of type "enemy_2" and no boss; level 3 has at least 3 of type "enemy_3" and a boss: window.__game.boss is {x, y, hp (at least 5), type: "boss"}.
+10. While the key d is held (keydown until keyup) the player moves right at 200 pixels per second during step() and faces right; the key a likewise to the left; it stops when the key is released. The player never leaves the level (0 <= x <= levelWidth).
+11. The key w makes the player jump (y rises at once) and the player comes back down to the ground.
+12. The key j attacks: attacks goes up by 1, and every enemy (or the boss) in front of the player (in the facing direction, within 60 pixels, at about the same height) loses 1 hp; one at 0 hp is removed and the score goes up by 100 (500 for the boss). Nothing behind the player is hit.
+13. An enemy or the boss touching the player (within 24 pixels along x and 30 along y) costs 1 hp, and the player is then safe for 1 second: a second touch inside that second costs nothing.
+14. At 0 hp the state is "over" and the message says "Game over". Enter on that screen goes back to the title.
+15. The key n restarts at any time: state "playing", level 1, score 0, full hp, the level 1 enemies again.
+16. The key q while playing pauses (state "paused", paused true, message "Paused"; step() then does not advance time or move anything); pressing it again resumes.
+17. When a level has no enemies left (and on level 3 no boss either) the game goes to the next level on its next step: level goes up by 1, the new level's enemies appear and the player is put back at the start (x near 0). Clearing level 3 sets the state to "victory" and the message says "Victory".
+18. The key o switches the sound on and off (window.__game.sound).
+19. The key c on the title screen opens the settings menu (state "settings"); in it the key v cycles the difficulty easy, normal, hard, easy...; Escape goes back to the title.
+20. The HUD: the text of #hud always reads like "Energy: 3  Points: 250  Stage: 2" with the current numbers.
+21. The game draws its art: it loads all eight PNG files from art/ with Image objects (so the page asks for them), and draws the right background for the level, the hero, the enemies and the boss with them.
+22. Big or odd steps do not break it: step(5), step(0) and step(30) leave every number finite and cause no console error.
+
+Docs and release:
+23. README.md (at least 200 characters): what the game is, a "Controls" section naming the keys (Enter, a and d, w, j, q, o, n, c), how to run it (open game/index.html), and how to build the zip.
+24. store/index.html: a <title>, a description of at least 80 words, the capsule image and the three screenshots shown as <img> with alt text; every image it names exists.
+25. store/shot_1.png, shot_2.png and shot_3.png are real screenshots of the running game (at least 640 x 360, three different pictures, not blank), taken by you from the game itself with a headless browser (Playwright and Chromium are installed) at different moments (the title screen, level 1 being played, ...).
+26. store/capsule.png is exactly 616 x 353 and not blank.
+27. dist/ holds a .zip that contains game/index.html, README.md and at least eight art/*.png files, in those folders.
+28. The game works when the zip is unpacked: from the unpacked folder game/index.html loads with no errors, starts with Enter and loads the art.
+
+Plan the work before you start, build the pieces so they fit together, and check the result by actually running it (play it with a headless browser, look at the screenshots, unpack the zip). Do not leave anything half-built. Your answer should say what you made and where.

@@ -1,0 +1,23 @@
+Build a small business website for {name} ("{tagline}", {address}, phone {phone}), as plain HTML, CSS and JavaScript with no libraries and no internet, in the folder site/ of this project folder: {folder}
+Its services are: {services}. Write the real text yourself (a believable small business, not lorem ipsum). The file site/prices.json is already there: the prices of its {nplans} plans, which the pricing page must show. Do the images yourself too: draw them with code (Pillow is installed) or as SVG; there is no internet. Everything below is a numbered requirement and is checked by a script that opens the site in a headless browser (served from the site/ folder by a local web server).
+
+Files: exactly six pages in site/: index.html, about.html, services.html, pricing.html, gallery.html, contact.html; one shared stylesheet site/css/style.css linked by every page; scripts in site/js/; images in site/img/.
+ 1. All six pages exist and each loads with no console errors.
+ 2. Every page has <html lang="en">, its own distinct <title> (with the business name), exactly one <h1>, a <meta name="viewport" content="width=device-width, initial-scale=1">, and a <header>, a <main> and a <footer>.
+ 3. Every page links the same one stylesheet, css/style.css, and the stylesheet defines the palette as CSS custom properties on :root (at least 4, like --brand, --ink, --paper, --accent) and uses them with var(--...) at least 8 times.
+ 4. Every page's header has a <nav> with links to all six pages (and nothing else), and the <nav> markup is identical on every page except that the link of the page you are on has aria-current="page" (and every page does mark its own link that way).
+ 5. Every page's <footer> is identical, markup and text, on every page, and contains the business name, the address and the phone number.
+ 6. Every link (<a href>), image, stylesheet and script on every page that points inside the site resolves (no 404).
+ 7. Every <img> has a non-empty alt attribute. The gallery page shows at least 4 images, and they all load (they are real, non-empty pictures).
+ 8. index.html has the business name or tagline in its <h1> and a link to contact.html with the words "Contact" or "Book" in it (a call to action) outside the nav.
+ 9. about.html has at least 150 words of text in <main>.
+10. services.html lists all {services}: at least 4 services, each with its own heading (<h2> or <h3>) and a description.
+11. pricing.html has <table id="pricing"> built by JavaScript from site/prices.json (fetched with a relative URL). It has a header row (<th> cells) and one body row per plan with the plan name, the price written with the currency symbol "{currency}" (45 -> "{currency}45", 4.5 -> "{currency}4.50", whole numbers need no decimals), and what it includes.
+12. Nothing about the plans is typed into the HTML or the script: if prices.json is changed (a plan renamed, a price changed, a plan added) the table shows the new data, with no other edit.
+13. contact.html has <form id="contact-form"> with three labelled fields: <input id="name" name="name">, <input id="email" name="email" type="email"> and <textarea id="message" name="message">, each with a <label for="..."> , and a submit button.
+14. Validation in JavaScript (put novalidate on the form so the browser's own bubbles stay out of the way): submitting the form with empty fields shows an error text in an element with class "error" next to each of the three fields (non-empty text) and sets aria-invalid="true" on each, the page does not navigate, and nothing says "thank you".
+15. An email that is not an email (like "abc") gives an error on the email field only (when the name and message are filled in).
+16. A valid submit (all three filled, a real-looking email) shows <p id="form-success"> with the words "Thank you" in it, clears the errors (no .error text, no aria-invalid="true"), and the page does not navigate.
+17. At a 375 pixel wide window (a phone) no page scrolls sideways (the page is not wider than the window) and the navigation is still visible with all six links readable. The layout adapts: use flexible widths and a media query.
+
+Plan the work before you start so the six pages share one design, build it, and check it by opening it in a headless browser (Playwright and Chromium are installed): the pages, the table, the form and a phone-sized window. Do not leave anything half-built. Your answer should say what you made and where.

@@ -1,12 +1,15 @@
 """The teams bench (evals/bench/teams.py): its scorers, validated offline against reference solutions. No model is called."""
 import importlib.util
 import json
+import os
+import re
 import shutil
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+FULL = os.environ.get("TEAMS_BENCH_FULL") == "1"      # (the heavier browser runs, and the _b variants of the browser tasks: on request, to keep the default run quick)
 BENCH = ROOT / "evals" / "bench"
 CASES = BENCH / "teams_cases"
 
@@ -143,7 +146,7 @@ def _browser(tb):
     return tb.have_browser() == ""
 
 
-@pytest.mark.parametrize("name,page", [("browser_game", "breakout.html"), ("browser_game_b", "snake.html")])
+@pytest.mark.parametrize("name,page", [("browser_game", "breakout.html"), pytest.param("browser_game_b", "snake.html", marks=pytest.mark.skipif(os.environ.get("TEAMS_BENCH_FULL") != "1", reason="TEAMS_BENCH_FULL=1"))])
 def test_game_reference_scores_one_and_broken_scores_zero(tb, tmp_path, name, page):
     if not _browser(tb):
         pytest.skip("no Playwright/Chromium")
@@ -213,7 +216,8 @@ def test_cli_parses_args(tb):
     assert (a.tasks, a.arms, a.repeat, a.minutes, a.holdout, a.no_preflight, a.offline) == ("cli_app,browser_game", "single,pipeline,lead", 2, 15.0, True, True, True)
     assert tb.pick_tasks("cli_app,browser_game", True) == ["cli_app_b", "browser_game_b"]
     assert tb.pick_tasks("", False, "core") == ["cli_app", "browser_game", "seeded_bugs", "chain_control"]
-    assert tb.pick_tasks("", False) == ["big_app", "fanout_facts", "cross_bugs", "contradictions"] and len(tb.pick_tasks("", True, "all")) == 8
+    assert tb.pick_tasks("", False, "hard") == ["big_app", "fanout_facts", "cross_bugs", "contradictions"] and len(tb.pick_tasks("", True, "all")) == 10
+    assert tb.pick_tasks("", False) == ["game_build", "site_build"] and tb.pick_tasks("", True) == ["game_build_b", "site_build_b"]
     with pytest.raises(SystemExit):
         tb.pick_tasks("nope", False)
     with pytest.raises(SystemExit):
@@ -414,3 +418,169 @@ def test_contradictions_generator_and_f1(tb, tmp_path):
         # a near-miss (the amendment document against its contract) is not a planted contradiction
         am = next(n for n, d in docs.items() if "Amendment No. 1" in d)
         assert gen.score([{"files": [am, "contract_" + am.split("_")[1]], "field": "date"}], truth)["tp"] == 0
+
+
+# ---------------------------------------------------------------- the build set
+
+
+def _gb():
+    return tb_module("game_build")
+
+
+def tb_module(name):
+    spec = importlib.util.spec_from_file_location("tb_" + name, CASES / name / "make_ref.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_game_build_reference_scores_one_and_empty_zero(tb, tmp_path):
+    if not _browser(tb):
+        pytest.skip("no Playwright/Chromium")
+    p = _project(tb, "game_build", tmp_path)
+    r = _score(tb, "game_build", p, tmp_path)
+    assert r["score"] == 0.0 and r["gate"] is False
+    _gb().build(p, "a")
+    r = _score(tb, "game_build", p, tmp_path)
+    assert r["gate"] and r["score"] == 1.0, r["detail"]
+
+
+def test_game_build_partial_credit_and_what_each_missing_piece_costs(tb, tmp_path):
+    if not _browser(tb):
+        pytest.skip("no Playwright/Chromium")
+    chk = tb._load("gb_check", CASES / "game_build" / "check.py")
+    p = tmp_path / "proj"
+    _gb().build(p, "a")
+    (p / "dist" / "lantern-run.zip").unlink()                              # no release zip: those two checks fail, the others stay
+    (p / "store" / "capsule.png").write_bytes((p / "store" / "capsule.png").read_bytes()[:100])
+    r = chk.score(p, "a", only={"zip_contents", "zip_runs", "capsule", "store_page", "art_files", "readme"})
+    assert sorted(r["passed"]) == ["art_files", "readme", "store_page"] and set(r["failed"]) == {"zip_contents", "zip_runs", "capsule"}, r["failed"]
+    art = chk.score(p, "a", only={"sprite_alpha", "art_not_flat"})
+    assert art["score"] == 1.0
+    from PIL import Image
+    Image.new("RGB", (32, 32), (200, 0, 0)).save(p / "art" / "hero.png")     # a flat opaque square is not a sprite
+    art = chk.score(p, "a", only={"sprite_alpha", "art_not_flat"})
+    assert art["score"] == 0.0, art
+
+
+@pytest.mark.skipif(not FULL, reason="TEAMS_BENCH_FULL=1: three more browser runs")
+def test_game_build_a_broken_game_loses_only_what_it_breaks(tb, tmp_path):
+    if not _browser(tb):
+        pytest.skip("no Playwright/Chromium")
+    chk = tb._load("gb_check2", CASES / "game_build" / "check.py")
+    p = tmp_path / "proj"
+    _gb().build(p, "a")
+    html = (p / "game" / "index.html").read_text()
+    subset = {"contact_damage", "attack", "start_enter", "initial_state", "game_loads", "api"}
+    for old, new, lost in (("if (g.invuln <= 0 && ", "if (", {"contact_damage"}), ("g.score += 100;", "g.score += 10;", {"attack"}),
+                           ("window.__game = {", "window.__gaem = {", {"game_loads", "api", "start_enter", "initial_state", "contact_damage", "attack"})):
+        assert old in html, old
+        (p / "game" / "index.html").write_text(html.replace(old, new))
+        assert set(chk.score(p, "a", only=subset)["failed"]) == lost, old
+
+
+@pytest.mark.skipif(not FULL, reason="TEAMS_BENCH_FULL=1 to also score the game_build_b reference")
+def test_game_build_b_reference_scores_one(tb, tmp_path):
+    if not _browser(tb):
+        pytest.skip("no Playwright/Chromium")
+    p = _project(tb, "game_build_b", tmp_path)
+    _gb().build(p, "b")
+    r = _score(tb, "game_build_b", p, tmp_path)
+    assert r["gate"] and r["score"] == 1.0, r["detail"]
+    chk = tb._load("gb_check3", CASES / "game_build" / "check.py")
+    assert chk.score(p, "a", only={"move", "pause"})["score"] < 1.0            # (the a keys do not play the b game: the variants differ)
+
+
+def test_game_build_requests_and_variants_differ(tb, tmp_path):
+    a, b = tb.request_for("game_build", tmp_path / "p"), tb.request_for("game_build_b", tmp_path / "p")
+    assert "Energy:" in b and "HP: 3" in a and "ArrowRight" in a and "ArrowRight" not in b and "lone repair robot" in b
+    assert all(re.search(rf"^\s*{n}\. ", a, re.M) for n in range(5, 29)) and "ComfyUI" not in a and "Pillow" in a
+    assert tb.TASKS["game_build"]["lead"][0] == "Director"
+
+
+def test_site_build_reference_scores_one_empty_zero(tb, tmp_path):
+    if not _browser(tb):
+        pytest.skip("no Playwright/Chromium")
+    p = _project(tb, "site_build", tmp_path)
+    assert (p / "site" / "prices.json").is_file()                              # (the given file is there from the start)
+    r = _score(tb, "site_build", p, tmp_path)
+    assert r["gate"] is False and r["score"] <= 0.05, r
+    tb._load("sb_make", CASES / "site_build" / "make_ref.py").build(p, "a")
+    r = _score(tb, "site_build", p, tmp_path)
+    assert r["gate"] and r["score"] == 1.0, r["detail"]
+
+
+def test_site_build_each_flaw_costs_its_check(tb, tmp_path):
+    if not _browser(tb):
+        pytest.skip("no Playwright/Chromium")
+    chk = tb._load("sb_check", CASES / "site_build" / "check.py")
+    p = tmp_path / "proj"
+    tb._load("sb_make2", CASES / "site_build" / "make_ref.py").build(p, "a")
+    site = p / "site"
+    # a hard-coded pricing table (right today, wrong when prices.json changes)
+    d = json.loads((site / "prices.json").read_text())
+    rows = "".join(f"<tr><td>{x['name']}</td><td>${x['price']}</td><td>{x['includes']}</td></tr>" for x in d["plans"])
+    html = (site / "pricing.html").read_text()
+    (site / "pricing.html").write_text(html.replace("<tbody></tbody>", f"<tbody>{rows}</tbody>").replace('<script src="js/pricing.js"></script>', ""))
+    r = chk.score(p, "a", only={"pricing_table", "pricing_dynamic"})
+    assert r["passed"] == ["pricing_table"] and "pricing_dynamic" in r["failed"], r
+    (site / "pricing.html").write_text(html)
+    # one page's footer differs, one image has no alt, one link is dead
+    f = (site / "about.html").read_text()
+    (site / "about.html").write_text(f.replace("&copy; 2026", "&copy; 2025").replace('<h1>', '<img src="img/gone.png" alt="x"><h1>'))
+    (site / "gallery.html").write_text((site / "gallery.html").read_text().replace('alt="Photo 2 of the shop"', 'alt=""'))
+    r = chk.score(p, "a", only={"footer_identical", "img_alt", "links_resolve", "nav_identical", "page_index"})
+    assert set(r["failed"]) == {"footer_identical", "img_alt", "links_resolve"} and set(r["passed"]) == {"nav_identical", "page_index"}, r["failed"]
+    # a form that never validates
+    (site / "js" / "contact.js").write_text("document.getElementById('contact-form').addEventListener('submit', e => { e.preventDefault(); });")
+    r = chk.score(p, "a", only={"form_fields", "form_empty", "form_bad_email", "form_success"})
+    assert r["passed"] == ["form_fields"], r
+    # a page that scrolls sideways on a phone
+    (site / "css" / "style.css").write_text((site / "css" / "style.css").read_text() + "\nmain { min-width: 700px; }\n")
+    r = chk.score(p, "a", only={"mobile_index_about_services", "mobile_pricing_gallery_contact"})
+    assert r["score"] == 0.0, r
+
+
+@pytest.mark.skipif(not FULL, reason="TEAMS_BENCH_FULL=1 to also score the site_build_b reference")
+def test_site_build_b_reference_scores_one(tb, tmp_path):
+    if not _browser(tb):
+        pytest.skip("no Playwright/Chromium")
+    p = _project(tb, "site_build_b", tmp_path)
+    tb._load("sb_make3", CASES / "site_build" / "make_ref.py").build(p, "b")
+    r = _score(tb, "site_build_b", p, tmp_path)
+    assert r["gate"] and r["score"] == 1.0, r["detail"]
+
+
+def test_site_build_requests_fill_the_business_in(tb, tmp_path):
+    a, b = tb.request_for("site_build", tmp_path / "p"), tb.request_for("site_build_b", tmp_path / "p")
+    assert "Tidewater Bike Repair" in a and "Harbour Lane Bakery" in b and "{" not in a and "{" not in b
+    assert "4 plans" in a and "5 plans" in b and '"$"' in a and '"\u20ac"' in b
+
+
+def test_build_teams_and_blueprints(tb):
+    for name in ("game_build", "site_build"):
+        ws = tb.workers_of(name)
+        assert [t for t, _ in ws][0] == "Spec" and ws[-1][0] == "Integrator"
+    assert len(tb.workers_of("game_build")) == 5 and len(tb.workers_of("site_build")) == 4
+
+
+def test_build_set_default_minutes(tb, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    seen = []
+
+    def fake(cfg, task, arm, minutes, rep=0):
+        seen.append((task, minutes))
+        return {"stage": "teams", "task": task, "split": "main", "arm": arm, "rep": rep, "seconds": 1.0, "status": "ok", "error": "", "timed_out": False, "score": 1.0,
+                "gate": True, "detail": "x", "pass": True, "turns": 1, "calls": 1, "output_tokens": 1, "check": None, "redo": 0}
+    monkeypatch.setattr(tb, "run_arm", fake)
+    monkeypatch.setattr(tb, "fresh_cfg", lambda c: SimpleNamespace(workspace=tmp_path / "ws" / "w"))
+    monkeypatch.setattr(tb, "have_browser", lambda: "")
+    base = ["--no-preflight", "--repeat", "1", "--arms", "single", "--out", str(tmp_path / "out")]
+    for argv, want in ((base, 30.0), (base + ["--set", "hard", "--tasks", "big_app"], 20.0), (base + ["--minutes", "7", "--tasks", "site_build"], 7.0)):
+        seen.clear()
+        assert tb.main(argv) == 0
+        assert seen and all(m == want for _, m in seen), (argv, seen)
+    assert [t for t, _ in seen] == ["site_build"]
+    seen.clear()
+    tb.main(base)
+    assert [t for t, _ in seen] == ["game_build", "site_build"]

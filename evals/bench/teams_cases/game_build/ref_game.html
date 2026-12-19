@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Lantern Run</title>
+<style>body{background:#1b1a2e;color:#f3e9c6;font-family:sans-serif;text-align:center;margin:0}canvas{background:#000;border:2px solid #f3e9c6;margin-top:8px}#hud{font-size:18px;margin-top:6px}</style></head>
+<body>
+<div id="hud">HP: 5  Score: 0  Level: 1</div>
+<canvas id="game" width="640" height="360"></canvas>
+<script>
+(function () {
+  var W = 640, H = 360, LEVEL_W = 1600, GROUND = 300, MAXHP = 5, TITLE = 'Lantern Run';
+  var ctx = document.getElementById('game').getContext('2d');
+  var img = {};
+  ['bg_1', 'bg_2', 'bg_3', 'hero', 'enemy_1', 'enemy_2', 'enemy_3', 'boss'].forEach(function (n) {
+    var i = new Image(); i.src = '../art/' + n + '.png'; img[n] = i;
+  });
+  var keys = {};
+  var g = window.__game = { title: TITLE, state: 'title', level: 1, hp: MAXHP, maxHp: MAXHP, score: 0, paused: false, sound: true, time: 0, attacks: 0,
+    message: 'Press Enter', levelWidth: LEVEL_W, settings: { difficulty: 'normal' }, player: { x: 40, y: GROUND, vy: 0, facing: 1 }, enemies: [], boss: null, invuln: 0 };
+  document.title = TITLE;
+  var DIFFS = ['easy', 'normal', 'hard'];
+  function spawn() {
+    g.enemies = [];
+    for (var i = 0; i < 3 + g.level; i++) g.enemies.push({ x: 400 + i * 220, y: GROUND, hp: 2, type: 'enemy_' + g.level });
+    g.boss = g.level === 3 ? { x: LEVEL_W - 100, y: GROUND, hp: 10, type: 'boss' } : null;
+    g.player.x = 40; g.player.y = GROUND; g.player.vy = 0;
+  }
+  function reset() { g.level = 1; g.hp = MAXHP; g.score = 0; g.time = 0; g.attacks = 0; g.paused = false; g.invuln = 0; g.state = 'playing'; g.message = ''; spawn(); hud(); }
+  function hud() { document.getElementById('hud').textContent = 'HP: ' + g.hp + '  Score: ' + g.score + '  Level: ' + g.level; }
+  function sim(s) {
+    if (g.state !== 'playing') return;
+    var p = g.player;
+    g.time += s;
+    var dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+    if (dir) p.facing = dir;
+    p.x = Math.max(0, Math.min(LEVEL_W, p.x + dir * 200 * s));
+    if (p.y < GROUND || p.vy < 0) { p.vy += 1400 * s; p.y += p.vy * s; if (p.y >= GROUND) { p.y = GROUND; p.vy = 0; } }
+    g.invuln = Math.max(0, g.invuln - s);
+    var foes = g.enemies.concat(g.boss ? [g.boss] : []);
+    foes.forEach(function (e) { var d = p.x - e.x; e.x += Math.sign(d) * (e.type === 'boss' ? 30 : 40) * s; });
+    foes.forEach(function (e) {
+      if (g.invuln <= 0 && Math.abs(p.x - e.x) < 24 && Math.abs(p.y - e.y) < 30) { g.hp -= 1; g.invuln = 1; }
+    });
+    if (g.hp <= 0) { g.hp = 0; g.state = 'over'; g.message = 'Game over'; return; }
+    if (g.enemies.length === 0 && !g.boss) {
+      if (g.level >= 3) { g.state = 'victory'; g.message = 'Victory!'; }
+      else { g.level++; spawn(); }
+    }
+  }
+  g.step = function (dt) {
+    if (!(dt > 0)) dt = 0;
+    while (dt > 0) { var s = Math.min(dt, 1 / 30); sim(s); dt -= s; }
+    hud(); draw();
+  };
+  function attack() {
+    var p = g.player;
+    g.attacks++;
+    var hit = function (e) { return (e.x - p.x) * p.facing > -10 && Math.abs(e.x - p.x) < 60 && Math.abs(e.y - p.y) < 40; };
+    g.enemies.forEach(function (e) { if (hit(e)) { e.hp--; if (e.hp <= 0) g.score += 100; } });
+    g.enemies = g.enemies.filter(function (e) { return e.hp > 0; });
+    if (g.boss && hit(g.boss)) { g.boss.hp--; if (g.boss.hp <= 0) { g.boss = null; g.score += 500; } }
+    hud();
+  }
+  function draw() {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    var bg = img['bg_' + g.level];
+    if (bg && bg.complete && bg.naturalWidth) ctx.drawImage(bg, 0, 0, W, H);
+    var cam = Math.max(0, Math.min(LEVEL_W - W, g.player.x - W / 2));
+    function sprite(n, x, y) { var i = img[n]; if (i && i.complete && i.naturalWidth) ctx.drawImage(i, x - cam - 16, y - 32, 32, 32); else { ctx.fillStyle = '#f33'; ctx.fillRect(x - cam - 8, y - 24, 16, 24); } }
+    g.enemies.forEach(function (e) { sprite(e.type, e.x, e.y); });
+    if (g.boss) sprite('boss', g.boss.x, g.boss.y);
+    sprite('hero', g.player.x, g.player.y);
+    ctx.fillStyle = '#f3e9c6'; ctx.font = '20px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('HP ' + g.hp + '   Score ' + g.score + '   Level ' + g.level, W / 2, 24);
+    if (g.state !== 'playing') { ctx.font = '36px sans-serif'; ctx.fillText(g.state === 'title' ? TITLE : g.message || g.state, W / 2, H / 2); }
+    if (g.state === 'title') { ctx.font = '18px sans-serif'; ctx.fillText('Enter to start - S for settings', W / 2, H / 2 + 36); }
+    if (g.state === 'settings') { ctx.font = '18px sans-serif'; ctx.fillText('Difficulty: ' + g.settings.difficulty + ' (D) - Sound: ' + (g.sound ? 'on' : 'off') + ' (M) - Esc back', W / 2, H / 2 + 36); }
+  }
+  window.addEventListener('keydown', function (e) {
+    var k = e.key;
+    keys[k] = true;
+    if (k === 'r' || k === 'R') { reset(); }
+    else if (k === 'm' || k === 'M') { g.sound = !g.sound; }
+    else if (k === 'Enter') {
+      if (g.state === 'title') { reset(); }
+      else if (g.state === 'over' || g.state === 'victory') { g.state = 'title'; g.message = 'Press Enter'; g.paused = false; }
+    } else if (k === 's' || k === 'S') { if (g.state === 'title') { g.state = 'settings'; g.message = 'Settings'; } }
+    else if (k === 'd' || k === 'D') { if (g.state === 'settings') g.settings.difficulty = DIFFS[(DIFFS.indexOf(g.settings.difficulty) + 1) % 3]; }
+    else if (k === 'Escape' || k === 'p' || k === 'P') {
+      if (g.state === 'settings') { g.state = 'title'; g.message = 'Press Enter'; }
+      else if (g.state === 'playing') { g.state = 'paused'; g.paused = true; g.message = 'Paused'; }
+      else if (g.state === 'paused') { g.state = 'playing'; g.paused = false; g.message = ''; }
+    } else if (k === ' ') { if (g.state === 'playing' && g.player.y >= GROUND) g.player.vy = -520; e.preventDefault(); }
+    else if ((k === 'x' || k === 'X') && g.state === 'playing') { attack(); }
+    if (k.indexOf('Arrow') === 0) e.preventDefault();
+    draw();
+  });
+  window.addEventListener('keyup', function (e) { keys[e.key] = false; });
+  hud(); draw();
+  if (!window.__manual) {
+    var last = null;
+    (function loop(t) { if (last !== null) g.step(Math.min(0.05, (t - last) / 1000)); last = t; requestAnimationFrame(loop); })(performance.now());
+  }
+})();
+</script></body></html>
