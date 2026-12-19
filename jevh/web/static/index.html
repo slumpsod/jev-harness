@@ -3953,8 +3953,8 @@ function renderSettings() {
       <div class="kv" id="glass-msg" role="status"></div>
       <div class="arow"><span>Chat hotkey<small>Shows and hides the orb's chat from any app. Click the box, then press the keys.</small></span>
         <span class="keyrow"><button type="button" class="keycap ${d.appearance.orb_hotkey ? "" : "off"}" id="hotkey-cap" data-hotkey
-          aria-label="Chat hotkey: click, then press the keys">${esc(d.appearance.orb_hotkey || "Off")}</button>
-        <button type="button" data-hotkey-act="default" title="Alt+Win+J">Default</button>
+          aria-label="Chat hotkey: click, then press the keys">${esc(hkShow(d.appearance.orb_hotkey) || "Off")}</button>
+        <button type="button" data-hotkey-act="default" title="${hkShow("Alt+Win+J")}">Default</button>
         <button type="button" data-hotkey-act="off" ${d.appearance.orb_hotkey ? "" : "disabled"}>Turn off</button></span></div>
       <div class="kv" id="hotkey-msg" role="status"></div>
     </div>
@@ -3970,6 +3970,10 @@ function renderSettings() {
 // the chat hotkey (jevh/hotkey.py checks it; this computer's app says whether it could take it: jevh/app.py orb_hotkey)
 let hotkeyListening = false;
 const HK_MODS = {Control: "Ctrl", Alt: "Alt", Shift: "Shift", Meta: "Win"};
+// saved the same everywhere ("Alt+Win+J"); on a Mac shown with its own symbols (Win is Command, Alt is Option): jevh/hotkey.py
+const HK_MAC = /Mac/.test(navigator.platform) && !navigator.maxTouchPoints;
+const HK_SYMBOL = {Ctrl: "\u2303", Alt: "\u2325", Shift: "\u21e7", Win: "\u2318"};
+function hkShow(k) { return !k || !HK_MAC ? (k || "") : k.split("+").map((p) => HK_SYMBOL[p] || p).join(""); }
 function hotkeyText(ev) {   // a key press -> "Ctrl+Alt+Space" (null while only modifiers are held)
   if (HK_MODS[ev.key]) return null;
   const mods = [ev.ctrlKey && "Ctrl", ev.altKey && "Alt", ev.shiftKey && "Shift", ev.metaKey && "Win"].filter(Boolean);
@@ -3983,13 +3987,13 @@ function hotkeyText(ev) {   // a key press -> "Ctrl+Alt+Space" (null while only 
 async function hotkeyCheck(wait) {   // only in the desktop app: is the hotkey registered on this computer?
   const msg = $("hotkey-msg"), a = window.pywebview && window.pywebview.api;
   if (!msg) return;
-  if (!a || !a.orb_hotkey) { msg.textContent = ST.data.appearance.orb_hotkey ? "Works in the desktop app on Windows." : ""; return; }
+  if (!a || !a.orb_hotkey) { msg.textContent = ST.data.appearance.orb_hotkey ? "Works in the desktop app." : ""; return; }
   if (wait) await new Promise((r) => setTimeout(r, wait));
   try {
     const st = await a.orb_hotkey(), want = ST.data.appearance.orb_hotkey;
     if (!want) { msg.textContent = "Off: click the orb to chat."; msg.classList.remove("bad"); }
-    else if (st.hotkey === want && st.ok) { msg.textContent = `Press ${want} anywhere to show or hide the chat.`; msg.classList.remove("bad"); }
-    else if (st.hotkey === want && st.error) { msg.textContent = `${want} can't be used here: ${st.error}. Pick other keys.`; msg.classList.add("bad"); }
+    else if (st.hotkey === want && st.ok) { msg.textContent = `Press ${hkShow(want)} anywhere to show or hide the chat.`; msg.classList.remove("bad"); }
+    else if (st.hotkey === want && st.error) { msg.textContent = `${hkShow(want)} can't be used here: ${st.error}. Pick other keys.`; msg.classList.add("bad"); }
     else if (!wait || wait > 3000) msg.textContent = "Saved. The orb picks it up in a moment.";
     else hotkeyCheck(wait * 2);
   } catch (e) { msg.textContent = ""; }
@@ -4003,7 +4007,7 @@ async function saveHotkey(k) {
 function hotkeyListen(on) {
   hotkeyListening = on; const cap = $("hotkey-cap"); if (!cap) return;
   cap.classList.toggle("listening", on);
-  cap.textContent = on ? "Press the keys..." : (ST.data.appearance.orb_hotkey || "Off");
+  cap.textContent = on ? "Press the keys..." : (hkShow(ST.data.appearance.orb_hotkey) || "Off");
   if (on) { $("hotkey-msg").textContent = "Esc to keep what it was."; $("hotkey-msg").classList.remove("bad"); }
 }
 document.addEventListener("keydown", (ev) => {
@@ -4011,7 +4015,7 @@ document.addEventListener("keydown", (ev) => {
   ev.preventDefault(); ev.stopPropagation();
   if (ev.key === "Escape" && !ev.ctrlKey && !ev.altKey && !ev.metaKey) { hotkeyListen(false); hotkeyCheck(); return; }
   const k = hotkeyText(ev), cap = $("hotkey-cap");
-  if (k === null) { cap.textContent = [ev.ctrlKey && "Ctrl", ev.altKey && "Alt", ev.shiftKey && "Shift", ev.metaKey && "Win"].filter(Boolean).join("+") + "+..."; return; }
+  if (k === null) { cap.textContent = [ev.ctrlKey && "Ctrl", ev.altKey && "Alt", ev.shiftKey && "Shift", ev.metaKey && "Win"].filter(Boolean).map((m) => HK_MAC ? HK_SYMBOL[m] : m + "+").join("") + "..."; return; }
   hotkeyListen(false);
   if (k) saveHotkey(k); else { $("hotkey-msg").textContent = "That key can't be used."; $("hotkey-msg").classList.add("bad"); }
 }, true);

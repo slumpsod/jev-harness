@@ -1,14 +1,16 @@
 """The orb's chat, drawn: a slim glassy bar to type in, and speech bubbles that come out of the orb (jevh/orb.py shows
 them in layered windows, so they are see-through around their shapes, with soft shadows, like the orb).
 
-Pure Pillow (fonts from Windows when there, Pillow's own otherwise), so it is tested and previewed without a screen.
+Pure Pillow (fonts from Windows or macOS when there, Pillow's own otherwise), so it is tested and previewed without a screen.
 Each draw returns a straight-alpha RGBA image and the regions that can be clicked in it (name -> box). Two palettes,
 dark and light; jevh/orb.py follows Windows' app theme.
 """
 from __future__ import annotations
 
+import math
 import os
 import re
+import sys
 from functools import lru_cache
 
 import numpy as np
@@ -39,8 +41,35 @@ def palette(theme: str | None) -> dict:
     return THEMES.get(theme or "dark", THEMES["dark"])
 
 
+MAC_FONT_DIR = "/System/Library/Fonts"
+MAC_EMOJI = 160                 # Apple Color Emoji is pictures, not outlines, in a few sizes: the biggest, scaled to fit
+
+
+def _mac_font(size: int, kind: str):
+    """San Francisco (one file, its weight and optical size set as axes), its mono, and Apple's emoji."""
+    if kind == "emoji":
+        return ImageFont.truetype(os.path.join(MAC_FONT_DIR, "Apple Color Emoji.ttc"), MAC_EMOJI)
+    f = ImageFont.truetype(os.path.join(MAC_FONT_DIR, "SFNSMono.ttf" if kind == "mono" else "SFNS.ttf"), size)
+    want = {"Weight": 600 if kind == "bold" else 400, "Optical Size": size}
+    axes = []
+    for a in f.get_variation_axes():
+        name = a["name"].decode() if isinstance(a["name"], bytes) else str(a["name"])
+        axes.append(min(a["maximum"], max(a["minimum"], want.get(name, a["default"]))))
+    f.set_variation_by_axes(axes)
+    return f
+
+
 @lru_cache(maxsize=48)
 def font(size: int, kind: str = "text"):
+    if sys.platform == "darwin":
+        try:
+            return _mac_font(size, kind)
+        except (OSError, KeyError, NotImplementedError):   # (a Pillow without variable fonts)
+            if kind != "emoji":
+                try:
+                    return ImageFont.truetype(os.path.join(MAC_FONT_DIR, "Menlo.ttc" if kind == "mono" else "Helvetica.ttc"), size)
+                except OSError:
+                    pass
     names = {"text": ["segoeui.ttf"], "bold": ["segoeuisb.ttf", "segoeuib.ttf", "segoeui.ttf"],
              "mono": ["consola.ttf", "cour.ttf"], "emoji": ["seguiemj.ttf"]}[kind]
     for n in names:
@@ -78,28 +107,83 @@ def _efont(f):
     return font(size, "emoji") if size else None
 
 
+def _emoji_scale(f, ef) -> float:
+    """How much an emoji font's pictures shrink to sit beside `f` (1: it has that size itself)."""
+    return 1.0 if ef.size == f.size else 1.17 * f.size / ef.size
+
+
+def _draw_emoji(d: ImageDraw.ImageDraw, x: float, y: float, s: str, f, ef) -> None:
+    k = _emoji_scale(f, ef)
+    if k == 1.0:
+        d.text((x, y), s, font=ef, embedded_color=True, anchor="lm")
+        return
+    w, h = max(1, math.ceil(ef.getlength(s))), round(ef.size * 1.3)
+    big = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(big).text((0, h / 2), s, font=ef, embedded_color=True, anchor="lm")
+    box = big.getbbox()
+    if not box:
+        return
+    small = big.crop((0, box[1], w, box[3]))
+    small = small.resize((max(1, round(small.width * k)), max(1, round(small.height * k))), Image.LANCZOS)
+    d._image.alpha_composite(small, (max(0, round(x)), max(0, round(y - small.height / 2))))
+
+
+MAC_OTHER = "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"   # Chinese, Japanese, Korean...: San Francisco has none
+
+
+@lru_cache(maxsize=8)
+def _other_font(size: int):
+    try:
+        return ImageFont.truetype(MAC_OTHER, size)
+    except OSError:
+        return None
+
+
+@lru_cache(maxsize=2048)
+def _lacks(f, ch: str) -> bool:
+    """`f` would draw its "no such character" box for `ch`."""
+    a, b = f.getmask(ch), f.getmask("\U0010fffe")
+    return a.size == b.size and bytes(a) == bytes(b)
+
+
+def _pieces(text: str, f) -> list[tuple[bool, str, object]]:
+    """`text` cut where the font changes: (emoji?, the piece, its font). On a Mac, what `f` has no letters for comes from
+    another font."""
+    out: list[tuple[bool, str, object]] = []
+    for e, s in _runs(text):
+        if e or s.isascii() or sys.platform != "darwin" or not getattr(f, "size", None):
+            out.append((e, s, _efont(f) if e else f))
+            continue
+        at = len(out)
+        for ch in s:
+            g = (_other_font(f.size) if ord(ch) > 0x2FF and _lacks(f, ch) else None) or f
+            if len(out) > at and out[-1][2] is g:
+                out[-1] = (False, out[-1][1] + ch, g)
+            else:
+                out.append((False, ch, g))
+    return out
+
+
 def text_len(f, text: str) -> float:
-    """How wide `text` is in `f`, emoji drawn from Segoe UI Emoji."""
-    if not any(_is_emoji(c) for c in text):
+    """How wide `text` is in `f`, emoji drawn from the system's emoji font."""
+    if text.isascii():
         return f.getlength(text)
-    ef = _efont(f)
-    return sum((ef or f).getlength(s) if e else f.getlength(s) for e, s in _runs(text))
+    return sum(g.getlength(s) * _emoji_scale(f, g) if e and g else (g or f).getlength(s) for e, s, g in _pieces(text, f))
 
 
 def draw_text(d: ImageDraw.ImageDraw, xy, text: str, f, fill) -> None:
     """Text at (x, middle y), with emoji in colour (anchor: left-middle)."""
     x, y = xy
-    if not any(_is_emoji(c) for c in text):
+    if text.isascii():
         d.text((x, y), text, font=f, fill=fill, anchor="lm")
         return
-    ef = _efont(f)
-    for e, s in _runs(text):
-        if e and ef is not None:
-            d.text((x, y), s, font=ef, embedded_color=True, anchor="lm")
-            x += ef.getlength(s)
+    for e, s, g in _pieces(text, f):
+        if e and g is not None:
+            _draw_emoji(d, x, y, s, f, g)
+            x += g.getlength(s) * _emoji_scale(f, g)
         else:
-            d.text((x, y), s, font=f, fill=fill, anchor="lm")
-            x += f.getlength(s)
+            d.text((x, y), s, font=g or f, fill=fill, anchor="lm")
+            x += (g or f).getlength(s)
 
 
 def _shadow(size, box, radius, blur, alpha=110):

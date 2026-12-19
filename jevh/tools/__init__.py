@@ -119,8 +119,8 @@ imported. This computer (the hub) is not one of them: use the ordinary tools for
   it there for the user. Moving files: pc.files.fetch(path) -> a path HERE (a folder comes zipped) to read or process;
   pc.files.send(local_path, path) copies one there; devices.copy("laptop:~/a.pdf", "studio:~/Desktop/") between them.
   Up to 48 MB a file.
-- pc.sh(cmd, timeout=120, cwd=None, shell="powershell") -> {status, code, out}: a command there (PowerShell; shell="cmd"
-  for cmd.exe). status needs_confirmation: the command deletes, kills or shuts down - ask_user first, then repeat with
+- pc.sh(cmd, timeout=120, cwd=None, shell="powershell") -> {status, code, out}: a command there (Windows: PowerShell;
+  shell="cmd" for cmd.exe. A Mac: zsh, whatever `shell` says; `platform` in devices.list() is Darwin there). status needs_confirmation: the command deletes, kills or shuts down - ask_user first, then repeat with
   allow_irreversible=True.
 - pc.screenshot() -> a PNG path here: what its screen shows (look_at(path, question) when you must see it).
 - pc.browser and pc.desktop are the browser and desktop tools running on that computer, same functions and results:

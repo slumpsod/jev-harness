@@ -1,8 +1,8 @@
 """The desktop app: the dashboard in its own window, a tray icon, and (on a device) the device agent.
 
     paragon app                 # first run asks: is this computer the hub, or does it connect to one?
-    paragon app --hidden        # start in the tray (what the "Start with Windows" entry runs)
-    paragon app install         # a Start menu entry (Windows)
+    paragon app --hidden        # start in the tray (what "Start with Windows" / "Start at login" runs)
+    paragon app install         # a Start menu entry (Windows), Paragon.app in ~/Applications (macOS)
     paragon app reset           # forget the choice made on the first run
 
 - The hub (the computer with the models): the app runs the dashboard (jevh/web) in this process, unless one already
@@ -34,6 +34,8 @@ from .devices import agent as device_agent
 from .devices.ops import device_home
 
 APP_CONF = "app.json"
+IS_MAC = sys.platform == "darwin"
+HAS_ORB = os.name == "nt" or IS_MAC     # the orb, its chat and hotkey, and a window with the page's own top strip
 SINGLE_PORT = 47431          # 127.0.0.1 only: a second launch asks the first to show its window, then exits
 NOTIFY_EVERY = 60.0          # at most one "the assistant is using this computer" notice a minute
 
@@ -86,6 +88,8 @@ RETRY_PAUSE = 2.0   # seconds between tries to start the dashboard on a port tha
 def port_taken(port: int) -> bool:
     """127.0.0.1:`port` can't be bound now (another listener holds it, or Windows hasn't released it yet)."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if os.name != "nt":   # as the server binds: without it a Mac refuses for 30 s after a quit (its last connections)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind(("127.0.0.1", port))
         except OSError:
@@ -200,7 +204,19 @@ class AppApi:
         return self.win_state()["maximized"]
 
     def win_state(self) -> dict:
-        return {"maximized": bool(self._app.chrome and self._app.chrome.maximized()), "frameless": self._app.chrome is not None}
+        c = self._app.chrome
+        return {"maximized": bool(c and c.maximized()), "frameless": c is not None, "mac": IS_MAC,
+                "full_screen": bool(IS_MAC and c and c.full_screen())}
+
+    def win_drag(self) -> None:
+        """(macOS) The page's top strip was pressed: the window moves with the mouse."""
+        if IS_MAC and self._app.chrome is not None:
+            self._app.chrome.drag()
+
+    def win_double_click(self) -> None:
+        """(macOS) A double-click on the strip."""
+        if IS_MAC and self._app.chrome is not None:
+            self._app.chrome.double_click()
 
     def win_close(self) -> None:
         self._app.hide_main()
@@ -309,7 +325,8 @@ class App:
         self.home_url = ""
         self._last_notice = 0.0
         self._quitting = False
-        self.orb = None              # the floating orb (jevh/orb.py), shown while this window is minimized or in the tray
+        self.orb_error = ""          # why it could not start
+        self.orb = None              # the floating orb (jevh/orb.py, jevh/orb_mac.py), shown while this window is minimized or in the tray
         self.bubble = None           # its chat bubble: a small window on the hub's /orb page
         self.bubble_visible = False
         self._bubble_hidden_at = 0.0
@@ -465,10 +482,22 @@ class App:
     def refresh_tray(self) -> None:
         if self.icon is None:
             return
+        if IS_MAC:   # (the menu bar may be touched on the main thread only; the agent's threads call this)
+            from .macapp import on_main
+            on_main(self._refresh_tray)
+        else:
+            self._refresh_tray()
+
+    def _refresh_tray(self) -> None:
+        if self.icon is None or self._quitting:
+            return
         conf = device_agent.load_conf()
         busy = bool(self.agent and self.agent._calls)
         try:
-            self.icon.icon = self._image(bool(conf.get("paused")), busy)
+            img = self.icon.icon = self._image(bool(conf.get("paused")), busy)
+            if IS_MAC:
+                from .macapp import tray_image
+                tray_image(self.icon, img)
             self.icon.title = self._state_line()[:120]
             self.icon.update_menu()
         except Exception:  # noqa: BLE001
@@ -485,13 +514,16 @@ class App:
                              visible=paired),
             pystray.MenuItem("Activity", lambda: self.show_activity(), visible=paired),
             pystray.MenuItem("Show the orb when minimized", lambda: self.toggle_orb(),
-                             checked=lambda _i: bool(self.conf.get("orb", True)), visible=os.name == "nt"),
-            pystray.MenuItem("Start with Windows", lambda: self.toggle_startup(), checked=lambda _i: startup_file().exists(),
-                             visible=os.name == "nt"),
+                             checked=lambda _i: bool(self.conf.get("orb", True)), visible=HAS_ORB),
+            pystray.MenuItem("Start at login" if IS_MAC else "Start with Windows", lambda: self.toggle_startup(),
+                             checked=lambda _i: startup_file().exists(), visible=HAS_ORB),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit", lambda: self.quit()))
 
     def show(self) -> None:
+        if IS_MAC and self.window is not None:
+            from .macapp import in_dock
+            in_dock(True)
         if self.window is not None:
             self.window.show()
             self.window.restore()
@@ -500,11 +532,16 @@ class App:
         if self.conf.get("role") == "hub" and not dashboard_up(int(self.conf.get("port") or 8740)):
             threading.Thread(target=self.retry_serve, name="jevh-retry-serve", daemon=True).start()
 
-    # -- the window's own title bar (jevh/winchrome.py)
+    def _show_tray(self) -> None:
+        """(macOS, main thread)"""
+        self.icon.visible = True
+        self._refresh_tray()
+
+    # -- the window's own title bar (jevh/winchrome.py, jevh/macapp.py)
     def _install_chrome(self, reload: bool = False) -> None:
         """(once the window exists) No Windows frame: the page's top strip drags it (WebView2's non-client regions,
         which must be on before the page they apply to is loaded), a thin border resizes it."""
-        if os.name != "nt":
+        if os.name != "nt":   # (a Mac's is put on before the window shows: _mac_chrome)
             self._chrome_ready.set()
             return
         # Wait for the first page (WebView2 is up then), and touch the window and WebView2 only on the window's own thread:
@@ -530,6 +567,16 @@ class App:
         finally:
             self._chrome_ready.set()
 
+    def _mac_chrome(self) -> None:
+        """(main thread, as the window is made) The page up to the window's top edge, the Mac's own buttons over it."""
+        from .macapp import Chrome
+        try:
+            chrome = Chrome(self.window.native)
+            chrome.install()
+            self.chrome = chrome
+        except Exception:  # noqa: BLE001 - the window keeps its ordinary title bar
+            self.chrome = None
+
     def _grip(self, on: bool) -> None:
         """The resize border is only there while the window is not maximized."""
         form = getattr(self.window, "native", None)
@@ -541,6 +588,9 @@ class App:
 
     def window_border(self, color: str) -> None:
         """The resize border takes the page's background colour, so it does not show."""
+        if IS_MAC and self.chrome is not None:
+            self.chrome.background(color)
+            return
         form = getattr(self.window, "native", None)
         if form is None or os.name != "nt":
             return
@@ -559,13 +609,16 @@ class App:
 
     # -- the orb and its chat bubble
     def orb_wanted(self) -> bool:
-        return os.name == "nt" and bool(self.conf.get("orb", True))
+        return HAS_ORB and bool(self.conf.get("orb", True))
 
     def start_orb(self) -> None:
         if not self.orb_wanted() or self.orb is not None:
             return
         try:
-            from .orb import Orb
+            if IS_MAC:
+                from .orb_mac import Orb
+            else:
+                from .orb import Orb
             from .hotkey import DEFAULT
             pos = self.conf.get("orb_pos")
             # (the hotkey last heard from the hub, so it works before the chat page has loaded and signed in)
@@ -576,8 +629,8 @@ class App:
                            on_seen=lambda tid: self._brain("window.orbSeen(%s)" % json.dumps(tid), wait=False),
                            on_open_app=self.show)
             self.orb.start()
-        except Exception:  # noqa: BLE001 - no orb (numpy missing, an old Windows): the app works without it
-            self.orb = None
+        except Exception as e:  # noqa: BLE001 - no orb (numpy missing, an old Windows): the app works without it
+            self.orb, self.orb_error = None, f"{type(e).__name__}: {e}"
 
     def remember_hotkey(self, key) -> None:
         if isinstance(key, str) and key != self.conf.get("orb_hotkey"):
@@ -587,8 +640,9 @@ class App:
     def orb_hotkey_status(self) -> dict:
         if self.orb is None:
             return {"hotkey": self.conf.get("orb_hotkey", ""), "ok": False,
-                    "error": "the orb is off on this computer (the tray menu turns it on)" if os.name == "nt"
-                    else "only on Windows"}
+                    "error": "only on Windows and macOS" if not HAS_ORB
+                    else f"the orb could not start ({self.orb_error})" if self.orb_wanted() and self.orb_error
+                    else f"the orb is off on this computer (the {'menu bar' if IS_MAC else 'tray'} menu turns it on)"}
         return self.orb.hotkey_status()
 
     def _orb_away(self) -> bool:
@@ -601,6 +655,9 @@ class App:
 
     def main_hidden(self) -> None:
         """The main window was minimized or closed to the tray: the orb takes over."""
+        if IS_MAC and not self._quitting and self.window is not None and not self._minimized():
+            from .macapp import in_dock
+            in_dock(False)
         if self.orb is not None and not self._quitting:
             self.orb.show()
 
@@ -620,15 +677,25 @@ class App:
             self.orb.hide()
             self.hide_bubble()
 
+    def _minimized(self) -> bool:
+        """(macOS) In the Dock as a small window: the app stays in the Dock with it."""
+        try:
+            return bool(self.window.native.isMiniaturized())
+        except Exception:  # noqa: BLE001
+            return False
+
     def _main_visible(self) -> bool:
         try:
+            if IS_MAC:
+                from .macapp import window_visible
+                return window_visible(self.window.native)
             return bool(self.window.native.Visible) and str(self.window.native.WindowState) != "Minimized"
         except Exception:  # noqa: BLE001
             return True
 
     def make_bubble(self, first_url: str | None = None) -> None:
         """(once the hub's address is known) The bubble window, hidden until the orb is clicked."""
-        if self.bubble is not None or not self.home_url or os.name != "nt":
+        if self.bubble is not None or not self.home_url or not HAS_ORB:
             return
         import webview
         url = self.home_url + "orb"
@@ -638,6 +705,10 @@ class App:
         self.bubble = webview.create_window("Paragon chat", url=url, js_api=OrbApi(self), width=380,
                                             height=540, frameless=True, easy_drag=False, on_top=True, hidden=True,
                                             resizable=False)
+        if IS_MAC:
+            from .macapp import keep_page_running
+            self.bubble.events.shown.wait(10)   # (made by now, or a moment later, on the main thread)
+            keep_page_running(self.bubble)
 
     def _brain(self, code: str, wait: bool = True) -> None:
         """Run `code` in the orb's hidden chat page; if the page is not there (it loaded before the user signed in, or
@@ -700,7 +771,10 @@ class App:
         """Beside the orb, toward the middle of the screen, its bottom level with the orb's."""
         if self.orb is None:
             return
-        from .orb import work_area
+        if IS_MAC:
+            from .orb_mac import work_area
+        else:
+            from .orb import work_area
         x, y, w, h = self.orb.rect()
         scale = self.orb.scale
         bw, bh = 380 * scale, 540 * scale
@@ -729,6 +803,11 @@ class App:
 
     def toggle_startup(self) -> None:
         f = startup_file()
+        if IS_MAC:
+            from .macapp import set_login_item
+            set_login_item(not f.exists())
+            self.refresh_tray()   # (pystray reads the tick when the menu is made)
+            return
         if f.exists():
             f.unlink()
         else:
@@ -759,6 +838,22 @@ class App:
                 except Exception:  # noqa: BLE001 - already gone
                     pass
 
+    def _mac_quit(self) -> None:
+        """(main thread) Cmd+Q, the Dock's Quit, a log-out: macOS ends the process as soon as this returns, so the dashboard
+        goes down its own way first."""
+        self._quitting = True
+        if self.orb is not None:
+            self.orb.close()
+        self.stop_agent()
+        if self.server is not None:
+            self.server.should_exit = True
+        if self.server_thread is not None:
+            self.server_thread.join(10)
+
+    def _mac_unhidden(self) -> None:
+        if self._main_visible():
+            self.main_shown()
+
     # -- running
     def run(self) -> None:
         import pystray
@@ -768,6 +863,10 @@ class App:
             return
         first = not self.conf.get("role")
         set_app_id()
+        if IS_MAC:
+            from . import macapp
+            macapp.watch_app(self._mac_quit, self.show, self.main_hidden, self._mac_unhidden)
+            self._awake = macapp.keep_awake_for_chat()
         self.window = webview.create_window("Paragon", html=setup_html() if first else STARTING_HTML,
                                             js_api=AppApi(self), width=1280, height=860, min_size=(420, 560),
                                             hidden=self.hidden and not first, frameless=os.name == "nt", easy_drag=False)
@@ -785,9 +884,14 @@ class App:
         self.window.events.maximized += lambda: self._grip(False)
         self.window.events.restored += lambda: self._grip(True)
         self.window.events.loaded += lambda: self._first_load.set()
+        if IS_MAC:
+            self.window.events.before_show += self._mac_chrome
         threading.Thread(target=self._install_chrome, args=(first,), name="jevh-chrome", daemon=True).start()
         self.icon = pystray.Icon("jev-harness", self._image(), "Paragon", menu=self._menu())
-        self.icon.run_detached()
+        if IS_MAC:   # (its default shows the icon from a thread of its own)
+            self.icon.run_detached(setup=lambda icon: macapp.on_main(self._show_tray))
+        else:
+            self.icon.run_detached()
         if not first:
             self.start_orb()
             if self.hidden:   # started in the tray: the orb is how it is reached
@@ -813,13 +917,17 @@ def setup_html() -> str:
 
 
 def app_icon() -> str | None:
-    """The orb as the app's .ico (window, taskbar, Start menu), drawn once into the device folder."""
-    path = device_home() / "orb.ico"
+    """The orb as the app's icon file (window, taskbar or Dock, Start menu), drawn once into the device folder."""
+    path = device_home() / ("orb.icns" if IS_MAC else "orb.ico")
     try:
         if not path.exists():
             from . import orb_art
             path.parent.mkdir(parents=True, exist_ok=True)
-            orb_art.write_icon(path)
+            if IS_MAC:
+                from .macapp import write_icns
+                write_icns(path)
+            else:
+                orb_art.write_icon(path)
         return str(path)
     except Exception:  # noqa: BLE001 - no numpy or Pillow: Python's own icon
         return None
@@ -836,6 +944,10 @@ def set_app_id() -> None:
 
 
 def startup_file() -> Path:
+    """What starts the app with the computer: a file in the Startup folder, or on a Mac a LaunchAgent."""
+    if IS_MAC:
+        from .macapp import login_item
+        return login_item()
     return Path(os.environ.get("APPDATA", str(Path.home()))) / "Microsoft/Windows/Start Menu/Programs/Startup/jev-harness.cmd"
 
 
@@ -865,8 +977,15 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--port", type=int, default=None)
     a = ap.parse_args(argv)
     if a.action == "install":
+        if IS_MAC:
+            from .macapp import install_bundle
+            try:
+                print(f"Installed: {install_bundle()} (open it from Spotlight, Launchpad or Finder)")
+            except (OSError, RuntimeError) as e:
+                sys.exit(f"could not install: {e}")
+            return
         if os.name != "nt":
-            sys.exit("install makes a Windows Start menu entry; elsewhere run `paragon app` from a launcher of your own")
+            sys.exit("install makes a Windows Start menu entry or a Mac app; elsewhere run `paragon app` from a launcher of your own")
         print(f"Start menu entry: {install_shortcut()}")
         return
     if a.action == "reset":

@@ -37,7 +37,7 @@ MAX_LIST = 1000
 FIND_SECONDS = 30.0
 BROWSER_IDLE = 15 * 60    # an idle browser on a device is closed after this long
 
-# commands that destroy data or stop the machine: asked about first (cmd, PowerShell and POSIX spellings)
+# commands that destroy data or stop the machine: asked about first (cmd, PowerShell, POSIX and macOS spellings)
 RISKY = re.compile(r"""(?ix)
     \brm\s+(-\w*\s+)*-\w*[rf] | \brm\s+-- | \brmdir\b | \brd\s+/s | \bdel\b | \berase\b | \bformat\s+[a-z]: |
     \bremove-item\b | \bri\s | \bclear-content\b | \bclear-disk\b | \bformat-volume\b | \bdiskpart\b |
@@ -46,7 +46,12 @@ RISKY = re.compile(r"""(?ix)
     \bgit\s+(reset\s+--hard|clean\s+-\w*f|push\s+(.*\s)?(-f|--force)) | \bmkfs | \bdd\s+if= |
     \btaskkill\b | \bstop-process\b | \bkill\s+-9 | \bpkill\b | \bkillall\b |
     \bset-executionpolicy\b | \bnetsh\s+advfirewall\b | \bremove-appxpackage\b | \bwinget\s+uninstall\b |
-    \bmove-item\b.*-force | >\s*[a-z]:\\windows
+    \bmove-item\b.*-force | >\s*[a-z]:\\windows |
+    (?<!git\s)(?<!docker\s)\brm\s+(?!-) | \bsrm\b | \bfind\b.*\s-delete\b |
+    \bdiskutil\s+(\w+\s+)?(erase\w*|partitionDisk|reformat|secureErase|zeroDisk|randomDisk|delete\w*) |
+    \btmutil\s+delete | \bcsrutil\b | \bspctl\b.*disable | \breboot\b | \bhalt\b | \bdefaults\s+delete\b |
+    \blaunchctl\s+(bootout|remove|unload|disable)\b | \bosascript\b.*\b(delete|empty\s+trash|shut\s+down|restart|log\s+out)\b |
+    \bbrew\s+(uninstall|remove|rm)\b
 """)
 
 FILE_OPS = ("list", "stat", "read", "find", "write", "fetch", "put", "move", "copy", "mkdir", "delete", "open")
@@ -106,6 +111,50 @@ def _clip(text: str, n: int) -> str:
     return f"{text[:half]}\n... [{len(text) - n} characters cut] ...\n{text[-half:]}"
 
 
+# ---------------------------------------------------------------------- macOS
+_PRIVACY = "System Settings > Privacy & Security > "
+MAC_PERMISSION = {"accessibility": f"turn on Paragon (or the Python that runs it) in {_PRIVACY}Accessibility, then restart it",
+                  "screen": f"turn on Paragon (or the Python that runs it) in {_PRIVACY}Screen & System Audio Recording, then restart it"}
+
+
+def mac_allows(what: str) -> bool:
+    """Has macOS given this process `what` ("accessibility", "screen")? Asks nothing of the user."""
+    try:
+        if what == "accessibility":
+            import ApplicationServices
+            return bool(ApplicationServices.AXIsProcessTrusted())
+        import Quartz
+        return bool(Quartz.CGPreflightScreenCaptureAccess())
+    except (ImportError, AttributeError):
+        return what == "screen"   # (no way to tell: let the screenshot try)
+
+
+def mac_screens(path: Path) -> None:
+    """Every screen in one picture, placed as they are arranged."""
+    if not mac_allows("screen"):   # (macOS would hand over the wallpaper alone, as if nothing were open)
+        raise Refused("no screenshot: " + MAC_PERMISSION["screen"])
+    import tempfile
+
+    import Quartz
+    from PIL import Image
+    _, ids, count = Quartz.CGGetActiveDisplayList(16, None, None)
+    with tempfile.TemporaryDirectory() as tmp:
+        files = [os.path.join(tmp, f"{i}.png") for i in range(count)]
+        subprocess.run(["screencapture", "-x", *files], check=True, capture_output=True, timeout=30)
+        shots = [(Quartz.CGDisplayBounds(d), Image.open(f).convert("RGB")) for d, f in zip(ids, files) if os.path.exists(f)]
+        if not shots:
+            raise RuntimeError("macOS took no screenshot")
+        scale = max(img.width / b.size.width for b, img in shots)
+        left, top = min(b.origin.x for b, _ in shots), min(b.origin.y for b, _ in shots)
+        right = max(b.origin.x + b.size.width for b, _ in shots)
+        bottom = max(b.origin.y + b.size.height for b, _ in shots)
+        out = Image.new("RGB", (round((right - left) * scale), round((bottom - top) * scale)))
+        for b, img in shots:
+            size = (round(b.size.width * scale), round(b.size.height * scale))
+            out.paste(img if img.size == size else img.resize(size), (round((b.origin.x - left) * scale), round((b.origin.y - top) * scale)))
+        out.save(path)
+
+
 class Ops:
     def __init__(self, home: Path | None = None):
         self.home = home or device_home()
@@ -150,6 +199,11 @@ class Ops:
         drives = []
         if os.name == "nt":
             drives = [f"{d}:\\" for d in "CDEFGHIJKLMNOPQRSTUVWXYZ" if os.path.exists(f"{d}:\\")]
+        elif sys.platform == "darwin":
+            try:
+                drives = ["/"] + sorted(str(v) for v in Path("/Volumes").iterdir() if not v.is_symlink() and os.path.ismount(v))
+            except OSError:
+                drives = ["/"]
         return {"host": platform.node(), "platform": f"{platform.system()} {platform.release()}",
                 "user": os.environ.get("USERNAME") or os.environ.get("USER") or "", "home": str(Path.home()),
                 "drives": drives, "paused": self.paused, "tools": self.tools_available(),
@@ -163,11 +217,17 @@ class Ops:
         out = {"files": "ok", "sh": "ok"}
         out["browser"] = "ok" if iu.find_spec("playwright") else "not installed (pip install playwright; " \
                                                                   "python -m playwright install chromium)"
-        if os.name != "nt":
-            out["desktop"] = "Windows only"
+        if sys.platform == "darwin":
+            from ..tools import missing
+            gone = missing("desktop")
+            out["desktop"] = f"not installed (pip install {' '.join(gone)})" if gone else "ok" if mac_allows("accessibility") \
+                else "needs permission on that Mac: " + MAC_PERMISSION["accessibility"]
+        elif os.name != "nt":
+            out["desktop"] = "Windows and macOS only"
         else:
             out["desktop"] = "ok" if iu.find_spec("comtypes") else "not installed (pip install comtypes pillow)"
-        out["screenshot"] = "ok" if iu.find_spec("PIL") else "not installed (pip install pillow)"
+        out["screenshot"] = "not installed (pip install pillow)" if not iu.find_spec("PIL") else "ok" \
+            if sys.platform != "darwin" or mac_allows("screen") else "needs permission on that Mac: " + MAC_PERMISSION["screen"]
         return out
 
     # ------------------------------------------------------------------ files
@@ -210,6 +270,8 @@ class Ops:
         words = [] if any(c in name for c in "*?[") else name.lower().split()
         started, hits, looked = time.time(), [], 0
         skip = {"node_modules", ".git", "AppData", "$Recycle.Bin", "Windows", "__pycache__", ".venv", "venv"}
+        if sys.platform == "darwin" and base == Path.home():
+            skip |= {"Library"}   # (the Mac's AppData; a search that starts inside it still looks)
         for dirpath, dirnames, filenames in os.walk(base):
             dirnames[:] = [d for d in dirnames if d not in skip and not d.startswith(".")]
             for f in filenames:
@@ -306,7 +368,7 @@ class Ops:
 
     def files_delete(self, path: str) -> dict:
         p = _path(path, must_exist=True)
-        if p == Path.home() or p == Path(p.anchor) or len(p.parts) <= 2:
+        if p == Path.home() or p == Path(p.anchor) or len(p.parts) <= 2 or p.parent == Path("/Volumes"):
             raise Refused(f"will not delete {p}: it is a drive or a top folder")
         where = self._keep(p, "trash")
         return {"status": "done", "path": str(p), "moved_to": where,
@@ -332,6 +394,8 @@ class Ops:
             exe = shutil.which("pwsh") if shell == "pwsh" else None
             argv: Any = [exe or "powershell", "-NoProfile", "-NonInteractive", "-Command", cmd]
             use_shell = False
+        elif sys.platform == "darwin":   # (a login shell: an app's PATH has no Homebrew, the user's own has)
+            argv, use_shell = ["/bin/zsh", "-lc", cmd], False
         else:
             argv, use_shell = cmd, True
         kw: dict[str, Any] = {}
@@ -364,10 +428,13 @@ class Ops:
 
     # ------------------------------------------------------------------ screen
     def screenshot(self, name: str = "screen.png") -> dict:
-        from PIL import ImageGrab
         self.artifacts.mkdir(parents=True, exist_ok=True)
         p = self.artifacts / wire.safe_name(name if name.lower().endswith(".png") else f"{name}.png")
-        ImageGrab.grab(all_screens=True).save(p)
+        if sys.platform == "darwin":
+            mac_screens(p)
+        else:
+            from PIL import ImageGrab
+            ImageGrab.grab(all_screens=True).save(p)
         return wire.pack_file(p)
 
     # ------------------------------------------------------------------ the browser and desktop tools, run here

@@ -313,8 +313,8 @@ class Bridge:
                 return
             self.pending[chat] = q
             self.tg.send(chat, q.get("question") or "?", q.get("options") or None)
-        elif kind == "cron_done":
-            self.on_cron_done(data)
+        elif kind == "calendar_done":
+            self.on_calendar_done(data)
         elif kind in ("question_timeout", "answered"):
             q = data.get("question") or {}
             for c, p in list(self.pending.items()):
@@ -338,27 +338,27 @@ class Bridge:
                     started = time.time()
                     time.sleep(5)
 
-    # -- scheduled things: the assistant's cron jobs (their answers) and fixed-text reminders (~/.jevh/reminders.json)
+    # -- scheduled things: the assistant's calendar tasks (their answers) and fixed-text reminders (~/.jevh/reminders.json)
     def home_chat(self) -> int:
         return self.last_chat or sorted(self.allowed)[0]
 
-    def on_cron_done(self, data: dict) -> None:
+    def on_calendar_done(self, data: dict) -> None:
         if data.get("status") not in ("ok", "error"):
             return                                   # missed, skipped, cancelled: nothing to tell
         answer = data.get("answer") or ""
         try:
-            runs = self.dash.request("GET", f"/api/cron/runs?id={int(data['id'])}&limit=1").get("runs") or []
+            runs = self.dash.request("GET", f"/api/calendar/runs?id={int(data['id'])}&limit=1").get("runs") or []
             if runs:
                 answer = runs[0].get("answer") or runs[0].get("error") or answer
         except Exception as e:  # noqa: BLE001 - the 200 characters the event carries, then
-            log("cron run:", e)
-        head = f"⏰ {data.get('job')}" + (" (failed)" if data.get("status") == "error" else "")
+            log("calendar run:", e)
+        head = f"⏰ {data.get('task')}" + (" (failed)" if data.get("status") == "error" else "")
         self.tg.send(self.home_chat(), f"{head}\n\n{answer or data.get('error') or '(no answer)'}")
 
     def reminders(self) -> None:
         """Sends each reminder in REMINDERS when its cron time comes (checked every 20 s; one missed by more than 10 minutes,
         the Mac being off or asleep, is not sent late). The file is reread every minute, so edits apply without a restart."""
-        from jevh.cron import CronExpr, DAYS
+        from jevh.calendar import DAYS, RepeatExpr
         state_file = Path.home() / ".jevh" / "workspace" / "reminders_state.json"
         try:
             last = json.loads(state_file.read_text())
@@ -376,7 +376,7 @@ class Bridge:
             for r in items:
                 name = r.get("name") or r.get("schedule")
                 try:
-                    expr = CronExpr(r["schedule"])
+                    expr = RepeatExpr(r["schedule"])
                 except Exception as e:  # noqa: BLE001
                     log(f"reminder {name!r}: bad schedule: {e}")
                     continue

@@ -130,7 +130,7 @@ class Device:
 
     def sh(self, cmd: str, timeout: float = 120, cwd: str | None = None, shell: str = "powershell",
            allow_irreversible: bool = False) -> dict:
-        """Run a command there (PowerShell by default; shell="cmd" for cmd.exe) -> {status, code, out}."""
+        """Run a command there (Windows: PowerShell by default, shell="cmd" for cmd.exe; a Mac: zsh) -> {status, code, out}."""
         return _call(self.name, "sh", cmd, timeout=timeout, cwd=cwd, shell=shell, allow_irreversible=allow_irreversible,
                      _timeout=float(timeout) + 60)
 

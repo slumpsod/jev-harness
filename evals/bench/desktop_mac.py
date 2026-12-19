@@ -39,6 +39,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+sys.path[:] = [p for p in sys.path if Path(p or ".").resolve() != HERE]   # (calendar.py beside this one hides Python's own)
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(REPO))
 import _out  # noqa: E402

@@ -14,7 +14,7 @@ apps. You chat from any of them, or from your phone.
 Status: **verified across two computers** (the hub and a second Windows 11 PC over Tailscale, 2026-10-12: 13/13 tasks).
 The offline tests cover sign-in, pairing, the connection, files, the shell, asking back, pausing, cancelling and revoking.
 The desktop tool on a device too (11/11 on the same PC). Not checked yet: the app's window on a computer other than the
-hub. See
+hub, and a Mac as a device (its file, shell and screenshot code is written, not run from a hub). See
 [What has been checked](#what-has-been-checked).
 
 ## Set up the hub
@@ -27,7 +27,7 @@ hub. See
    ```
 
    Or use the desktop app: `paragon app`, choose **This computer is the hub**, and tick the Tailscale box (it runs the
-   `tailscale serve` line for you). `paragon app install` adds a Start menu entry.
+   `tailscale serve` line for you). `paragon app install` adds a Start menu entry (on a Mac: `~/Applications/Paragon.app`).
 
 2. Make your account. In the dashboard on the hub computer, open **Devices**, then **Make an account**, or run
    `paragon users add jed` in a terminal. Not at the hub? An invite link does it from any device (see Sign-in details). From then on other devices **sign in** (the account lasts across restarts), and
@@ -35,11 +35,11 @@ hub. See
 
 ## Add a computer
 
-On the other computer (Windows), install the harness with the device extras:
+On the other computer (Windows or a Mac), install the harness with the device extras:
 
 ```bash
 git clone <this repo> jev-harness && cd jev-harness
-python -m venv .venv && .venv\Scripts\activate
+python -m venv .venv && .venv\Scripts\activate     # a Mac: python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[app,browser,desktop]"
 python -m playwright install chromium     # for the browser on that computer
 ```
@@ -148,6 +148,24 @@ icon in the taskbar, the tray and the Start menu entry (`paragon app install`) i
 
 It is a Python app (pywebview with WebView2, and pystray), started from your checkout. There is no installer `.exe` yet.
 
+### On a Mac
+
+The same app (`jevh/macapp.py`, over pywebview's WKWebView): the icon is in the menu bar at the top, and the menu says
+**Start at login** (a LaunchAgent, `~/Library/LaunchAgents/ai.paragon.app.plist`; it takes effect at the next login).
+
+- The window keeps the Mac's own three buttons, at the top left, with the dashboard running up behind them; the top bar drags
+  it and a double-click does what System Settings says. The red button and Cmd+W put the app away in the menu bar, where it
+  leaves the Dock too; the Dock icon or the menu bar's **Open** brings it back. Cmd+Q ends it.
+- `paragon app install` writes `~/Applications/Paragon.app`, a small launcher for this checkout (run it again if you move the
+  checkout). It is signed for this Mac only.
+- The orb and its chat are the same too (`jevh/orb_mac.py`). The hotkey is **Option+Command+J** (shown as ⌥⌘J) and needs no
+  permission. The glass is the system's own blur, live, so it needs no Screen Recording permission either.
+- The assistant's desktop tool needs **Accessibility**, and screenshots need **Screen & System Audio Recording**, in System
+  Settings, Privacy & Security, for Paragon or the Python that runs it. Without them **Devices** says which one is missing.
+
+Checked with `evals/bench/mac_app.py` on one 1920x1080 screen. Not checked: a Retina or a second screen, the desktop tool or a
+screenshot through the app, the first-run page, and starting at a real login.
+
 ### The orb
 
 While the app's window is minimized or closed to the tray, a small blob of water rests at the edge of the screen,
@@ -187,9 +205,9 @@ It tells you things without being clicked:
 | cyan breathing | an answer you haven't seen yet |
 
 Messages you send from the bubble are from this computer, so "this computer" in them means the one the orb is on.
-**Show the orb when minimized** in the tray menu turns it off. Windows only.
+**Show the orb when minimized** in the tray menu turns it off.
 
-How it is drawn: a native layered window with per-pixel alpha (`jevh/orb.py`), so the glow blends with whatever is
+How it is drawn on Windows (a Mac: [above](#on-a-mac)): a native layered window with per-pixel alpha (`jevh/orb.py`), so the glow blends with whatever is
 behind it and clicks pass through everything but the water. pywebview's own transparent windows came out opaque on
 Windows 11 (measured 2026-10-12). The frames are drawn ahead of time with numpy (`jevh/orb_art.py`), so animating costs
 almost nothing. The bar and the bubble are layered windows too, drawn with Pillow (`jevh/orb_chat_art.py`; what they
@@ -257,8 +275,8 @@ Not checked live yet:
 
 ## Limits
 
-- Devices are Windows computers. Files and the shell would work elsewhere, but the desktop tool and the app's Start
-  menu entry are Windows-only. The iPhone is a chat client only.
+- Devices are Windows computers and Macs. On Linux, files and the shell would work, but not the desktop tool or the orb. The
+  iPhone is a chat client only.
 - The hub runs one turn at a time, so two devices can't each run a separate task at once. A task can use several devices
   in turn.
 - Files move inside the connection: 48 MB per file, per call.

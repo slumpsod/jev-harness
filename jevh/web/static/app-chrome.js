@@ -1,6 +1,8 @@
 // The desktop app's own title bar (jevh/app.py, jevh/winchrome.py): inside the app's frameless window only, the page's
 // headers drag the window (app-region: drag, which WebView2 hands to the window) and three small buttons sit in the top
 // right corner: minimize, maximize/restore, close (to the tray). Its resize border takes the page's background colour.
+// On a Mac (jevh/macapp.py) the system's own three buttons sit over the page's top left corner instead, the page leaves room for
+// them, and a press on the strip asks the app to move the window (WKWebView has no app-region).
 // In a browser, or on the phone, it does nothing.
 (function () {
   const api = () => (window.pywebview && window.pywebview.api) || null;
@@ -24,6 +26,38 @@
     #winbtns button:hover { background: rgba(128, 128, 128, .18); opacity: 1; }
     #winbtns button[data-w="close"]:hover { background: #c42b1c; color: #fff; }
     #winbtns button:focus-visible { outline: 1px solid currentColor; outline-offset: -3px; }`;
+
+  const STRIP = ".app-drag, .topbar, .sidehead, .rail .logo, .rail";
+  const LIVE = "button, input, select, textarea, a, label, summary, [role=button], [contenteditable], [data-page]";
+  // (the rail is 64 px or so: the buttons go above its logo; with no rail on the left - a narrow window - the top bar makes room)
+  const MAC_CSS = `
+    html[data-app="mac"]:not([data-full]) .rail { padding-top: 38px; }
+    html[data-app="mac"] .topbar, html[data-app="mac"] .sidehead, html[data-app="mac"] .rail .logo, html[data-app="mac"] .app-drag
+      { -webkit-user-select: none; user-select: none; cursor: default; }
+    @media (max-width: 760px) {
+      html[data-app="mac"]:not([data-full]) .rail { padding-top: 0; }
+      html[data-app="mac"]:not([data-full]) .topbar, html[data-app="mac"]:not([data-full]) .sidehead { padding-left: 84px; }
+    }`;
+
+  function initMac() {
+    const root = document.documentElement;
+    root.dataset.app = "mac";
+    const style = document.createElement("style");
+    style.textContent = MAC_CSS;
+    document.head.appendChild(style);
+    const full = async () => { try { root.toggleAttribute("data-full", !!(await api().win_state()).full_screen); } catch {} };
+    const onStrip = (ev) => ev.button === 0 && ev.target.closest && ev.target.closest(STRIP) && !ev.target.closest(LIVE);
+    document.addEventListener("mousedown", (ev) => {
+      if (!onStrip(ev)) return;
+      ev.preventDefault();   // (no text selection; what had the focus gives it up, as a click elsewhere would)
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+      try { if (ev.detail === 2) api().win_double_click(); else if (ev.detail === 1) api().win_drag(); } catch {}
+    });
+    window.addEventListener("resize", () => { clearTimeout(initMac.t); initMac.t = setTimeout(full, 200); });
+    full();
+    border();
+    setInterval(border, 2000);
+  }
 
   function hex(c) {   // "rgb(18, 21, 27)" -> "#12151b" (the window's border wants a plain colour)
     const m = String(c).match(/\d+(\.\d+)?/g);
@@ -50,6 +84,7 @@
     let st;
     try { st = await api().win_state(); } catch { return; }
     if (!st || !st.frameless) return;
+    if (st.mac) { initMac(); return; }
     document.documentElement.dataset.app = "1";
     const style = document.createElement("style");
     style.textContent = CSS;
