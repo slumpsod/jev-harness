@@ -1131,10 +1131,17 @@ class Worker:
                     break
             else:
                 res.artifacts = self._harvest()
-                res.answer = (f"[{self.persona.name} reached its step limit ({self.persona.max_steps}) without "
-                              f"calling final(); files it wrote were collected as artifacts, and you can resume "
-                              f"it to continue where it stopped]\n"
-                              + messages[-2]["content"][-2000:])
+                timed = self._cap is not None and self._cap <= self.persona.max_steps
+                said = next((str(m.get("content") or "").strip() for m in reversed(messages)
+                             if m.get("role") == "assistant" and str(m.get("content") or "").strip()), "")
+                # live (teams bench): an Integrator cut off by its time share handed on only this header, its last
+                # message being empty; a team's next step and the check then had nothing to go on but the files
+                res.answer = (f"[{self.persona.name} reached its "
+                              + (f"time limit (step {self.limit})" if timed else f"step limit ({self.persona.max_steps})")
+                              + " without calling final(); files it wrote were collected as artifacts, and you can "
+                              f"resume it to continue where it stopped]\n"
+                              + (f"Its last message:\n{said[-1500:]}\n" if said else "")
+                              + (f"Its last output:\n{_last_output(messages)[-1200:]}" if _last_output(messages) else ""))
                 res.stopped = "max_steps"
             if res.stopped in ("final", "plain"):   # the state a follow-up turn starts from (carry_from)
                 self._snapshot()

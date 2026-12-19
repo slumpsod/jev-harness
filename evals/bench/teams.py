@@ -605,7 +605,7 @@ def build_arm(name: str, arm: str) -> tuple[list[dict], list[dict], dict]:
     return nodes, edges, {}
 
 
-def run_arm(cfg, name: str, arm: str, minutes: float, rep: int = 0) -> dict:
+def run_arm(cfg, name: str, arm: str, minutes: float, rep: int = 0, parallel: int = 2) -> dict:
     """One task on one arm on a fresh workspace and project folder; scored by the hidden checks afterwards."""
     t = TASKS[name]
     cfg = _own_workspace(cfg)
@@ -617,6 +617,8 @@ def run_arm(cfg, name: str, arm: str, minutes: float, rep: int = 0) -> dict:
         bcfg["check_mode"] = "read"    # (through the cfg: an engine without the option ignores it)
     bps = blueprint.Blueprints(cfg.workspace / "blueprint.db", bcfg)
     nodes, edges, options = build_arm(name, "pipeline" if arm == "pipeline_read" else arm)
+    if arm != "single":   # ready branches side by side on both model slots (how teams are run for real)
+        options = {**options, "parallel": parallel}
     bp = bps.save(f"{name} {arm}", nodes, edges, options=options)
     calls = {"turns": 0, "calls": 0, "out": 0}
 
@@ -707,6 +709,8 @@ def parse_args(argv=None):
     ap.add_argument("--arms", default=",".join(ARMS), help=f"comma list of {', '.join(ARMS)}")
     ap.add_argument("--repeat", type=int, default=2)
     ap.add_argument("--minutes", type=float, default=None, help="the team's time limit per run, the same for every arm (default 30 for the build set, 20 otherwise)")
+    ap.add_argument("--parallel", type=int, choices=[1, 2], default=2,
+                    help="team arms: ready branches side by side (2, both model slots, how teams are used) or one at a time (1)")
     ap.add_argument("--holdout", action="store_true", help="the held-out variants (cli_app_b, browser_game_b, seeded_bugs_b, chain_control_b)")
     ap.add_argument("--offline", action="store_true", help="re-sweep the saved raw results")
     ap.add_argument("--no-preflight", action="store_true", help="skip the check that the model answers before the run")
@@ -758,7 +762,7 @@ def main(argv: list[str] | None = None) -> int:
         for i in range(a.repeat):
             for task in tasks:
                 for arm in arms:      # (arms interleaved within a repeat: drift in the model hits all alike)
-                    r = run_arm(cfg, task, arm, a.minutes, i)
+                    r = run_arm(cfg, task, arm, a.minutes, i, a.parallel)
                     rows.append(r)
                     print(f"{task}:{arm} #{i + 1}: score {r['score']:.2f} ({r['detail']}) {r['seconds']:.0f}s, {r['turns']} turns"
                           + (", TIME LIMIT" if r["timed_out"] else ""), flush=True)
