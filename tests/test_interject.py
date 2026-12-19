@@ -706,3 +706,27 @@ def test_a_stop_ends_the_wait_before_the_retry(tmp_path):
     w.cancel.set()
     t.join(10)
     assert caught and time.time() - stopped < 5 and len(llm.began) == 1       # it never asked again
+
+
+def test_a_message_is_shown_at_once_and_a_slow_sort_does_not_hold_it_back(cfg):
+    """The model that sorts a message sent mid-task can be busy with the task itself (or a team): past
+    interject.classify_timeout the message is just added to the task instead of waiting unseen for minutes."""
+    cfg.raw = {**cfg.raw, "interject": {"classify_timeout": 0.5}}
+    events = []
+    gate = threading.Event()
+    h, llm, fake = harness(cfg, [SLEEPY, py("final('done')")], events=events)
+    real = h.jev.interject_kind
+    h.jev.interject_kind = lambda *a, **k: (gate.wait(10), real(*a, **k))[1]   # (the sorting model is busy)
+    t, out = run_turn(h)
+    assert wait_for(lambda: any(k == "code" for k, _ in events))
+    t0 = time.time()
+    res = h.interject("also check the spam folder")
+    took = time.time() - t0
+    gate.set()
+    assert took < 3 and res["outcome"] == "corrected" and res["kind"] == "correction"   # (added: the forgiving default)
+    kinds = [k for k, _ in events]
+    assert kinds.index("interject_pending") < kinds.index("interject")               # shown before it was sorted
+    assert next(d for k, d in events if k == "interject_pending")["text"] == "also check the spam folder"
+    assert any(k == "interject_slow" for k, _ in events)
+    t.join(30)
+    assert out["r"].answer == "done"

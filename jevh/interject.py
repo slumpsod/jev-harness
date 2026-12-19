@@ -54,7 +54,7 @@ from typing import Any
 
 DEFAULTS = {"enabled": True, "classify": True, "redirect": True, "aside_model": True,
             "aside_context": "digest", "aside_max_tokens": 1500, "retry_delay": 0.5,
-            "show_work": True, "show_files": 4, "ask_worker": True, "worker_wait": 45}
+            "show_work": True, "show_files": 4, "ask_worker": True, "worker_wait": 45, "classify_timeout": 8}
 KINDS = ("correction", "status", "separate", "stop")
 COMMANDS = {"steer": "correction", "queue": "separate", "btw": "status", "status": "status", "stop": "stop"}
 _COMMAND = re.compile(r"^/(steer|queue|btw|status|stop)\b\s*(.*)$", re.DOTALL | re.IGNORECASE)

@@ -280,6 +280,8 @@ enhance:
 interject:
   enabled: true
   classify: true         # Jev tells a question and a swap; false: every message without a command is just added to the prompt
+  classify_timeout: 8    # seconds to wait for that; past it the message is just added to the task (the model it asks may be
+                         # busy with the task itself, or a team: waiting held the message back from the page for minutes)
   redirect: true         # a correction cuts the model's reply in flight; false: it waits for the next step
   show_work: true        # a question about progress is answered with the files made so far and a picture of the browser page
   show_files: 4          # at most this many per answer

@@ -1612,8 +1612,12 @@ function handle(e) {
       }
       break;
     }
+    case "interject_pending": (t.said = t.said || []).push({ts: e.ts, text: d.text, outcome: "pending", kind: "", answer: "", aside: ""}); break;   // (shown now; sorted next)
     case "interject": {   // a message sent while the task ran (jevh/interject.py)
-      (t.said = t.said || []).push({ts: e.ts, text: d.text, kind: d.kind, outcome: d.outcome, replaces: !!d.replaces, answer: d.answer || "", asking: !!d.aside, aside: ""});
+      const item = {ts: e.ts, text: d.text, kind: d.kind, outcome: d.outcome, replaces: !!d.replaces, answer: d.answer || "", asking: !!d.aside, aside: ""};
+      const said = t.said = t.said || [];
+      const was = said.findIndex((x) => x.outcome === "pending" && x.text === d.text);
+      if (was >= 0) said[was] = {...item, ts: said[was].ts}; else said.push(item);   // (sorted now: in place of "sending")
       if (d.outcome === "queued") S.queued = d.queue || S.queued;
       break;
     }
@@ -1688,7 +1692,7 @@ function saidHtml(t) {   // what you said while it worked, what became of it, an
   const told = (t.told || []).map((s) => ({...s, told: true}));
   return [...(t.said || []), ...told].sort((a, b) => (a.ts || 0) - (b.ts || 0)).map((s) => {
     if (s.told) return `<div class="say told${s.narration ? " narr" : ""}"><span class="saywho">${esc(s.persona || "assistant")}</span> ${s.text ? `<div class="toldtext">${md(s.text)}</div>` : ""}${sentFiles(s.files)}</div>`;
-    const tag = s.outcome === "corrected" && s.replaces ? "swapping the task" : {corrected: "added to the task", queued: "queued for after", status: "quick reply", stopped: "stopped"}[s.outcome] || s.outcome;
+    const tag = s.outcome === "corrected" && s.replaces ? "swapping the task" : {corrected: "added to the task", queued: "queued for after", status: "quick reply", stopped: "stopped", pending: "sending..."}[s.outcome] || s.outcome;
     const reply = s.outcome === "status" ? `<div class="sayrep">${esc(s.aside || s.answer)}${s.asking ? ' <span class="saywait">(the task\'s own answer is coming...)</span>' : ""}${sentFiles(s.files)}</div>` : "";
     const sent = splitAttach(s.text);
     return `<div class="say"><span class="saywho">You</span> ${esc(sent.text)}${attachHtml(sent.files, "insay")} <span class="saytag ${esc(s.outcome)}">${esc(tag)}</span>${reply}</div>`;
@@ -4498,11 +4502,28 @@ $("pin").addEventListener("change", () => { resetChat(); api("/api/settings", {m
 $("stop").addEventListener("click", async () => { $("stop").disabled = true; try { await api("/api/cancel", {method: "POST"}); } finally { $("stop").disabled = false; } });
 $("reset").addEventListener("click", async () => { try { await api("/api/reset", {method: "POST"}); } catch (e) { alert(e.message); } });
 
+// The live stream. The server sends something at least every 15 s (a "ping" when nothing happens), so a stream silent
+// for longer is a dead connection the browser has not noticed (the computer slept, Wi-Fi or Tailscale changed): it is
+// dropped and made again, catching up from the last event seen. Coming back to the page checks it at once.
+const LIVE = {es: null, heard: 0, quiet: 40000};
 function connect() {
-  const es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}&since=${S.lastSeq}`);
-  es.onmessage = (m) => handle(JSON.parse(m.data));
-  es.onerror = () => { es.close(); api("/api/state").catch(() => {}); setTimeout(connect, 2000); };   // (a stale token: api() reloads)
+  if (LIVE.es) { LIVE.es.close(); LIVE.es = null; }
+  const es = LIVE.es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}&since=${S.lastSeq}`);
+  LIVE.heard = Date.now();
+  es.onopen = () => { LIVE.heard = Date.now(); };
+  es.onmessage = (m) => { LIVE.heard = Date.now(); handle(JSON.parse(m.data)); };
+  es.addEventListener("ping", (m) => {
+    LIVE.heard = Date.now();
+    try { if (JSON.parse(m.data).seq < S.lastSeq) { S.lastSeq = 0; reconnect(); } } catch {}   // (the dashboard restarted)
+  });
+  es.onerror = () => { if (LIVE.es !== es) return; es.close(); LIVE.es = null; api("/api/state").catch(() => {}); setTimeout(connect, 2000); };   // (a stale token: api() reloads)
 }
+function reconnect() { if (LIVE.es) connect(); }
+setInterval(() => { if (LIVE.es && Date.now() - LIVE.heard > LIVE.quiet) reconnect(); }, 5000);
+const liveCheck = () => { if (!document.hidden && LIVE.es && Date.now() - LIVE.heard > 20000) reconnect(); };
+document.addEventListener("visibilitychange", liveCheck);
+window.addEventListener("online", () => { if (LIVE.es) reconnect(); });
+window.addEventListener("pageshow", liveCheck);
 
 // the "Jev routes" picker follows the personas the harness has (it creates and drops some)
 async function refreshPersonas() {

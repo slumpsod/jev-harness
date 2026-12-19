@@ -959,7 +959,9 @@ class Harness:
                 with self._ilock:   # (read once: the turn ending on its thread sets it to None between two reads)
                     lead_task, goal = self._lead_task, self._goal
                 task = lead_task.current if lead_task is not None else goal
-                probs = self._safe("interject", lambda: self.jev.interject_kind(text, task, st.get("doing", "")), {})
+                # the page shows the message now, before it is sorted (that asks a model, which may be busy)
+                self.on_event("interject_pending", {"text": text, "turn": self.turn_no})
+                probs = self._classify_soon(text, task, st.get("doing", ""), float(cfg["classify_timeout"]))
                 kind = decide_interject(probs, self.cfg.t("interject_status"))
             else:
                 kind = "correction"
@@ -985,6 +987,22 @@ class Harness:
         if kind == "status":
             self._update_async(text or "What is going on right now?", cfg)
         return out
+
+    def _classify_soon(self, text: str, task: str, doing: str, timeout: float) -> dict[str, float]:
+        """Jev's sort of a message sent mid-task, or {} (it is then added to the task, the forgiving default) when it
+        takes longer than `timeout` seconds: the model asked may be busy with the very task, or with a team, and the
+        message would wait unseen behind it. A late answer is dropped."""
+        got: dict[str, Any] = {}
+        done = threading.Event()
+
+        def ask() -> None:
+            got["probs"] = self._safe("interject", lambda: self.jev.interject_kind(text, task, doing), {})
+            done.set()
+        threading.Thread(target=ask, name="interject-sort", daemon=True).start()
+        if not done.wait(max(0.5, timeout)):
+            self.on_event("interject_slow", {"seconds": timeout})
+            return {}
+        return got.get("probs") or {}
 
     def _correct(self, text: str, redirect: bool, replaces: bool = False) -> str:
         """Give the lead worker a correction. Before it exists the message waits for it; once it is done there is

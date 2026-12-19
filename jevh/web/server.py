@@ -72,6 +72,7 @@ MAX_EVENTS = 5000
 # Events waiting to be sent on one open stream. A stream that falls this far behind (a phone asleep with the page open:
 # the connection stays up, nothing is read) stops getting more; when it is read again it ends, and the page reconnects
 # from the last event it saw, the rest coming from `events`. Unbounded, it held every event of the session in memory.
+PING_SECONDS = 15   # a quiet stream sends a "ping" this often: the page drops one silent for 40 s as dead
 SUB_QUEUE = 2000
 SESSION_COOKIE = "jevh_session"
 HERE = "here"   # a message's origin when it was written on the hub itself
@@ -1710,6 +1711,8 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
     @app.get("/api/events")
     async def events(request: Request, since: int = 0):
         q = hub.subscribe()
+        if since > hub.seq:   # the page counted events of an earlier run of the dashboard: start it from the top
+            since = 0
         backlog = hub.since(since)
 
         async def stream():
@@ -1721,9 +1724,11 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
                     if q.behind:
                         break   # it fell SUB_QUEUE events behind: the page reconnects with `last` and catches up
                     try:
-                        e = await asyncio.wait_for(q.get(), timeout=15)
+                        e = await asyncio.wait_for(q.get(), timeout=PING_SECONDS)
                     except asyncio.TimeoutError:
-                        yield ": keep-alive\n\n"
+                        # a real event, not a comment: the page sees it, and a connection that went quiet longer
+                        # (a sleep, Wi-Fi or Tailscale changing) is one it drops and makes again
+                        yield f"event: ping\ndata: {json.dumps({'seq': hub.seq})}\n\n"
                         continue
                     if e["seq"] > last:
                         last = e["seq"]
