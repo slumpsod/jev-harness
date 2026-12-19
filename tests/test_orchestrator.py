@@ -672,3 +672,38 @@ def test_a_step_limit_from_settings_or_a_team_replaces_the_personas_own(cfg):
     h2.turn("count")
     first = next(m["content"] for m in llms2["daily_assistant"].seen[0] if m["role"] == "user")
     assert "up to 7 steps" in first
+
+
+def test_a_worker_with_a_deadline_sees_the_clock_and_its_next_step_is_its_last_when_time_is_up(cfg):
+    import time as _t
+    replies = [py("print(1)")] * 8 + [py("final('kept what I had')")]
+    h, llms = harness(cfg, team_rules("daily_assistant"), {"daily_assistant": list(replies)})
+    h.deadline = _t.time() + 30 * 60
+    h.turn("count")
+    first = next(m["content"] for m in llms["daily_assistant"].seen[0] if m["role"] == "user")
+    assert "about 30 minutes (until" in first and "others on the team need time" in first
+    # time is (nearly) up: the step after the next one never comes
+    h2, llms2 = harness(cfg, team_rules("daily_assistant"), {"daily_assistant": [py("print(1)"), py("final('kept what I had')")]
+                                                             + [py("print(2)")] * 6})
+    h2.deadline = _t.time() + 30
+    r = h2.turn("count")
+    assert r.answer == "kept what I had"
+    said = [m["content"] for call in llms2["daily_assistant"].seen for m in call if m["role"] in ("user", "tool")]
+    assert any("LAST STEP" in c for c in said)
+    assert len(llms2["daily_assistant"].seen) == 2                    # one step, then the last one: final()
+
+
+def test_the_time_notes_come_at_half_and_a_fifth_of_the_time(tmp_path):
+    import time as _t
+    from jevh.worker import Worker
+    w = Worker.__new__(Worker)
+    w.deadline, w._t0, w._cap, w._time_marks = None, _t.time(), None, set()
+    assert w._time_note(1) == ""                                       # no deadline: no clock
+    w._t0 = _t.time() - 600
+    w.deadline = _t.time() + 500                                       # 500 s of 1100 left: past half
+    assert "of your time left: plan to call final() in time" in w._time_note(2)
+    assert w._time_note(3) == ""                                       # (said once)
+    w.deadline = _t.time() + 100                                       # 100 s of 700: under a fifth
+    assert "wrap up now" in w._time_note(4)
+    w.deadline = _t.time() + 30                                        # a minute or less: the next step is the last
+    assert w._time_note(5) == "" and w._cap == 6

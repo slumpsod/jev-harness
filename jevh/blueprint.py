@@ -634,10 +634,16 @@ ACTIVITY_KINDS = {"start", "narrate", "say", "code", "output", "question", "done
 ACTIVITY_CHARS = 1200
 
 
-def _working(h: Any, step: dict) -> None:
-    """Mark harness `h` as working for this step's node, so the events it sends are put under that node."""
+SHARE_FLOOR = 0.25   # a worker's share of the team's time left: never less than this much of it (nor all of it)
+SHARE_RESERVE = 30   # seconds kept back from the last share, for the run to end cleanly
+
+
+def _working(h: Any, step: dict, deadline: float | None = None) -> None:
+    """Mark harness `h` as working for this step's node, so the events it sends are put under that node, and give it
+    the node's deadline (its worker sees the clock and finishes in time)."""
     try:
         h.bp_node = {"id": step["id"], "title": step.get("title", "")}
+        h.deadline = deadline
     except Exception:  # noqa: BLE001
         pass
 
@@ -675,6 +681,19 @@ def activity(kind: str, data: dict, node: dict | None) -> dict | None:
     if kind == "output" and data.get("error"):
         out["error"] = True
     return out
+
+
+def _so_far(results: list[dict]) -> str:
+    """What a lead's team finished before the time ran out: each worker's latest good answer (the run keeps it
+    instead of ending with nothing, as a 150-minute game build did)."""
+    last: dict[str, str] = {}
+    for r in results:
+        if r.get("status") == "ok" and r.get("answer"):
+            last[r["worker"]] = r["answer"]
+    if not last:
+        return ""
+    return "[Stopped at the time limit. What the team had finished:]\n\n" + "\n\n".join(
+        f"[{w}]\n{a}" for w, a in last.items())
 
 
 def run_blueprint(bp: dict, request: str, get: Callable[[int], dict | None],
@@ -914,6 +933,17 @@ class _Run:
     def stopped(self) -> bool:
         return self.cancel.is_set() or self.timed_out.is_set()
 
+    def share(self) -> float:
+        """The deadline for the turn about to start: an even share of the time left among the nodes still to finish
+        (and the check), but at least SHARE_FLOOR of it, so one worker cannot spend the whole team's time (live: a QA
+        worker told to "try to break the game" ran 114 of the run's 150 minutes and the run ended with nothing)."""
+        end = self.t_start + float(self.cfg["timeout_minutes"]) * 60
+        now = time.time()
+        left = end - now
+        todo = sum(1 for n in self.seq if n not in self.answers) + (1 if self.opts["check"] and self.depth == 0 else 0)
+        share = left * max(1.0 / max(1, todo), SHARE_FLOOR)
+        return now + max(60.0, min(left - SHARE_RESERVE, share))
+
     def emit(self, step: dict) -> None:
         if self.on_step:
             try:
@@ -975,7 +1005,7 @@ class _Run:
                                       self.answers.get(nid, "") if feedback else "",
                                       [(_title(self.nodes[u]), self.files.get(u, [])) for u in self.incoming[nid]]
                                       if prompt_node is None else None, self.opts.get("accept", False))
-                _working(h, step)
+                _working(h, step, self.share())
                 r = h.turn(prompt, force=node["persona"] or None)
                 lead = r.tasks[0] if r.tasks else None
                 step["answer"] = r.answer or ""
@@ -1081,7 +1111,7 @@ class _Run:
             steps = self.side_by_side([lambda h, n=n: self.work(n, h, feedback=feedback.get(n, ""), redo=n in feedback)
                                        for n in wave])
             for n, st in zip(wave, steps):
-                self.answers[n] = st.get("answer", "")
+                self.answers[n] = st.get("answer") or self.answers.get(n, "")   # (a redo cut short keeps the last)
                 state[n] = st["status"]
                 if st["status"] == "cancelled":
                     self.fail("cancelled", st.get("error") or "stopped")
@@ -1113,7 +1143,7 @@ class _Run:
                                  "seconds": 0.0})
                 t0 = time.time()
                 try:
-                    _working(self.h, step)
+                    _working(self.h, step, self.share())
                     r = self.h.turn(_check_prompt(self.request, self.bp, self.final(), self.team_dir),
                                     force=self.cfg.get("check_persona") or None)
                     verdict, who, note = _verdict(r.answer or "", self.nodes)
@@ -1204,7 +1234,7 @@ class _Run:
                              "answer": "", "error": "", "seconds": 0.0})
             t0 = time.time()
             try:
-                _working(h, step)
+                _working(h, step, self.share())
                 r = h.turn(_lead_prompt(self.request, cast, results, self.team_dir, min(rnd, rounds), rounds,
                                         _context_cap(self.cfg), hint, problem, part=part, inputs=inputs),
                            force=persona or None)
@@ -1254,7 +1284,7 @@ class _Run:
             if not jobs:
                 continue
             for (nid, brief), st in zip(picked, self.side_by_side(jobs)):
-                self.answers[nid] = st.get("answer", "")
+                self.answers[nid] = st.get("answer") or self.answers.get(nid, "")
                 results.append({"worker": _title(self.nodes[nid]), "brief": brief, "status": st["status"],
                                 "answer": st.get("answer", ""), "error": st.get("error", "")})
                 if st["status"] == "cancelled":
@@ -1262,7 +1292,7 @@ class _Run:
             rnd += 1
         if self.stopped():
             return ("cancelled", "", "stopped") if self.cancel.is_set() else \
-                ("error", "", f"stopped after {int(self.cfg['timeout_minutes'])} minutes")
+                ("error", _so_far(results), f"stopped after {int(self.cfg['timeout_minutes'])} minutes")
         if not answer:
             return "error", "", f"{title} never said the work was done"
         return "ok", answer, ""

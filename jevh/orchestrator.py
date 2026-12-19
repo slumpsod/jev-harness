@@ -378,6 +378,7 @@ class Harness:
         self._goal = ""                               # the running turn's message (what a correction is judged against)
         self._swteim = False                          # the running turn came as /goal <request> (jevh/goal.py)
         self.step_limit: int | None = None            # every worker's step limit on this harness (a Blueprint team's)
+        self.deadline: float | None = None            # when the next turn's time is up (time.time()); the worker sees it
         self._enhanced: str | None = None         # this turn's enhanced request (jevh/enhance.py), None: the user's words
 
     def _tool_env(self) -> dict[str, str]:
@@ -1499,6 +1500,7 @@ class Harness:
                         self._progress_fn(task), self.cfg.t("stall"), self.cfg.lim("progress_every"),
                         self.cfg.lim("compact_tokens"), self.cfg.lim("keep_steps"), task.checkpoint)
         worker.keep_reasoning = self.cfg.lim("keep_reasoning")
+        worker.deadline = self.deadline                 # (a Blueprint worker's share of the team's time; None: no clock)
         worker.narrate = bool(self.cfg.lim("narrate"))
         worker.budget = self._budget_fn(worker)
         cs = self.context_settings   # (jevh/context.py) how the prompt is sized and what compaction keeps

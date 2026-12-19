@@ -725,6 +725,10 @@ class Worker:
         self.interrupt = threading.Event()    # set by steer(): cuts the model's reply in flight (llm.chat interrupt=)
         self.corrections: list[str] = []      # the messages delivered so far
         self._free = 0                        # steps spent hearing the user out: not charged to the step limit
+        self.deadline: float | None = None    # when this task's time is up (time.time()), e.g. a Blueprint worker's share
+        self._t0 = time.time()                # (when it started: the time notes are fractions of what it was given)
+        self._cap: int | None = None          # the step the time ran out at + 1: the next step is its last
+        self._time_marks: set[str] = set()
         self.retry_delay = 0.0                # seconds to wait before asking again after a cut reply (interject.retry_delay)
         self._live: list[dict] | None = None  # the conversation the model is given (snapshot() copies it)
         self._doing = ("getting started", time.time())
@@ -760,7 +764,8 @@ class Worker:
     @property
     def limit(self) -> int:
         """The step limit: the persona's, plus the steps spent hearing the user out (those are not charged)."""
-        return self.persona.max_steps + self._free
+        base = self.persona.max_steps + self._free
+        return min(base, self._cap) if self._cap is not None else base
 
     def steer(self, text: str, abort: bool = True, replaces: bool = False) -> bool:
         """The user sent a message while this task runs: it joins the conversation before the next model call.
@@ -1775,11 +1780,42 @@ class Worker:
     def _budget_line(self) -> str:
         """What the worker may spend, said once at the start (it used to learn it only at 2 steps left): so it plans to
         finish instead of being cut off in the middle of a step."""
-        return (f"\n\n(Budget: up to {self.limit} steps, each one reply of yours; the last must be final(). A run of "
-                f"code is stopped after {int(self.repl_timeout)} s. You are told how many steps are left when about half "
-                f"are used, and again near the end.)")
+        self._t0 = time.time()
+        clock = ""
+        if self.deadline is not None:
+            mins = max(1, round((self.deadline - self._t0) / 60))
+            clock = (f" and about {mins} minute{'s' if mins != 1 else ''} (until "
+                     f"{time.strftime('%H:%M', time.localtime(self.deadline))}): others on the team need time after you, "
+                     "so plan the work to fit, finish the essential part first, and stop when it is done well enough")
+        return (f"\n\n(Budget: up to {self.limit} steps, each one reply of yours{clock}; the last must be final(). A run "
+                f"of code is stopped after {int(self.repl_timeout)} s. You are told how much is left when about half "
+                f"is used, and again near the end.)")
+
+    def _time_note(self, step: int) -> str:
+        """The clock, when the task has a deadline: a note at half and at a fifth of the time, and once a minute or
+        less is left the next step becomes the last (final() with what there is), so the time limit ends it with
+        its work saved instead of cut off."""
+        if self.deadline is None:
+            return ""
+        now = time.time()
+        left, given = self.deadline - now, max(1.0, self.deadline - self._t0)
+        if left <= 60:
+            if self._cap is None:
+                self._cap = step + 1
+            return ""                      # (the step note says LAST STEP)
+        mins = max(1, round(left / 60))
+        for mark, frac, text in (("fifth", 0.2, "wrap up now: save what you have and call final() soon"),
+                                 ("half", 0.5, "plan to call final() in time")):
+            if left <= given * frac and mark not in self._time_marks:
+                self._time_marks.update({"half", mark} if mark == "fifth" else {mark})
+                return f"\n\n[About {mins} minute{'s' if mins != 1 else ''} of your time left: {text}.]"
+        return ""
 
     def _steps_left_note(self, step: int) -> str:
+        clock = self._time_note(step)
+        return clock + self._step_note(step)
+
+    def _step_note(self, step: int) -> str:
         left = self.limit - step
         where = "with your next python tool call" if self.native else "in your next block"
         if self.limit >= 12 and left in (self.limit // 2, max(4, self.limit // 5)) and left > 2:

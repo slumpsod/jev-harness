@@ -875,3 +875,47 @@ def test_a_broken_watcher_never_breaks_the_run(bps):
         raise RuntimeError("page gone")
     out = run_blueprint(b, "ship the page", bps.get, lambda oe: ChattyHarness(oe), threading.Event(), 60, on_activity=boom)
     assert out["status"] == "ok"
+
+
+# ---------------------------------------------------------------- time: shares, and work kept at the limit
+
+class ClockHarness(FakeHarness):
+    """Records the deadline each turn was given."""
+    def __init__(self, answers=None):
+        super().__init__(answers)
+        self.deadlines, self.deadline = [], None
+
+    def turn(self, prompt, force=None):
+        self.deadlines.append(self.deadline)
+        return super().turn(prompt, force)
+
+
+def test_each_worker_gets_a_fair_share_of_the_teams_time_never_all_of_it(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    h = ClockHarness(["research done", "build done", "VERDICT: PASS"])
+    t0 = time.time()
+    run_blueprint(b, "ship the page", bps.get, lambda oe: h, threading.Event(), 60 * 60, cfg={"timeout_minutes": 60})
+    first, second, check = (d - t0 for d in h.deadlines)
+    assert 19 * 60 < first < 21 * 60          # 3 to do (two workers and the check): a third of the hour
+    assert 19 * 60 < second < 31 * 60         # then 2 to do: half of what is left
+    assert check < 60 * 60 and all(d is not None for d in h.deadlines)
+
+
+def test_a_lead_that_runs_out_of_time_keeps_what_its_team_finished(bps):
+    nodes = [{"id": "d", "kind": "agent", "persona": "high_end_dev", "title": "Director", "desc": "lead it", "lead": True, "x": 0, "y": 0},
+             {"id": "a", "kind": "agent", "persona": "daily_assistant", "title": "Art", "desc": "draw", "x": 0, "y": 0},
+             {"id": "q", "kind": "agent", "persona": "daily_assistant", "title": "QA", "desc": "test", "x": 0, "y": 0}]
+    b = bps.save("Game", nodes, [{"from": "a", "to": "d"}, {"from": "q", "to": "d"}], options={"check": False})
+    stop = threading.Event()
+
+    class Slow(FakeHarness):
+        def turn(self, prompt, force=None):
+            if "QA" in prompt and "brief" in prompt.lower() and len(self.turns) >= 2:
+                stop.wait(5)                  # QA never finishes in time
+            return super().turn(prompt, force)
+    h = Slow(['{"assign": [{"worker": "Art", "brief": "draw the hero"}]}', "hero.png drawn",
+              '{"assign": [{"worker": "QA", "brief": "try to break it"}]}'])
+    out = run_blueprint(b, "build a game", bps.get, lambda oe: h, threading.Event(), 1.5, cfg={"timeout_minutes": 0.025})
+    stop.set()
+    assert out["status"] == "error" and "stopped after" in out["error"]
+    assert "hero.png drawn" in out["answer"] and "What the team had finished" in out["answer"]
