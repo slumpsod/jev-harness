@@ -1,0 +1,23 @@
+SCRUB (no model)
+  12 texts: leaked something in 0, damaged what should stay in 0 (7 touched)
+
+SIGNAL: did the user say it was wrong?
+  quick read: caught 1/8, false alarms 1/8
+    false alarm: "wrong log was my fear, glad it's fine, now check the db"
+  strong model (t: caught, false alarms):
+    t=0.3: 8/8, 0/8
+    t=0.5: 8/8, 0/8
+    t=0.7: 8/8, 0/8
+    unusable 0/16, 1.5 s each (median)
+
+OVERHEAD: the same decisions, capture off against on
+  76 runs: answers differ in 0
+  whole route + skills: off 1.347 s, on 1.327 s (median)
+  one decision's write: median 0.23 ms, p99 0.56 ms, worst 19.4 ms
+  504 rows, 3.6 KB on disk each
+
+LABELS: right answers, small model against the strong one (qwen3.8-flash-next-iq3_s); {'judged': 66, 'unusable': 0, 'too_big': 0, 'turns': 0, 'stopped': '', 'seconds': 145.2}
+  route: small 34/38; on the 38 judged: small 34, strong 35; strong fixed 3, strong would teach 2 wrong; unusable 0
+    both wrong: 'Draw an 8-bit sprite of a little robot.' want front_end_designer, small comfyui_manager, strong comfyui_manager
+  skills: small 20/27; on the 27 judged: small 20, strong 27; strong fixed 7, strong would teach 0 wrong; unusable 0
+  2.1 s per judgement (median), about 1688 an hour

@@ -1,0 +1,2 @@
+artifact_preview: 2026-11-02 15:24, chromium at phone size
+  29/29 seen properly; page errors: 0

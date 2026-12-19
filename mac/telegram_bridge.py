@@ -10,6 +10,7 @@ conversation the dashboard shows:
     answers it (/api/answer). A question marked secret (a password, a key) is NOT asked over Telegram: answer it in the dashboard
   - /new starts a new conversation, /stop stops the running task, /status says whether one is running
   - a photo or a file is uploaded and sent with its caption (the dashboard's attach button does the same)
+  - the files a turn made (its artifacts) are sent back after the answer: pictures as photos, the rest as documents
 Only chats in TELEGRAM_ALLOWED_CHATS are answered: the assistant can run code on this Mac. Messages from anyone else are
 dropped and logged with their chat id. Settings come from the environment or ~/.jevh/telegram.env (KEY=value lines).
 Stdlib only.
@@ -17,6 +18,7 @@ Stdlib only.
 from __future__ import annotations
 
 import json
+import mimetypes
 import os
 import re
 import sys
@@ -25,6 +27,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from pathlib import Path
 
 DASH = os.environ.get("JEVH_DASHBOARD", "http://127.0.0.1:8740").rstrip("/")
@@ -32,6 +35,11 @@ ENV_FILE = Path(os.environ.get("JEVH_TELEGRAM_ENV", Path.home() / ".jevh" / "tel
 NAME = os.environ.get("TELEGRAM_ASSISTANT_NAME", "your assistant")   # (set in telegram.env)
 REMINDERS = Path(os.environ.get("JEVH_REMINDERS", Path.home() / ".jevh" / "reminders.json"))
 MAX_MSG = 4000          # Telegram's limit is 4096 characters a message
+SESSIONS = Path(os.environ.get("JEVH_SESSIONS", Path.home() / ".jevh" / "workspace" / "sessions"))   # files sent from here only
+MAX_FILES = 10          # a turn's files sent back, at most
+MAX_FILE = 50_000_000   # Telegram's bot upload limit
+MAX_PHOTO = 10_000_000  # ...and for a photo (bigger pictures go as documents)
+PHOTO_TYPES = {".png", ".jpg", ".jpeg", ".webp"}
 
 
 def log(*a) -> None:
@@ -53,7 +61,24 @@ class Telegram:
         self.base = f"https://api.telegram.org/bot{token}/"
         self.files = f"https://api.telegram.org/file/bot{token}/"
 
+    @staticmethod
+    def retrying(fn, tries: int = 4):
+        """fn() again after a dropped connection (Errno 54 "Connection reset by peer" is common on this line: up to
+        ~400 a day, and a reset during a send lost the message). Waits 2, 5, 10 s. Telegram's own refusals (bad
+        request, file too big) are not retried."""
+        for i in range(tries):
+            try:
+                return fn()
+            except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+                if isinstance(e, urllib.error.HTTPError) or i == tries - 1:
+                    raise
+                log(f"telegram dropped the connection ({e}); trying again")
+                time.sleep((2, 5, 10)[i])
+
     def call(self, method: str, timeout: float = 70, **params):
+        """`timeout` is this request's HTTP timeout; Telegram's own long-poll `timeout` goes in as `poll_timeout`."""
+        if "poll_timeout" in params:
+            params["timeout"] = params.pop("poll_timeout")
         data = json.dumps({k: v for k, v in params.items() if v is not None}).encode()
         req = urllib.request.Request(self.base + method, data=data, headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -73,9 +98,50 @@ class Telegram:
             else:
                 markup = {"remove_keyboard": True}
             try:
-                self.call("sendMessage", chat_id=chat, text=part, reply_markup=markup, timeout=30)
+                self.retrying(lambda: self.call("sendMessage", chat_id=chat, text=part, reply_markup=markup,
+                                                timeout=30))
             except Exception as e:  # noqa: BLE001 - one lost message must not stop the bridge
                 log("send failed:", e)
+
+    def send_file(self, chat: int, path: Path) -> None:
+        """Upload one file: a picture as a photo (shown inline), anything else as a document (sent as is)."""
+        data = path.read_bytes()
+        photo = path.suffix.lower() in PHOTO_TYPES and len(data) <= MAX_PHOTO
+        method, field = ("sendPhoto", "photo") if photo else ("sendDocument", "document")
+        boundary = uuid.uuid4().hex
+        mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        name = path.name.replace('"', "")
+        body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"chat_id\"\r\n\r\n{chat}\r\n"
+                f"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{name}\"\r\n"
+                f"Content-Type: {mime}\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
+        req = urllib.request.Request(self.base + method, data=body,
+                                     headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        def post():
+            with urllib.request.urlopen(req, timeout=300) as r:
+                return json.load(r)
+        out = self.retrying(post)
+        if not out.get("ok"):
+            raise RuntimeError(f"telegram {method}: {out.get('description')}")
+
+    def send_files(self, chat: int, paths: list) -> None:
+        """A turn's files, uploaded one by one. Only files in the sessions folder (as the dashboard's /api/file) and
+        under Telegram's 50 MB bot limit; the rest are named in a message instead."""
+        root = SESSIONS.resolve()
+        skipped = []
+        for raw in paths:
+            p = Path(str(raw)).expanduser()
+            try:
+                p = p.resolve()
+                if not p.is_file() or not p.is_relative_to(root):
+                    raise ValueError("not a session file")
+                if p.stat().st_size > MAX_FILE:
+                    raise ValueError(f"{p.stat().st_size / 1e6:.0f} MB, over Telegram's 50 MB limit")
+                self.send_file(chat, p)
+            except Exception as e:  # noqa: BLE001 - one file that won't go must not stop the others
+                log("file not sent:", raw, e)
+                skipped.append(f"{p.name} ({e})" if isinstance(e, ValueError) else p.name)
+        if skipped:
+            self.send(chat, "These files couldn't be sent here (open them in the dashboard): " + ", ".join(skipped))
 
     def typing(self, chat: int) -> None:
         try:
@@ -124,7 +190,13 @@ class Dashboard:
         if not self.token:
             self.refresh_token()
         req = urllib.request.Request(f"{DASH}/api/events?since={since}&token={urllib.parse.quote(self.token)}")
-        with urllib.request.urlopen(req, timeout=60) as r:
+        try:
+            r = urllib.request.urlopen(req, timeout=60)
+        except urllib.error.HTTPError as e:
+            if e.code == 403:                # the dashboard restarted: a new token for the next try (follow_events)
+                self.token = ""
+            raise
+        with r:
             for raw in r:
                 line = raw.decode("utf-8", "replace").strip()
                 if line.startswith("data:"):
@@ -225,10 +297,10 @@ class Bridge:
             answer = t.get("answer") or ""
             if t.get("status") == "cancelled":
                 answer = (answer + "\n\n(stopped)").strip()
-            arts = t.get("artifacts") or []
-            if arts:
-                answer += "\n\nFiles: " + ", ".join(str(a.get("path") if isinstance(a, dict) else a) for a in arts[:10])
+            arts = [str(a.get("path") if isinstance(a, dict) else a) for a in (t.get("artifacts") or [])][:MAX_FILES]
             self.tg.send(chat, answer)
+            if arts:
+                self.tg.send_files(chat, arts)
         elif kind == "question":
             q = data.get("question") or {}
             with self.lock:
@@ -332,7 +404,8 @@ class Bridge:
         offset = None
         while True:
             try:
-                updates = self.tg.call("getUpdates", offset=offset, timeout=70, allowed_updates=["message"])
+                updates = self.tg.call("getUpdates", offset=offset, poll_timeout=60, timeout=75,
+                                       allowed_updates=["message"])
             except Exception as e:  # noqa: BLE001
                 log("telegram:", e)
                 time.sleep(10)

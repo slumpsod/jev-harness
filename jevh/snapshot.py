@@ -1,8 +1,8 @@
 """Snapshots of your data, taken before every update (and undo) so a version change can be undone
 for the data too: a newer version may change a database in a way the older code can't read.
 
-    jevh update --snapshots                 # list them
-    jevh update --restore-data <name>       # put one back (stop the CLI and dashboard first)
+    paragon update --snapshots                 # list them
+    paragon update --restore-data <name>       # put one back (stop the CLI and dashboard first)
 
 What is saved: the workspace (memory, failures, reviews, usage) except the per-session folders
 (sessions/, which only grow and aren't changed by updates), learned skills and lesson notes, and your

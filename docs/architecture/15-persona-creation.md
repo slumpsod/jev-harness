@@ -60,8 +60,8 @@ A plain YAML file in `personas/learned/` (gitignored), loaded beside the hand-wr
 straight away, so it can be tried in use, but fenced:
 
 - `draft: true`, shown as a draft in the CLI, the dashboard and the persona picker.
-- `mcp: []`, `can_request: []`, `tools: persona_creation.tools` (empty by default), `max_steps: 80`,
-  the default persona's model.
+- `mcp: []`, `can_request: []`, `tools: persona_creation.tools` (empty by default), `max_steps:`
+  `persona_creation.max_steps` (80), the default persona's model.
 - No `skills_allowed` globs: the skill that made it is **owned** by it (`owner:` in the skill's
   frontmatter, `Persona.offered_skill`). An owned skill is offered to its owner only, so it leaves
   every other persona's context. Ownership is given when the persona goes live, not before: a skill

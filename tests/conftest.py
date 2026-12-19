@@ -8,11 +8,14 @@ from typing import Any, Callable
 
 import pytest
 
+# every JEVH_* this process inherited goes first: a test started from inside a running harness gets the worker's
+# own settings (its JEVH_TOOLS_JEV=worker makes the browser tools refuse to start at all, JEVH_PROJECT points at
+# the repository, JEVH_JEV_URL / JEVH_COMFY_URL / a real search key send an "offline" test to the live servers, where
+# it waits out its timeout) - so the whole family is dropped and only what follows is put back
+for _var in [k for k in os.environ if k.startswith("JEVH_")] + ["NANGO_SECRET_KEY"]:
+    os.environ.pop(_var, None)
 # the tests run on config.yaml alone: a machine's config.local.yaml (its models, a hosted Jev) stays out
 os.environ["JEVH_NO_LOCAL_CONFIG"] = "1"
-# ...and offline: a real Nango key must not reach a server (without config.local.yaml, the cloud) from a test
-for _var in ("NANGO_SECRET_KEY", "JEVH_NANGO_URL", "JEVH_NANGO_WRITES", "JEVH_HOME"):
-    os.environ.pop(_var, None)
 # ...and without the user's home folder (~/.jevh: their config.yaml, personas, skills): a home of no one's, which does not
 # exist, so it is not used (an existing ~/.jevh with jev.mode: light failed test_local_config_is_laid_over_the_shared_one)
 os.environ["JEVH_HOME"] = os.path.join(tempfile.mkdtemp(prefix="jevh-home-test-"), "none")
@@ -103,7 +106,10 @@ def cfg(tmp_path):
     c.personas_dirs = [c.personas_dir]
     # (not personas/learned/: personas the harness drafted on this machine are runtime output, not part of the tests)
     shutil.copytree(ROOT / "personas", c.personas_dir, ignore=shutil.ignore_patterns("learned"))
-    c.skills_dirs = [ROOT / "skills"]  # deterministic: local skills only
+    # a copy without skills/learned/ (git-ignored, made by this machine's own runs): the skill tests must give the
+    # same answer on every machine, and a test that learns a skill writes into the copy, not the repo
+    shutil.copytree(ROOT / "skills", tmp_path / "shipped-skills", ignore=shutil.ignore_patterns("learned"))
+    c.skills_dirs = [tmp_path / "shipped-skills"]
     c.limits["repl_timeout"] = 20
     # the final() gate asks Jev about every answer; tests about other things use scripted workers
     # and a fake Jev, so it is off here and switched on in tests/test_verify.py

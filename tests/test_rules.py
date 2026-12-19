@@ -94,6 +94,83 @@ def test_jev_down_never_blocks(proj, monkeypatch):
     project.edit("src/sync.py", "    log.info('synced %d', n)", "    print(f'synced {n}')")
 
 
+def test_the_worker_asks_an_edits_rules_in_one_request(proj, monkeypatch):
+    """JEVH_RULES_BATCH=1 (no Jev, jevh/tools/_pick.py HostJev): one request holds every rule of the edit - the state
+    the file/action/change, each question its own rule - and the highest P(breaks) is the rule quoted."""
+    from jevh.tools import _pick
+    asked = []
+    monkeypatch.setenv("JEVH_RULES_BATCH", "1")
+
+    def call(kind, state, questions):
+        asked.append((kind, state, questions))
+        return {"answers": {key: {"type": "noul",
+                                  "noul": 0.9 if "API keys" in q["instructions"]["rule"] else 0.1}
+                             for key, q in questions.items()}}
+
+    monkeypatch.setattr(_pick, "client_from_env", lambda: (_pick.HostJev(call), _pick.WORKER_CAP))
+    with pytest.raises(project.RuleViolation) as e:
+        project.edit("src/sync.py", "    log.info('synced %d', n)", "    print('synced')")
+    kind, state, questions = asked[0]
+    assert len(asked) == 1 and kind == "jev"
+    assert len(questions) == 2                       # the two rules that apply to src/sync.py
+    assert set(state) == {"file", "action", "change"}   # the rule is in the question, not the state
+    assert all(q["type"] == "noul" for q in questions.values())
+    assert "API keys" in str(e.value) and "RULES.md" in str(e.value)
+
+
+def test_the_worker_batched_request_failing_never_blocks(proj, monkeypatch):
+    from jevh.tools import _pick
+    monkeypatch.setenv("JEVH_RULES_BATCH", "1")
+
+    def call(kind, state, questions):
+        raise ConnectionError("no model to ask")
+
+    monkeypatch.setattr(_pick, "client_from_env", lambda: (_pick.HostJev(call), _pick.WORKER_CAP))
+    project.edit("src/sync.py", "    log.info('synced %d', n)", "    print('synced')")
+
+
+def _worker_client(monkeypatch, answers):
+    """Put the tools' Jev in worker mode: jevh.tools._pick.client_from_env returns a HostJev answering from `answers`."""
+    from jevh.tools import _pick
+
+    def call(kind, state, questions):
+        return {"answers": {key: {"type": "noul", "noul": answers(q["instructions"]["rule"])}
+                             for key, q in questions.items()}}
+
+    monkeypatch.setattr(_pick, "client_from_env", lambda: (_pick.HostJev(call), _pick.WORKER_CAP))
+
+
+def test_the_worker_asks_one_request_per_rule_by_default(proj, monkeypatch):
+    """The batched shape is off by default (it blocks unscoped conduct rules: 7/8 vs 0/8 measured by
+    evals/rule_cases.py --worker, 2026-11-27), so a worker edit still pays one request per rule."""
+    root, asked = proj
+    _worker_client(monkeypatch, lambda rule: 0.1)
+    monkeypatch.delenv("JEVH_RULES_BATCH", raising=False)
+    with pytest.raises(project.RuleViolation):
+        project.edit("src/sync.py", "    log.info('synced %d', n)", "    print('synced')")
+    assert len(asked) == 2 and all("rule" in s for s in asked)
+
+
+def test_the_ask_many_hook_asks_once_and_blocks_on_the_rule_it_scores_highest(proj):
+    root, asked = proj
+
+    def many(state, rules_asked):
+        return {f"r{i}": (0.95 if "SQL" in r.text else 0.2) for i, r in enumerate(rules_asked)}
+
+    v = rules.check(root, "app/views/orders.py", "x = 1", "db.execute('SELECT 1')", True, ask_many=many)
+    assert v and "SQL" in v.rule.text and v.p == 0.95
+    assert not asked          # the per-rule ask= hook stays for the Jev paths
+
+
+def test_the_batched_path_never_blocks_on_its_own_failure(proj):
+    root, _ = proj
+
+    def boom(state, rules_asked):
+        raise SystemError("the worker could not answer")
+
+    assert rules.check(root, "src/sync.py", "    log.info('x')", "    print('x')", True, ask_many=boom) is None
+
+
 def test_no_rules_file_means_no_checks(tmp_path, monkeypatch):
     monkeypatch.setattr(project, "root", str(tmp_path))
     monkeypatch.setattr(project, "_BACKUPS", tmp_path / ".bk")

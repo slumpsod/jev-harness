@@ -1,4 +1,4 @@
-"""jevh dashboard [--port 8740] [--model provider:model] [--no-browser] [--allow-host NAME]   (or python -m jevh.web)"""
+"""paragon dashboard [--port 8740] [--model provider:model] [--no-browser] [--allow-host NAME]   (or python -m jevh.web)"""
 from __future__ import annotations
 
 import argparse
@@ -13,7 +13,7 @@ from .server import create_app
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(prog="jevh dashboard")
+    ap = argparse.ArgumentParser(prog="paragon dashboard")
     ap.add_argument("--port", type=int, default=8740)
     ap.add_argument("--config")
     ap.add_argument("--model", help="put every persona on one model for testing, e.g. lmstudio:ornith-1.5-35b-a3b")
@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
     app = create_app(load_config(a.config), port=a.port, model_override=a.model, allow_hosts=a.allow_host)
     url = f"http://127.0.0.1:{a.port}/"
-    print(f"jev-harness dashboard: {url}  (local only; Ctrl+C to stop)")
+    print(f"Paragon dashboard: {url}  (local only; Ctrl+C to stop)")
     signin = app.state.hub.accounts.has_users()
     for h in a.allow_host:
         if signin:
@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def server_config(app, port: int) -> uvicorn.Config:
-    """How the dashboard is served (also by `jevh app`). Devices send files inside one WebSocket message: uvicorn's 16 MB
+    """How the dashboard is served (also by `paragon app`). Devices send files inside one WebSocket message: uvicorn's 16 MB
     default is less than wire.MAX_FILE in base64. websockets-sansio: the default implementation uses websockets' legacy
     server, deprecated since websockets 14. On the way down, open event streams and device connections are given a few
     seconds, not waited on for ever (they never end by themselves)."""

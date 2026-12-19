@@ -7,12 +7,12 @@ workspace/notebook.db
 It is for you: nothing in the notebook reaches a worker or Jev. A problem that turns out to be a session
 going wrong can be flagged for review (jevh/review.py) from the dashboard, with the entry as its note.
 
-    jevh notebook                                  # open entries (pinned first, then newest)
-    jevh notebook --kind problem -q "wrong units"  # only problems that mention these words
-    jevh notebook add "try a second model as the checker"          # a note
-    jevh notebook idea "show token cost per turn in the header"
-    jevh notebook problem "the chart axis had no units"
-    jevh notebook show 4 | edit 4 "new text" | done 4 | reopen 4 | pin 4 | unpin 4 | rm 4
+    paragon notebook                                  # open entries (pinned first, then newest)
+    paragon notebook --kind problem -q "wrong units"  # only problems that mention these words
+    paragon notebook add "try a second model as the checker"          # a note
+    paragon notebook idea "show token cost per turn in the header"
+    paragon notebook problem "the chart axis had no units"
+    paragon notebook show 4 | edit 4 "new text" | done 4 | reopen 4 | pin 4 | unpin 4 | rm 4
 
 In the chat: /idea <text>, /problem <text>, /jot <text>, /notebook [ideas|problems|notes|done|all|words].
 """
@@ -190,7 +190,7 @@ def show(e: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     from .config import load_config
-    ap = argparse.ArgumentParser(prog="jevh notebook", description="Jot down ideas and problems.")
+    ap = argparse.ArgumentParser(prog="paragon notebook", description="Jot down ideas and problems.")
     ap.add_argument("--config")
     ap.add_argument("--kind", choices=KINDS)
     ap.add_argument("--status", choices=(*STATUSES, "all"), default="open")

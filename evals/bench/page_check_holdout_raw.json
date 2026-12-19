@@ -1,0 +1,922 @@
+{
+ "part": "pages",
+ "repeat": 3,
+ "holdout": true,
+ "rows": [
+  {
+   "case": "lib_at_root",
+   "arm": "old",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "page.html throws errors when opened in a browser: Access to script at 'file:///C:/kit/ui.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data, http, http | Failed to load resource: net::ERR_FAILED",
+    "page.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 1.04
+  },
+  {
+   "case": "lib_at_root",
+   "arm": "old",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "page.html throws errors when opened in a browser: Access to script at 'file:///C:/kit/ui.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data, http, http | Failed to load resource: net::ERR_FAILED",
+    "page.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.94
+  },
+  {
+   "case": "lib_at_root",
+   "arm": "old",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "page.html throws errors when opened in a browser: Access to script at 'file:///C:/kit/ui.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data, http, http | Failed to load resource: net::ERR_FAILED",
+    "page.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.93
+  },
+  {
+   "case": "prefix_mount",
+   "arm": "old",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "page.html throws errors when opened in a browser: Access to script at 'file:///C:/static/app.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data, http,  | Failed to load resource: net::ERR_FAILED",
+    "page.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 1.03
+  },
+  {
+   "case": "prefix_mount",
+   "arm": "old",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "page.html throws errors when opened in a browser: Access to script at 'file:///C:/static/app.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data, http,  | Failed to load resource: net::ERR_FAILED",
+    "page.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.95
+  },
+  {
+   "case": "prefix_mount",
+   "arm": "old",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "page.html throws errors when opened in a browser: Access to script at 'file:///C:/static/app.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data, http,  | Failed to load resource: net::ERR_FAILED",
+    "page.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.94
+  },
+  {
+   "case": "module_syntax_error",
+   "arm": "old",
+   "rep": 0,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Access to script at 'file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/pages/module_syntax_error/app.js' from origin 'null' has been blocked by CORS policy: Cross origin reque | Failed to load resource: net::ERR_FAILED"
+   ],
+   "note": "fail",
+   "seconds": 0.93
+  },
+  {
+   "case": "module_syntax_error",
+   "arm": "old",
+   "rep": 1,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Access to script at 'file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/pages/module_syntax_error/app.js' from origin 'null' has been blocked by CORS policy: Cross origin reque | Failed to load resource: net::ERR_FAILED"
+   ],
+   "note": "fail",
+   "seconds": 0.91
+  },
+  {
+   "case": "module_syntax_error",
+   "arm": "old",
+   "rep": 2,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Access to script at 'file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/pages/module_syntax_error/app.js' from origin 'null' has been blocked by CORS policy: Cross origin reque | Failed to load resource: net::ERR_FAILED"
+   ],
+   "note": "fail",
+   "seconds": 0.93
+  },
+  {
+   "case": "slow_content",
+   "arm": "old",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "borderline",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.94
+  },
+  {
+   "case": "slow_content",
+   "arm": "old",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "borderline",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.94
+  },
+  {
+   "case": "slow_content",
+   "arm": "old",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "borderline",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.93
+  },
+  {
+   "case": "img_missing_abs",
+   "arm": "old",
+   "rep": 0,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Failed to load resource: net::ERR_FILE_NOT_FOUND"
+   ],
+   "note": "fail",
+   "seconds": 0.93
+  },
+  {
+   "case": "img_missing_abs",
+   "arm": "old",
+   "rep": 1,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Failed to load resource: net::ERR_FILE_NOT_FOUND"
+   ],
+   "note": "fail",
+   "seconds": 0.95
+  },
+  {
+   "case": "img_missing_abs",
+   "arm": "old",
+   "rep": 2,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Failed to load resource: net::ERR_FILE_NOT_FOUND"
+   ],
+   "note": "fail",
+   "seconds": 0.93
+  },
+  {
+   "case": "halden-sub-2",
+   "arm": "old",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.92
+  },
+  {
+   "case": "halden-sub-2",
+   "arm": "old",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 1.0
+  },
+  {
+   "case": "halden-sub-2",
+   "arm": "old",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.94
+  },
+  {
+   "case": "explainer",
+   "arm": "old",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.96
+  },
+  {
+   "case": "explainer",
+   "arm": "old",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.95
+  },
+  {
+   "case": "explainer",
+   "arm": "old",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.94
+  },
+  {
+   "case": "film_missing_picture",
+   "arm": "old",
+   "rep": 0,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.93
+  },
+  {
+   "case": "film_missing_picture",
+   "arm": "old",
+   "rep": 1,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.93
+  },
+  {
+   "case": "film_missing_picture",
+   "arm": "old",
+   "rep": 2,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.92
+  },
+  {
+   "case": "copied_fetch_page",
+   "arm": "old",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Fetch API cannot load file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/store/copied_fetch_page/data.json. URL scheme \"file\" is not supported. | Failed to fetch",
+    "index.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.93
+  },
+  {
+   "case": "copied_fetch_page",
+   "arm": "old",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Fetch API cannot load file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/store/copied_fetch_page/data.json. URL scheme \"file\" is not supported. | Failed to fetch",
+    "index.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.97
+  },
+  {
+   "case": "copied_fetch_page",
+   "arm": "old",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Fetch API cannot load file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/store/copied_fetch_page/data.json. URL scheme \"file\" is not supported. | Failed to fetch",
+    "index.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.96
+  },
+  {
+   "case": "copied_film_2",
+   "arm": "old",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.94
+  },
+  {
+   "case": "copied_film_2",
+   "arm": "old",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.92
+  },
+  {
+   "case": "copied_film_2",
+   "arm": "old",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.95
+  },
+  {
+   "case": "copied_missing_module",
+   "arm": "old",
+   "rep": 0,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Access to script at 'file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/store/copied_missing_module/app.js' from origin 'null' has been blocked by CORS policy: Cross origin req | Failed to load resource: net::ERR_FAILED",
+    "index.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.93
+  },
+  {
+   "case": "copied_missing_module",
+   "arm": "old",
+   "rep": 1,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Access to script at 'file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/store/copied_missing_module/app.js' from origin 'null' has been blocked by CORS policy: Cross origin req | Failed to load resource: net::ERR_FAILED",
+    "index.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.93
+  },
+  {
+   "case": "copied_missing_module",
+   "arm": "old",
+   "rep": 2,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Access to script at 'file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/store/copied_missing_module/app.js' from origin 'null' has been blocked by CORS policy: Cross origin req | Failed to load resource: net::ERR_FAILED",
+    "index.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 0.93
+  },
+  {
+   "case": "lib_at_root",
+   "arm": "new",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (served /kit/ from vendor)",
+   "seconds": 1.83
+  },
+  {
+   "case": "lib_at_root",
+   "arm": "new",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (served /kit/ from vendor)",
+   "seconds": 1.83
+  },
+  {
+   "case": "lib_at_root",
+   "arm": "new",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (served /kit/ from vendor)",
+   "seconds": 1.81
+  },
+  {
+   "case": "prefix_mount",
+   "arm": "new",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (served /static/ from the page's folder)",
+   "seconds": 1.82
+  },
+  {
+   "case": "prefix_mount",
+   "arm": "new",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (served /static/ from the page's folder)",
+   "seconds": 1.82
+  },
+  {
+   "case": "prefix_mount",
+   "arm": "new",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (served /static/ from the page's folder)",
+   "seconds": 1.85
+  },
+  {
+   "case": "module_syntax_error",
+   "arm": "new",
+   "rep": 0,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Unexpected token ';'"
+   ],
+   "note": "fail",
+   "seconds": 1.81
+  },
+  {
+   "case": "module_syntax_error",
+   "arm": "new",
+   "rep": 1,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Unexpected token ';'"
+   ],
+   "note": "fail",
+   "seconds": 1.83
+  },
+  {
+   "case": "module_syntax_error",
+   "arm": "new",
+   "rep": 2,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html throws errors when opened in a browser: Unexpected token ';'"
+   ],
+   "note": "fail",
+   "seconds": 1.82
+  },
+  {
+   "case": "slow_content",
+   "arm": "new",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "borderline",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 1.82
+  },
+  {
+   "case": "slow_content",
+   "arm": "new",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "borderline",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 1.81
+  },
+  {
+   "case": "slow_content",
+   "arm": "new",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "borderline",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html renders as a blank page."
+   ],
+   "note": "fail",
+   "seconds": 1.82
+  },
+  {
+   "case": "img_missing_abs",
+   "arm": "new",
+   "rep": 0,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html asks for files that aren't there: /images/cafe-front.jpg."
+   ],
+   "note": "fail",
+   "seconds": 1.81
+  },
+  {
+   "case": "img_missing_abs",
+   "arm": "new",
+   "rep": 1,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html asks for files that aren't there: /images/cafe-front.jpg."
+   ],
+   "note": "fail",
+   "seconds": 1.82
+  },
+  {
+   "case": "img_missing_abs",
+   "arm": "new",
+   "rep": 2,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html asks for files that aren't there: /images/cafe-front.jpg."
+   ],
+   "note": "fail",
+   "seconds": 1.82
+  },
+  {
+   "case": "halden-sub-2",
+   "arm": "new",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (served /motion/ from library, /film/ from the page's folder)",
+   "seconds": 2.44
+  },
+  {
+   "case": "halden-sub-2",
+   "arm": "new",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (served /motion/ from library, /film/ from the page's folder)",
+   "seconds": 2.44
+  },
+  {
+   "case": "halden-sub-2",
+   "arm": "new",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (served /motion/ from library, /film/ from the page's folder)",
+   "seconds": 2.59
+  },
+  {
+   "case": "explainer",
+   "arm": "new",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (served /film/ from the page's folder)",
+   "seconds": 2.47
+  },
+  {
+   "case": "explainer",
+   "arm": "new",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (served /film/ from the page's folder)",
+   "seconds": 2.47
+  },
+  {
+   "case": "explainer",
+   "arm": "new",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (served /film/ from the page's folder)",
+   "seconds": 2.41
+  },
+  {
+   "case": "film_missing_picture",
+   "arm": "new",
+   "rep": 0,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html asks for files that aren't there: /film/assets/nope.jpg."
+   ],
+   "note": "fail (served /motion/ from library)",
+   "seconds": 2.65
+  },
+  {
+   "case": "film_missing_picture",
+   "arm": "new",
+   "rep": 1,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html asks for files that aren't there: /film/assets/nope.jpg."
+   ],
+   "note": "fail (served /motion/ from library)",
+   "seconds": 2.52
+  },
+  {
+   "case": "film_missing_picture",
+   "arm": "new",
+   "rep": 2,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "film.html asks for files that aren't there: /film/assets/nope.jpg."
+   ],
+   "note": "fail (served /motion/ from library)",
+   "seconds": 2.47
+  },
+  {
+   "case": "copied_fetch_page",
+   "arm": "new",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (from where it was made: fetch_json)",
+   "seconds": 1.82
+  },
+  {
+   "case": "copied_fetch_page",
+   "arm": "new",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (from where it was made: fetch_json)",
+   "seconds": 1.83
+  },
+  {
+   "case": "copied_fetch_page",
+   "arm": "new",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "works-served",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (from where it was made: fetch_json)",
+   "seconds": 1.82
+  },
+  {
+   "case": "copied_film_2",
+   "arm": "new",
+   "rep": 0,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (from where it was made: halden-sub-2) (served /motion/ from library, /film/ from the page's folder)",
+   "seconds": 2.44
+  },
+  {
+   "case": "copied_film_2",
+   "arm": "new",
+   "rep": 1,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (from where it was made: halden-sub-2) (served /motion/ from library, /film/ from the page's folder)",
+   "seconds": 2.35
+  },
+  {
+   "case": "copied_film_2",
+   "arm": "new",
+   "rep": 2,
+   "expect": "pass",
+   "kind": "film",
+   "holdout": true,
+   "got": "pass",
+   "problems": [],
+   "note": "pass (from where it was made: halden-sub-2) (served /motion/ from library, /film/ from the page's folder)",
+   "seconds": 2.39
+  },
+  {
+   "case": "copied_missing_module",
+   "arm": "new",
+   "rep": 0,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html asks for files that aren't there: /menu-data.js.",
+    "index.html renders as a blank page."
+   ],
+   "note": "fail (from where it was made: module_missing)",
+   "seconds": 1.84
+  },
+  {
+   "case": "copied_missing_module",
+   "arm": "new",
+   "rep": 1,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html asks for files that aren't there: /menu-data.js.",
+    "index.html renders as a blank page."
+   ],
+   "note": "fail (from where it was made: module_missing)",
+   "seconds": 1.83
+  },
+  {
+   "case": "copied_missing_module",
+   "arm": "new",
+   "rep": 2,
+   "expect": "fail",
+   "kind": "must-fire",
+   "holdout": true,
+   "got": "fail",
+   "problems": [
+    "index.html asks for files that aren't there: /menu-data.js.",
+    "index.html renders as a blank page."
+   ],
+   "note": "fail (from where it was made: module_missing)",
+   "seconds": 1.83
+  }
+ ]
+}

@@ -378,7 +378,7 @@ def test_a_correction_reaches_the_running_task_and_becomes_part_of_its_request(c
 
 
 def test_a_status_question_is_answered_without_touching_the_task(cfg):
-    cfg.raw = {**cfg.raw, "interject": {"aside_model": False}}
+    cfg.raw = {**cfg.raw, "interject": {"aside_model": False, "ask_worker": False}}
     events = []
     h, llm, _ = harness(cfg, [SLEEPY, py("final('done')")], {"how is it going?": "status"}, events=events)
     t, out = run_turn(h)
@@ -393,6 +393,7 @@ def test_a_status_question_is_answered_without_touching_the_task(cfg):
 
 
 def test_the_quick_reply_comes_from_the_tasks_model_on_a_digest(cfg):
+    cfg.raw = {**cfg.raw, "interject": {"ask_worker": False}}
     events = []
     h, llm, _ = harness(cfg, [SLEEPY, py("final('done')")], {"how is it going?": "status"}, model=Smart,
                         events=events)
@@ -413,7 +414,7 @@ def test_the_quick_reply_comes_from_the_tasks_model_on_a_digest(cfg):
 
 
 def test_the_full_quick_reply_shares_the_workers_own_prompt(cfg):
-    cfg.raw = {**cfg.raw, "interject": {"aside_context": "full"}}
+    cfg.raw = {**cfg.raw, "interject": {"aside_context": "full", "ask_worker": False}}
     events = []
     h, llm, _ = harness(cfg, [SLEEPY, py("final('done')")], {"how is it going?": "status"}, model=Smart,
                         events=events)
@@ -705,3 +706,27 @@ def test_a_stop_ends_the_wait_before_the_retry(tmp_path):
     w.cancel.set()
     t.join(10)
     assert caught and time.time() - stopped < 5 and len(llm.began) == 1       # it never asked again
+
+
+def test_a_message_is_shown_at_once_and_a_slow_sort_does_not_hold_it_back(cfg):
+    """The model that sorts a message sent mid-task can be busy with the task itself (or a team): past
+    interject.classify_timeout the message is just added to the task instead of waiting unseen for minutes."""
+    cfg.raw = {**cfg.raw, "interject": {"classify_timeout": 0.5}}
+    events = []
+    gate = threading.Event()
+    h, llm, fake = harness(cfg, [SLEEPY, py("final('done')")], events=events)
+    real = h.jev.interject_kind
+    h.jev.interject_kind = lambda *a, **k: (gate.wait(10), real(*a, **k))[1]   # (the sorting model is busy)
+    t, out = run_turn(h)
+    assert wait_for(lambda: any(k == "code" for k, _ in events))
+    t0 = time.time()
+    res = h.interject("also check the spam folder")
+    took = time.time() - t0
+    gate.set()
+    assert took < 3 and res["outcome"] == "corrected" and res["kind"] == "correction"   # (added: the forgiving default)
+    kinds = [k for k, _ in events]
+    assert kinds.index("interject_pending") < kinds.index("interject")               # shown before it was sorted
+    assert next(d for k, d in events if k == "interject_pending")["text"] == "also check the spam folder"
+    assert any(k == "interject_slow" for k, _ in events)
+    t.join(30)
+    assert out["r"].answer == "done"

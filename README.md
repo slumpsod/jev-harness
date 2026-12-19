@@ -1,4 +1,4 @@
-# jev-harness
+# Paragon
 
 A lightweight multi-persona agent harness. A System One decision model (**Jev**: run locally with
 [`openjev/`](openjev/README.md), or hosted) is the gatekeeper for everything a worker model sees.
@@ -31,16 +31,19 @@ On a Mac, Linux, or with the hosted Jev instead of a local one: see [SETUP.md](S
 settings (models, Jev, paths) go in `config.local.yaml`, laid over `config.yaml` and ignored by git. The model and the web search
 engine can also be changed from the dashboard's **Settings** page (saved in `workspace/settings.yaml`, which wins over those files).
 
-The `jevh` command works from any folder once installed (see [the `jevh` command](#the-jevh-command)).
+The `paragon` command works from any folder once installed (see [the `paragon` command](#the-paragon-command)).
 
 ```bash
 openjev\start_semif.bat & openjev\start_systemone.bat   # the local Jev on :33003 + :33001 (openjev/README.md)
 jevh                                 # chat; /help for commands
-jevh dashboard                       # the dashboard (see Dashboard)
+paragon dashboard                       # the dashboard (see Dashboard)
 jevh --as fitness_coach -c "plan my week"   # one-shot, pinned persona
 python -m pytest -q                  # offline tests (fake Jev + scripted LLMs, a fake MCP server)
 python evals/routing_cases.py --sweep   # live routing/collab accuracy + threshold sweep
 python evals/skill_cases.py            # live skill-picking accuracy + sweep (--offline to re-sweep)
+python evals/skill_tier_cases.py       # tiers (jevh/tiers.py), old vs new on the same requests: home assignment, picks, moved-back skills and personas, 420 skills at once; --holdout, --offline, --stage real --real DIR (your own skills and requests), --stage e2e (full turns)
+python evals/bench/training_capture.py # training data (jevh/training.py), capture off vs on: masking, cost, whether answers change, small vs strong labels; --stage e2e for full turns, --holdout, --offline
+python evals/bench/page_check.py      # the final gate's page check, served on localhost (new) vs opened from disk (old): real Pantheon films, pages that only work when served, broken pages that must still fail (no model); --part e2e for full turns on the main model (a film, a module + JSON page); --holdout, --offline
 python evals/memory_cases.py           # live memory-gating accuracy + sweep
 python evals/tier_cases.py             # live fast/strong tier accuracy + sweep
 python evals/tool_cases.py             # live tool-guide picking accuracy + sweep
@@ -53,15 +56,18 @@ python evals/bench/look_at_dashboard.py   # files from the chat end to end: the 
 python evals/bench/desktop_tasks.py --arm both --repeat 2   # desktop tool, 18 tasks on real Windows apps, old harness vs this one (drives the mouse and keyboard: don't use the machine)
 mac/run_as_agent.sh .venv/bin/python evals/bench/desktop_mac.py   # desktop tool on macOS: TextEdit and Calculator, tool calls and full turns, 3 repeats (drives the mouse and keyboard)
 python evals/desktop_cases.py          # Jev's choice of control / done / gate on saved windows (--capture first; --holdout, --offline)
+python evals/bench/no_jev_tools.py     # no Jev (jev.mode: none): the browser and desktop tools' picks answered by the task's model, through the REPL's jev() path, vs Laya/semif on the same cases (desktop_cases.py saved windows, browser_cases.py local shop); --arms, --stage, --holdout, --offline
 python evals/newsroom_cases.py         # Newsroom (run 2026-10-09, below target on the tool pick and routing): Jev offers the tool for "keep an eye on..." and not for one-off lookups; routing old vs new; the `about` alert (--holdout, --offline, --runs, --export/--labelled)
 python evals/bench/newsroom.py         # Newsroom end to end (run 2026-10-09): real feeds, full turns old vs new, the dashboard path (--stage sources|turns|dashboard, --arm auto|both, --reps; no desktop tool in its workers; run with Nango off)
-python evals/bench/cron.py            # Cron jobs on live models (UNVERIFIED until run; see docs/architecture/23-cron.md): a job does its work in a session of its own with nobody to answer, Stop and the time limit, the timer starts a due job once even with two dashboards (--repeat, --holdout, --stage jobs|timer, --offline)
+python evals/bench/calendar.py          # Calendar tasks on live models (run 2026-12-18; see docs/architecture/23-calendar.md): a task does its work in a session of its own with nobody to answer, Stop and the time limit, the timer starts a due task once even with two dashboards, and the chat's calendar tool: "tomorrow at 8:30, ..." lands on that day and is not done now, while a request with no day puts nothing on the calendar (--repeat, --holdout, --stage tasks|timer|tool, --offline, --no-preflight: both benches first print the model they will use and stop if it does not answer, evals/_preflight.py)
+python evals/bench/blueprint.py        # Blueprint teams on live models: the worker composes a team only when asked (FIRE: saved, wired, the user's words in each part, not run; HOLD: a one-turn task, a plan or an unasked multi-part build saves nothing), and real teams run in order: a file handed on, two branches merged, a block, Stop; and --stage arms: the same checkable jobs (exact word counts, an acrostic, CSV stats, two lists and an index) done by one assistant, the old pipeline, the pipeline with the team folder and check, two branches side by side, and lead mode, with pass rates, time and turns (--repeat, --holdout, --stage compose|run|arms, --arms, --offline)
 python evals/devices_cases.py          # devices: does Jev give the worker the tool for "on my laptop" requests and not for lookalikes; old roster vs new (--regression adds tool_cases.py, --holdout, --offline, --repeat)
 python evals/bench/devices.py --origin --repeat 3   # "this computer" = the computer the message was written on: the same requests from a device and from the hub, the harness told where (new) or not (old); --holdout
 python evals/bench/devices.py --repeat 3   # devices end to end: full turns on live models with a device connected (files, shell, fetch, browser, the confirmation gate, lookalikes), old (no devices) vs new; --remote NAME for a real other computer
 python evals/bench/persona_creation.py   # persona creation, live: Jev checks, the writer, the gate, routing, full turns
                                          #   (--stage, --split dev|held, --reps, --budget/--resume for a runner with a time cap)
 python evals/bench/nango_setup.py        # connecting an account: a simulated user + the real local Nango (Docker), multi-turn
+python evals/bench/jev_trim.py         # (UNVERIFIED until run) Jev calls cut from real usage (collaborator suggestions, the tool-guide gate) and Choice rounds batched, old vs new on your recorded requests, plus no-Jev mode (jev.mode: none): decisions (memory, MCP, routing by the task's model vs Laya) and full turns in three arms (--part, --arm, --holdout, --offline)
 python evals/bench/system_one_swap.py  # (UNVERIFIED) swapping Jev's model: every Jev-only eval on old (semif) vs new (laya), the new one replayed on the requests the evals sent the old one (--holdout: the half no model was trained on), latency (--stage, --evals, --offline; openjev/README.md "Smaller and faster")
 python evals/interject_cases.py        # a message sent while a task runs: a question about progress, or anything else (--holdout, --fresh, --offline)
 python evals/bench/interject.py --model lmstudio:qwen3.8-27b@q6_k   # messages to a running task, live: redirect speed, the gate, quick reply, queue, Stop
@@ -76,11 +82,36 @@ python evals/bench/thinking_level.py   # the Thinking setting, live: each level 
 python evals/bench/newsroom_summary.py # the Newsroom's tile summaries, live: real items from your board, fresh public sources and hard
                                          #   cases (an injected headline, unrelated stories...): sources cited, numbers and names grounded;
                                          #   a chat turn with summaries being written (old vs new); the dashboard path (--stage, --holdout, --offline)
+python evals/bench/goal_swteim.py      # /goal (S.W.T.E.I.M., Start With The End In Mind) vs the same request sent plain, live,
+                                         #   both with 200 steps: 18 rule pages -> policy.py, a CLI app with hidden user preferences
+                                         #   (stated vs askable tests; questions go to a simulated user), a picture redrawn as SVG,
+                                         #   a ray-traced picture rebuilt as a WebGL scene (rendered and scored in Chromium), and a
+                                         #   short task as the regression check (--holdout, --all, --reps, --report, --offline)
+python evals/bench/deepseek_probe.py --url http://127.0.0.1:8085/v1   # speed of one server on a real harness session
+                                         #   replayed step by step: cold prompt read, follow-up steps (start reused), writing
+                                         #   speed, timed from the client so any engine compares (--reps, --report, --offline)
+python evals/bench/deepseek_serve.py   # (UNVERIFIED until run) DeepSeek V4.1 Flash Coder as the strong model vs the Qwen
+                                         #   Flash-Next Coder it replaces: full harness turns on the 6 hidden-test coding tasks
+                                         #   (the regression set) and ARC, servers started and stopped through engine: blocks
+                                         #   (tandem.cpp, llama.cpp, + DSpark, the old Strata engine), gains and losses per task (--reps,
+                                         #   --holdout, --report, --offline)
 python evals/bench/session_context.py  # a follow-up continuing the same assistant's conversation (new) vs the last 2 replies
                                          #   as a summary (old), live, on multi-turn sessions against local stand-ins (the flagged
                                          #   Sonos session, an orders API, a topic switch, a script built up, a persona change):
                                          #   pass rate per turn, re-reads, time, tokens (--reps, -k, --holdout, --compact-at,
                                          #   --offline). 2026-10-24: all turns pass both ways; follow-ups -2% to -27% time
+python evals/bench/artifact_preview.py # can every kind of artifact be seen on a phone? The real dashboard in a browser at phone size, real files: pictures,
+                                         #   video, audio, PDF, Word, Excel, PowerPoint, TIFF, CSV, Markdown, text, zip, pages with neighbours, unknown files
+                                         #   (--browser webkit, --offline). No model needed. 2026-11-02: 17/29 -> 29/29 on Chromium; not yet on a real iPhone
+python evals/bench/show_work.py        # does "how's it going?" come back with the work? Live on Strata + Laya, old vs new vs no question: real files or
+                                         #   results in the chat while the task runs, tasks still finished, corrections showing nothing, short tasks
+                                         #   sending nothing unasked, the cost in time and tokens. --holdout, --reps, --arms, --cases, --stage classify |
+                                         #   dash (real dashboard, computer and phone size), --offline. Waits for other work on the model (--quiet).
+python evals/bench/notebook_fixes.py   # the 2026-11-02 pass (flag #20, notebook #18/#19, location, learning), live on Strata + Laya + REA, old vs
+                                         #   new: the MCP server gate, Jev's history cap on real sessions, full turns (Jev calls and wait before
+                                         #   the worker, files reaching the store, what is learned), files sent mid-task, ask_location. --stage,
+                                         #   --holdout, --reps, --offline. 2026-11-02: wait before the worker 31.8 s -> 4.7 s (median, 7-turn session),
+                                         #   prompt cache kept; a question of its own to a one-slot server loses it, so learning lives in final()
 python evals/bench/flags_12_15_17.py   # fixes for the sessions flagged 2026-10-21/22, live, old vs new: ask_user options from a tool
                                          #   call written as text (on your own sessions), Jev's follow-up call on real hand-labelled turns vs
                                          #   carrying every turn, two-turn follow-ups and new topics end to end, and what the worker writes
@@ -102,6 +133,8 @@ python evals/find_cases.py             # project.find: does it point at where a 
 python evals/risk_cases.py             # is a code change risky enough for a full review
 python evals/severity_cases.py         # a risky change: strong-model or fast-model review
 python evals/rule_cases.py             # does an edit break the project's AGENTS.md / CLAUDE.md rules
+#   --worker measures the no-Jev path on the task's own model, both arms: `single` (one request per rule) vs `batched`
+#   (an edit's rules in one request, JEVH_RULES_BATCH=1) - violations / good edits blocked, model calls and seconds per arm
 python evals/search_cases.py           # a long think: searching theories, or checking one idea
 python evals/thinking_watch_cases.py   # when to pause a long think and test the idea in code
 # most evals take --holdout (the held-out cases) and/or --offline (re-sweep the committed raw scores)
@@ -109,11 +142,12 @@ python evals/thinking_watch_cases.py   # when to pause a long think and test the
 #   workspace/evals/<jev backend>/ (outside git), never over the committed ones beside the eval; --out DIR (or
 #   JEVH_EVAL_OUT) picks the folder, and with --offline re-sweeps that folder (`--offline --out workspace/evals/semif`:
 #   your last run); --save-committed writes the committed files, for a run that should become the reference
-jevh failures                          # logged failures; `export out.jsonl` to study them
-jevh review                            # flagged sessions; `flag <session> "note"`, `run <id>` (a model's verdict)
-jevh cron                              # cron jobs (tasks done on a schedule): `add "name" "request" -s "weekdays at 8:30"`, `run`, `runs`, `pause`, `resume`, `rm`
-jevh newsroom                          # the Newsroom board (widgets that follow news and posts; ask in the chat to add one)
-jevh notebook                          # your notebook; `idea "..."`, `problem "..."`, `done <id>`, `-q words`
+paragon failures                          # logged failures; `export out.jsonl` to study them
+paragon review                            # flagged sessions; `flag <session> "note"`, `run <id>` (a model's verdict)
+paragon calendar                           # calendar (tasks done on a day): `add "name" "request" --on tomorrow --at 8:30`, `run`, `runs`, `done`, `pause`, `resume`, `rm`
+paragon blueprint                         # blueprints (workflows of assistants as a node graph): `show`, `run <id> "request"`, `runs`, `block`, `rm` (ask in the chat to compose one)
+paragon newsroom                          # the Newsroom board (widgets that follow news and posts; ask in the chat to add one)
+paragon notebook                          # your notebook; `idea "..."`, `problem "..."`, `done <id>`, `-q words`
 ```
 
 CLI commands: `/as <persona>`, `/auto`, `/tier auto|fast|strong`, `/project <path>` (or `--project`),
@@ -126,24 +160,25 @@ While a task runs, what you type is added to its prompt (see Talking to a runnin
 progress, which is answered on the side. `/queue <text>` holds a message for after, `/btw <question>` asks, `/stop`
 stops, `/steer <text>` always adds.
 
-## The `jevh` command
+## The `paragon` command
 
 | Command | Does |
 |---|---|
-| `jevh` | chat in the terminal (`jevh --help` for its options) |
-| `jevh dashboard` | the dashboard in your browser |
-| `jevh update` | update the harness from GitHub |
-| `jevh home` | where your own things are; `jevh home move` moves them out of the checkout |
-| `jevh failures`, `jevh review` | the failure log, flagged sessions |
-| `jevh notebook` | your notebook of ideas and problems |
-| `jevh newsroom` | the Newsroom board from a terminal: `kinds`, `add`, `refresh`, `notes`, `rm` (see [docs/newsroom.md](docs/newsroom.md)) |
-| `jevh cron` | cron jobs from a terminal: `add`, `run`, `runs`, `pause`, `resume`, `rm` (see [docs/architecture/23-cron.md](docs/architecture/23-cron.md)) |
-| `jevh context` | the context window each model is loaded with, and where the harness will condense its steps |
-| `jevh app` | the desktop app: the dashboard in a window, a tray icon, and while it is minimized a floating orb you click to chat; on another computer, it also lets the assistant use it (see [docs/devices.md](docs/devices.md)) |
-| `jevh users` | accounts that sign in to the dashboard from other devices: `add`, `list`, `password`, `remove` |
-| `jevh device` | let a hub's assistant use this computer: `pair <hub> <code>`, `run`, `status`, `pause`, `resume`, `activity`, `forget` |
+| `paragon` | chat in the terminal (`paragon --help` for its options) |
+| `paragon dashboard` | the dashboard in your browser |
+| `paragon update` | update the harness from GitHub |
+| `paragon home` | where your own things are; `paragon home move` moves them out of the checkout |
+| `paragon failures`, `paragon review` | the failure log, flagged sessions |
+| `paragon notebook` | your notebook of ideas and problems |
+| `paragon newsroom` | the Newsroom board from a terminal: `kinds`, `add`, `refresh`, `notes`, `rm` (see [docs/newsroom.md](docs/newsroom.md)) |
+| `paragon calendar` | calendar tasks from a terminal: `add`, `run`, `runs`, `done`, `pause`, `resume`, `rm` (see [docs/architecture/23-calendar.md](docs/architecture/23-calendar.md)) |
+| `paragon blueprint` | blueprints from a terminal: `show`, `run`, `runs`, `block`, `rm`; the assistant composes and edits them from the chat too (see [docs/architecture/26-blueprint.md](docs/architecture/26-blueprint.md)) |
+| `paragon context` | the context window each model is loaded with, and where the harness will condense its steps |
+| `paragon app` | the desktop app: the dashboard in a window, a tray icon, and while it is minimized a floating orb you click to chat; on another computer, it also lets the assistant use it (see [docs/devices.md](docs/devices.md)) |
+| `paragon users` | accounts that sign in to the dashboard from other devices: `add`, `list`, `password`, `remove` |
+| `paragon device` | let a hub's assistant use this computer: `pair <hub> <code>`, `run`, `status`, `pause`, `resume`, `activity`, `forget` |
 
-`pip install -e .` inside the venv puts `jevh` on the PATH while that venv is active. To have it in every
+`pip install -e .` inside the venv puts `paragon` on the PATH while that venv is active. To have it in every
 terminal with no venv to activate, install it once with [pipx](https://pipx.pypa.io)
 (`brew install pipx` on a Mac, `py -m pip install --user pipx` on Windows, then `pipx ensurepath` and open a new terminal):
 
@@ -152,23 +187,23 @@ pipx install -e ".[web,browser]"       # from the repo folder; -e keeps it point
 pipx run --spec playwright playwright install chromium   # the browser tool's Chromium, if not installed yet
 ```
 
-Because it's editable, it always runs this folder's code: `jevh update` (or a `git pull`) updates the
+Because it's editable, it always runs this folder's code: `paragon update` (or a `git pull`) updates the
 global command too, and memory, logs and `config.local.yaml` stay in this folder whichever folder you start
 it from. Every command also still works as `python -m jevh.cli`, `python -m jevh.web` and so on.
 
 ## Updating
 
 ```bash
-jevh update            # or /update in the chat, or the Harness version card in the dashboard's Settings, Updates
-jevh update --check    # only list what's new on GitHub
-jevh update --test     # also run the test suite on the new version; undo the update if it fails
-jevh update --undo     # back to the version before the last update (/update undo, or "Undo update")
-jevh update --set-channel main     # every change as it lands, instead of stable (default: stable)
-jevh update --snapshots            # data snapshots taken before updates; --restore-data <name> puts one back
+paragon update            # or /update in the chat, or the Harness version card in the dashboard's Settings, Updates
+paragon update --check    # only list what's new on GitHub
+paragon update --test     # also run the test suite on the new version; undo the update if it fails
+paragon update --undo     # back to the version before the last update (/update undo, or "Undo update")
+paragon update --set-channel main     # every change as it lands, instead of stable (default: stable)
+paragon update --snapshots            # data snapshots taken before updates; --restore-data <name> puts one back
 ```
 
 **Channels.** Every push to `main` runs the tests on GitHub (`.github/workflows/stable.yml`); when
-they pass, the `stable` branch moves to that commit. `jevh update` follows `stable` by default, so a
+they pass, the `stable` branch moves to that commit. `paragon update` follows `stable` by default, so a
 commit that breaks the tests never reaches you. `--set-channel main` (or the channel menu in the
 dashboard) follows `main` instead; `--channel main` does it for one update.
 
@@ -193,12 +228,12 @@ An update either works or leaves everything as it was:
   the CLI starts and in the dashboard's Settings, Status) instead of stopping the harness.
 
 The fewer of your own things live in the checkout, the less an update has to work around: see
-[Your things, outside the checkout](docs/your-data.md) (`jevh home move` does the moving).
+[Your things, outside the checkout](docs/your-data.md) (`paragon home move` does the moving).
 
 Copies stay in git as `refs/jevh/pre-update` (the old version) and `refs/jevh/pre-update-edits` (your
 edits, `git stash apply refs/jevh/pre-update-edits`). Local commits that aren't on GitHub stop the update
 (`git pull` merges them). Restart the CLI or dashboard afterwards to load the new code: in the dashboard, **Restart now**
-in Settings, Updates does it (also after a `jevh update` or `git pull` made in a terminal). The dashboard won't update or
+in Settings, Updates does it (also after a `paragon update` or `git pull` made in a terminal). The dashboard won't update or
 restart during a turn.
 
 ## Adding things
@@ -289,8 +324,8 @@ Lessons from getting there (all handled in code now):
 ## Dashboard
 
 ```bash
-jevh dashboard                     # http://127.0.0.1:8740/ opens in your browser
-jevh dashboard --no-browser --port 8740 --model lmstudio:ornith-1.5-35b-a3b
+paragon dashboard                     # http://127.0.0.1:8740/ opens in your browser
+paragon dashboard --no-browser --port 8740 --model lmstudio:ornith-1.5-35b-a3b
 ```
 
 The chat is the whole screen. Everything else is one click away on the left rail. The **panels** (Inspector to
@@ -341,17 +376,23 @@ message shows in the turn with what became of it. On a phone the same box and th
 - It refuses POSTs from other origins, which blocks CSRF from websites you visit.
 - It serves files only from the workspace. HTML artifacts get a CSP sandbox, so a generated page can't reach the dashboard.
 
-**Your other computers, and signing in:** a computer that runs `jevh app` (or `jevh device run`) and is paired in the
+**Your other computers, and signing in:** a computer that runs `paragon app` (or `paragon device run`) and is paired in the
 **Devices** section of Settings becomes one the assistant can use: its files, a shell, its screen, its browser and its apps ("what's in
 the Downloads folder on my laptop?"). Making an account there replaces the per-launch link below with a sign-in that lasts.
 Verified live across two computers, the desktop tool on the other one included (the app's window not yet); see [docs/devices.md](docs/devices.md).
 
 **From your phone (Tailscale):** the dashboard stays bound to 127.0.0.1; `tailscale serve` is the way in, and it is
 tailnet-only (never `funnel`). Run `tailscale serve --bg --https=10000 http://127.0.0.1:8740`, then
-`jevh dashboard --no-browser --allow-host <this-machine>.<tailnet>.ts.net:10000`. It prints a link ending
+`paragon dashboard --no-browser --allow-host <this-machine>.<tailnet>.ts.net:10000`. It prints a link ending
 `?key=...`; open it once on the phone, which keeps a cookie. The page carries the API token, so the key is what
 stops other devices on your tailnet from fetching it. The key is new each launch, so keep the link private; opening a
 new launch's link replaces the cookie the phone kept from the last one.
+
+When a request depends on where you are ("how far am I from the airport"), the assistant can ask (`ask_location`): the chat
+shows **Share my location** and **Not now**, and you can type a place instead. Your phone's position is sent once, only when
+you tap Share, and it goes to that task's worker. It stays out of the live event stream, and the worker is told not to
+`remember()` it, but like the rest of a turn's work it can end up in that session's files and notes on this computer. Browsers
+give a position only on an https link, which the Tailscale link is; on a plain http link the assistant is told it isn't available.
 
 ### Session review
 
@@ -363,7 +404,7 @@ task's work log, and the failures already logged. It lists the problems it found
 each bears on, the evidence) and says **failure** or **not a failure**; you can overrule it either way. A
 failure verdict is written to the failure log as `review_failure` (source `review`), so `jevh.refine` can
 work on it; overruling it with "not a failure" marks that row ignored. Flags and notes live in
-`workspace/reviews.db`; `jevh review` does the same from a terminal, for any session
+`workspace/reviews.db`; `paragon review` does the same from a terminal, for any session
 (`sessions` lists them).
 
 ### Newsroom
@@ -395,7 +436,7 @@ works), and press Ctrl+Enter. Entries can be marked done (a problem: solved), pi
 deleted, filtered by kind and searched. An entry remembers the session it was written in; for a problem
 that was really a session going wrong, **Flag session** sends it to the Review tab with the entry as the
 note. In the CLI: `/idea`, `/problem` and `/jot` write an entry, and `/notebook [ideas|problems|notes|done|all|words]`
-lists them (`/notebook done|reopen|pin|unpin|rm|show <id>`); `jevh notebook` does the same from a terminal.
+lists them (`/notebook done|reopen|pin|unpin|rm|show <id>`); `paragon notebook` does the same from a terminal.
 The notebook is only for you, so nothing in it reaches a worker or Jev. It lives in `workspace/notebook.db`.
 
 ## Fast tier: Jev picks the model per task
@@ -482,10 +523,28 @@ listed by a bare file name; `final()` now resolves those.)
 
 ## Long tasks
 
+**`/goal <request>`** runs a long task the S.W.T.E.I.M. way, Start With The End In Mind (`jevh/goal.py`). Before
+building anything, the worker writes GOAL.md: the finished product as behaviour someone can check ("the user does X -> Y",
+"if Z -> W"), asks about what is unclear in one `ask_user()` call, then works backwards from the end ("for this to happen,
+what has to be true first?") to an ordered checklist whose first step is a rough version of the whole deliverable, saved
+where it was asked for, and builds and tests in that order, keeping the best version saved. The lead worker gets
+`goal.max_steps` (600) steps. The request without `/goal` is what routing, memory and the final() gate see. Sent while
+another task runs, `/goal ...` is queued as its own turn.
+
+Live (2026-10-26/27, Qwen3.8-Flash-Next on Strata, `evals/bench/goal_swteim.py`, 46 runs): on code tasks every `/goal`
+run passed 99-100% of the hidden tests against 94% for the plain request, the gap being a CLI app whose request left out
+7 things the user cared about (one batched question: 16-17/17; the plain request asked nothing: 13/17), at about the
+plain request's speed. On picture tasks (redraw a picture as SVG, rebuild a rendered 3D scene in WebGL) the mean score
+went from 0.25 (plain; delivered 3 of 8 runs) to 0.62 (delivered 8 of 8). The wording is `goal.method: v2`; v1, the first
+one, described the end "in fine detail" and spent its picture runs measuring pixels until the time ran out (0.28,
+delivered 2 of 7) and took 2-5x the plain request's time on code tasks. Harness reminders when GOAL.md or the deliverable is
+still missing (`goal.remind`) are off by default: they got GOAL.md written early but did no better overall (0.64).
+
 Workers used to stop after 10-24 steps, with 120s per code block and a conversation that only
 grew. Now:
-- **Bigger budgets:** 20-60 steps per persona (dev 60, designer 40), and 30 minutes per code
-  block (Stop ends one sooner). Long commands run as background jobs:
+- **Bigger budgets:** each persona's own `max_steps` (`max_steps:` in its persona YAML file;
+  this machine: 300 for all five, and 600 on a `/goal` turn through `goal.max_steps`), and 30
+  minutes per code block (Stop ends one sooner). Long commands run as background jobs:
   `j = start_job("npm run build")`, `job_status(j)`, `job_wait(j)`. They end with the REPL.
 - **Compaction:** past 80% of the model's context window (`context.compact_at`, 60% until 2026-10-18; the reply's
   room is kept, so 57,024 of the 76,032 Qwen has on llama-server; `limits.compact_tokens`, 60k, where the window is
@@ -527,7 +586,7 @@ accepting. Compaction didn't fire in that run (about 5k tokens per step even wit
 The harness asks LM Studio what context length each model is loaded with (the value set in LM Studio's load settings,
 not the model's maximum) before every step, and condenses older steps once the prompt passes `context.compact_at` (80%)
 of it, keeping room for the reply (a quarter of the window for a model that thinks without limit). It used to be one number for every model, `limits.compact_tokens`. Change the context in
-LM Studio and the harness follows from the next step. `jevh context` shows what it sees:
+LM Studio and the harness follows from the next step. `paragon context` shows what it sees:
 
 ```
   qwen3.8-27b                        loaded with   100,096   supports   262,144   parallel 2
@@ -551,6 +610,34 @@ context:
 A model LM Studio has not loaded yet has no window until it does (`limits.compact_tokens` meanwhile). A window under
 16k is flagged in the dashboard and the terminal. Only LM Studio is asked; vLLM, llama.cpp and hosted models take
 `context_length`. Details, what was checked and what was not: [docs/architecture/17-context-length.md](docs/architecture/17-context-length.md).
+
+### Servers the harness starts itself
+
+A provider with an `engine:` block names the command that serves it. When a call finds the server down, the harness
+starts it, waits until `/health` answers, and leaves it running (a dashboard restart keeps a warm model). Two workers
+that find it down at once start it once. `paragon engine status | start | stop | restart [provider]`.
+
+```yaml
+providers:
+  deepseek:
+    type: openai
+    base_url: http://127.0.0.1:8085/v1
+    native_tools: true
+    engine:
+      command: [C:/llama-bin/b12521/bin/llama-server.exe, -m, C:/models/...-00001-of-00006.gguf, -fit, "on", ...]
+      ready_timeout: 900          # seconds a start may take
+      model: deepseek-v4.1-flash-coder      # offered on the Settings page while it is stopped
+      swaps_with: [strata]                  # starting it stops these first (they hold the same GPUs)
+```
+
+**Swapping models from the dashboard:** give each big local model an `engine:` block that names the other in
+`swaps_with`. Settings > Model lists them even while they are stopped ("not loaded (loads on Save)"). Saving loads the
+chosen one at once and unloads the other, and the page says which is loaded.
+
+Options (`cwd`, `env`, `log`, `health`, `ready_field` for a /health that answers before the model is in, `launcher`
+for a command that hands the server off and exits, `stop_command` for a launcher that owns its process, `stop_first`
+for a server it must wait for but never stop) are documented in `jevh/engine.py`. Running DeepSeek V4.1 Flash this way:
+[docs/deepseek-v4.1-flash.md](docs/deepseek-v4.1-flash.md).
 
 ## Usage tracking
 
@@ -723,8 +810,8 @@ missed pick costs one `help(name)`, not the capability. The Inspector shows the 
   model also filled and submitted the whole demoqa form and BlazeDemo's passenger details. Both miss
   play2048 (a canvas game) and Booking.com (its search button didn't take the chosen dates); every miss
   was reported as one, with where it stopped.
-- **devices**: the user's other computers, paired in the dashboard (Settings, Devices) and connected to it (`jevh app` or
-  `jevh device run` on each; guide: [docs/devices.md](docs/devices.md), architecture:
+- **devices**: the user's other computers, paired in the dashboard (Settings, Devices) and connected to it (`paragon app` or
+  `paragon device run` on each; guide: [docs/devices.md](docs/devices.md), architecture:
   [docs/architecture/22-devices.md](docs/architecture/22-devices.md)). `pc = devices.get("laptop")`, then `pc.files.*`
   (list, find, read, write, move, copy, delete to the device's trash, `fetch` here, `send` there), `pc.sh(cmd)`,
   `pc.screenshot()`, and `pc.browser.*` / `pc.desktop.*`: the browser and desktop tools running on that computer, with
@@ -909,6 +996,29 @@ skills learned before) or the CLI (`/personas`, `/persona approve|activate|delet
 Deleting a draft gives its skills back to the personas that were offered them. `persona_creation.enabled:
 false` turns it all off.
 
+## Tiers: what Jev reads first
+
+So that the number of skills and personas does not slow every turn (`jevh/tiers.py`, design in
+`docs/architecture/24-tiers.md`). Run `paragon assign` once (`--dry-run` first to see it): Jev gives each skill a home persona, and a
+persona is drafted for a skill that fits none. A persona then reads only its own skills that are in use. A skill or persona not used
+for a while (`tiers.skill_idle_days`, `persona_idle_days`) moves back a tier and comes forward when it is used again. Jev reads the
+second tier only where an entry shares a word with the request, and those entries compete in the same Choice as the first tier. Nothing
+is deleted, and a persona is never shown anything `skills_allowed` did not already allow. `/tiers` shows what each persona reads first.
+Measured live on Laya v6: on 40 real requests the skill step went from 3.6 calls to 1.5 and 37 got the same pick, and 35 personas with
+420 skills took 3 calls instead of 33. A moved-back persona is reached somewhat less often (5/8 against 7/8 held-out).
+
+## Training data: real decisions for the next small Jev
+
+Off by default, and nothing leaves your computer (`jevh/training.py`, design in `docs/architecture/25-training.md`). With
+`training.enabled` on, each decision is kept with who answered it and how the turn went. When the computer is idle, the strong model
+answers what the small one decided, and `paragon training export out.jsonl` writes the result in the shape the training code reads.
+It keeps your requests word for word: keys and passwords are masked when written, and personal details when exported, but patterns
+can't find every name, so treat an export as private.
+
+Measured live on Laya v6 and Strata: answers differed in 0 of 316 runs with it on, a write takes about 0.2 ms, and a judgement about 2 s.
+The strong model fixed 11 skill picks and taught none wrong, but on routing it fixed 4 and would have taught 3 wrong, so each label
+keeps its source. **Unverified:** no checkpoint has been trained on this data, so it isn't known yet whether it makes a better Jev.
+
 **Live bench** (`python evals/bench/persona_creation.py`, 2026-10-02, semif Jev, Qwen 3.8 27B writing, 3 reps
 per case; last summary in `evals/bench/persona_creation_last_summary.txt`). The first run found that persona creation did
 not work end to end: the "no assistant fits" trigger never fired (it was only asked when routing was unsure, and
@@ -968,7 +1078,7 @@ gone. Rows have a triage `status` (open / reviewed / fixed / ignored) and a note
 
 Where you see them: new failures show in the CLI and the dashboard's activity feed as they happen;
 `/failures [n|kind]` in the CLI; `GET /api/failures` and `POST /api/failures/status` on the dashboard
-server; and `jevh failures` (list, `--kind`, `export out.jsonl`, `status <id> fixed "note"`, and
+server; and `paragon failures` (list, `--kind`, `export out.jsonl`, `status <id> fixed "note"`, and
 `add <kind> "<summary>" --workdir <task folder>` for a failure no detector caught: it reads the request,
 persona, work log and answer from the task's checkpoint).
 

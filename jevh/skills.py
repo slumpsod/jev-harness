@@ -73,8 +73,8 @@ def load_roster(roots: Iterable[Path], lessons: Path | Iterable[Path] | None = N
         if not root.exists():
             continue
         for path in sorted(root.rglob("SKILL.md")):
-            if any(part.startswith(".") for part in path.relative_to(root).parts):
-                continue  # .archive/ and other hidden dirs
+            if any(part.startswith((".", "_")) for part in path.relative_to(root).parts):
+                continue  # .archive/, and _merged/ + _lessons/: runtime folders the roster must not read
             skill = parse_skill(path, problems)
             if skill and skill.name not in roster:  # first root wins on name clashes
                 roster[skill.name] = skill

@@ -104,6 +104,21 @@ prompts are bigger (2.8M input tokens vs 2.0M), but most of each is the conversa
 of 34 follow-ups kept the system prompt; the other 2 were the persona change) and the server reuses. One slower turn:
 the Sonos replay's last request in one run (170 s median vs 71 s). Results: `evals/bench/session_context_summary.txt`.
 
+**`/goal <request>`** (`jevh/goal.py`; live results in its docstring and `evals/bench/goal_swteim.py`): `Harness.turn` strips the
+command and marks the turn (`_swteim`). Everything that reads the request (routing, memory, `turns_seen`, the final()
+gate) sees it without the command. Only the root task changes in `run_task`: its persona copy gets `goal.max_steps` (600)
+steps, and `Worker.method` (the S.W.T.E.I.M. text: describe the finished product as checkable behaviour in GOAL.md, ask
+about what is unclear in one `ask_user()`, work backwards to an ordered checklist whose first step is a rough version of
+the whole deliverable, build and test each step keeping the best version saved, check every behaviour before final();
+`goal.method` v2, the default, or v1 without the rough-version and keep-it-saved parts) takes the place of
+`FIRST_STEP_NUDGE` in the task message. It goes in the message, not the
+system prompt, so compaction keeps it with the task text and a continued conversation keeps its cached system prompt.
+Hand-offs keep their own limit and nudge. Sent while a task runs, `/goal ...` is queued with its command (`interject.parse`).
+With `goal.remind`, `Worker.goal_watch` (`goal.Watch`) adds a note to a step's output when there is still no GOAL.md after
+`goal_by` steps, or nothing at the deliverable's path `deliver_by` steps after GOAL.md (the deliverable: a path the
+request names that did not exist at the start, else a GOAL.md line saying "deliverable"); each at most 3 times, 6 apart.
+Off by default (see `jevh/goal.py`).
+
 ## Task setup: what `run_task` builds
 
 ```mermaid
@@ -141,12 +156,14 @@ Assembled in this order. Only the parts Jev picked are included:
 3. `## How you work` (`HOW_YOU_WORK`, `worker.py:334`): the REPL guide. Two wordings: native tool
    calls (`NATIVE_ACT`) or fenced ```` ```python ```` blocks (`TEXT_ACT`).
 4. `REQUEST_GUIDE` + the roster of `requestable` personas, when there are any.
-5. `## Tools in your REPL`: only the guides Jev picked (`tools/__init__.py` `TOOLS[name].guide`),
+5. `## Tools in your REPL`: every tool's guide (`limits.tool_gate: 0`, the default since 2026-11-17), or with
+   `tool_gate: 1` only the guides Jev picked (`tools/__init__.py` `TOOLS[name].guide`),
    with live notes (nango: which accounts are connected). The rest of the persona's tools are named
    in one line: "Also importable…".
 6. `## MCP tools`: signatures of the MCP tools Jev picked.
-7. Jev's collaborator suggestion line.
-8. `## Skill: name`: the picked skill's body. Past 6,000 chars only the head goes in, and the full
+7. Jev's collaborator suggestion line (only with `limits.collab_suggest: 1`; off since 2026-11-17).
+8. `mcp_find()` pointer for the MCP servers the persona may use; with no Jev, the list of skills it may read.
+9. `## Skill: name`: the picked skill's body. Past 6,000 chars only the head goes in, and the full
    text sits in `ctx['skills'][name]`. Learned drafts are marked as unreviewed.
 
 ### What reaches the worker, and how

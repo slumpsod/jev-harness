@@ -21,7 +21,7 @@ from .generate import parse_json
 CATEGORIES = ("harness_caused", "harness_preventable", "model_only", "not_a_failure")
 KEEP = ("harness_caused", "harness_preventable")
 
-PROMPT = """You are triaging a failure logged by an AI assistant harness (jev-harness: a worker model acts \
+PROMPT = """You are triaging a failure logged by an AI assistant harness (Paragon: a worker model acts \
 in a Python REPL with tools; the harness routes the task, hands the worker helpers like save_artifact() and \
 final(), checks the answer with a final() gate before it goes out, and logs failures). Decide what caused \
 this one, so that only failures the harness can do something about are worked on.

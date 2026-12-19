@@ -606,6 +606,7 @@ def test_the_runner_starts_with_the_app_and_looks_by_itself(cfg, feed, monkeypat
 
 def test_asking_in_the_chat_puts_a_widget_on_the_board(cfg, feed, monkeypatch):
     """A request goes through Jev's tool pick to the worker, whose code calls newsroom.add; the board has the widget."""
+    cfg.limits["tool_gate"] = 1   # (what Jev reads when it picks the guides)
     monkeypatch.setenv("JEVH_NEWSROOM_ALLOW_LOCAL", "1")
     feed.set(A, B)
     seen = {}
@@ -629,7 +630,7 @@ def test_asking_in_the_chat_puts_a_widget_on_the_board(cfg, feed, monkeypatch):
     assert w["title"] == "Wire" and w["alert"]["keywords"] == ["earnings", "guidance"] and len(room.items(w["id"])) == 2
 
 
-# ---------------------------------------------------------------- jevh newsroom
+# ---------------------------------------------------------------- paragon newsroom
 
 def test_the_command_line_adds_looks_lists_and_removes(cfg, feed, monkeypatch, capsys):
     from jevh import cli

@@ -144,19 +144,21 @@ def test_max_wait_stops_a_busy_model_starving_others():
 
 
 def test_an_idle_gate_asks_again_what_another_process_loaded():
+    # Idle time is moved by hand (last_used set back) rather than slept: a 50 ms window and real sleeps failed
+    # under a loaded full-suite run on Windows, where the "still within" step itself took longer than the window.
     lm = FakeLMStudio(loaded=["qwen3.8-27b"])
-    lm.recheck = 0.05
+    lm.recheck = 10.0
     with lm.use("qwen3.8-27b@q6_k"):
         pass
     lm.state = {"ornith": "ornith"}   # another process swapped (live: refine's test runs)
     with lm.use("qwen3.8-27b@q6_k"):   # still within recheck: trusts its belief
         pass
     assert lm.log == []
-    time.sleep(0.06)
+    lm.last_used -= 11                 # idle for longer than recheck
     with lm.use("qwen3.8-27b@q6_k"):
         pass
     assert lm.log == ["unload ornith", "load qwen3.8-27b"]
-    time.sleep(0.06)
+    lm.last_used -= 11
     with lm.use("qwen3.8-27b@q6_k"):   # asked again, and it's there: nothing to do
         pass
     assert lm.log == ["unload ornith", "load qwen3.8-27b"]

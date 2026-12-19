@@ -6,7 +6,7 @@ exits. So `schedule()` starts a small helper (`python -m jevh.restart`), detache
 server's process to exit (ending it after WAIT_EXIT if it hangs) and for its port to free up, then runs the same command
 line again in the same folder with the same environment, and exits.
 
-Where the new process's output goes: a server started from a console (`jevh dashboard` in a terminal) opens again in a
+Where the new process's output goes: a server started from a console (`paragon dashboard` in a terminal) opens again in a
 new console window on Windows; any other (the app, a hidden dashboard, anything on Linux or macOS) runs in the background
 with its output in `output()` beside the log the caller names (the dashboard's: workspace/restart.log says what each restart
 did, workspace/restart-output.log has what the harness started by the last one printed).

@@ -1,0 +1,877 @@
+"""Blueprints: the graph is checked before it is saved (ids, wires, blocks that exist, no loop back on itself, even
+through blocks), a run is a team at work in one session (each node a turn, pinned to its assistant, seeing what the
+nodes wired into it produced), blocks run in the team's session, the queue runs one blueprint at a time and can be
+stopped, the dashboard's API saves, runs, stops and removes, and the command line lists and runs. All offline."""
+import threading
+from pathlib import Path
+import time
+
+import pytest
+
+from jevh import blueprint
+from jevh.blueprint import Blueprints, BlueprintError, Runner, order, run_blueprint
+from jevh.jev import Jev
+from jevh.orchestrator import Harness
+
+from conftest import FakeSystemOne, ScriptedLLM, noul_ans, py
+from test_web import auth, make_client
+
+
+TEAM = [
+    {"id": "r", "kind": "agent", "persona": "daily_assistant", "title": "Research", "desc": "look it up", "x": 0, "y": 0},
+    {"id": "d", "kind": "agent", "persona": "high_end_dev", "title": "Build", "desc": "build it", "x": 220, "y": 0},
+]
+WIRES = [{"from": "r", "to": "d"}]
+
+
+@pytest.fixture
+def bps(tmp_path):
+    b = Blueprints(tmp_path / "blueprint.db")
+    yield b
+    b.close()
+
+
+# ---------------------------------------------------------------- the graph
+
+def test_a_team_is_saved_with_its_wires(bps):
+    b = bps.save("Ship it", TEAM, WIRES, description="a demo team")
+    assert b["id"] and b["name"] == "Ship it" and b["is_block"] is False
+    assert [n["id"] for n in b["nodes"]] == ["r", "d"] and b["edges"] == WIRES
+    assert order(b["nodes"], b["edges"]) == ["r", "d"]
+
+
+def test_a_graph_that_loops_back_on_itself_is_refused(bps):
+    with pytest.raises(BlueprintError, match="loops back"):
+        bps.save("Loop", [{"id": "a"}, {"id": "b"}], [{"from": "a", "to": "b"}, {"from": "b", "to": "a"}])
+    # ...and a wire into a node that is not there, or into itself
+    with pytest.raises(BlueprintError, match="not on the canvas"):
+        bps.save("Dangling", TEAM, [{"from": "r", "to": "zz"}])
+    with pytest.raises(BlueprintError, match="itself"):
+        bps.save("Self", TEAM, [{"from": "r", "to": "r"}])
+
+
+def test_a_block_must_exist_and_may_not_end_up_inside_itself(bps):
+    with pytest.raises(BlueprintError, match="not saved"):
+        bps.save("Bad block", [{"id": "a", "kind": "block", "block": 99}])
+    a = bps.save("A", [{"id": "x", "kind": "agent"}], [])
+    b = bps.save("B", [{"id": "y", "kind": "agent"}, {"id": "s", "kind": "block", "block": a["id"]}], [])
+    with pytest.raises(BlueprintError, match="inside itself"):
+        bps.save("A again", [{"id": "x", "kind": "agent"}, {"id": "s", "kind": "block", "block": b["id"]}], [], bid=a["id"])
+    with pytest.raises(BlueprintError, match="this very blueprint"):
+        bps.save("Self block", [{"id": "s", "kind": "block", "block": a["id"]}], [], bid=a["id"])
+    # a blueprint in use as a block is not deleted from under it
+    with pytest.raises(BlueprintError, match="uses it as a block"):
+        bps.delete(a["id"])
+
+
+def test_saving_needs_a_name_and_a_node(bps):
+    with pytest.raises(BlueprintError, match="name"):
+        bps.save("   ", TEAM, WIRES)
+    with pytest.raises(BlueprintError, match="at least one node"):
+        bps.save("Empty", [])
+    with pytest.raises(BlueprintError, match="own id"):
+        bps.save("Dupes", [{"id": "a"}, {"id": "a"}])
+
+
+def test_changing_and_removing(bps):
+    b = bps.save("Ship it", TEAM, WIRES)
+    b2 = bps.save("Ship it v2", TEAM[:1], [], bid=b["id"], is_block=True)
+    assert b2["name"] == "Ship it v2" and b2["is_block"] and b2["nodes"][0]["id"] == "r"
+    bps.rename(b["id"], "Ship it v3", is_block=False)
+    assert bps.get(b["id"])["name"] == "Ship it v3"
+    assert bps.delete(b["id"]) and bps.get(b["id"]) is None
+    assert not bps.delete(b["id"])
+    with pytest.raises(BlueprintError, match="no blueprint"):
+        bps.need(b["id"])
+
+
+def test_the_revision_goes_up_on_every_change(bps):
+    rev0 = bps.rev()
+    b = bps.save("x", TEAM, WIRES)
+    assert bps.rev() > rev0
+    rev1 = bps.rev()
+    bps.save("x", TEAM, WIRES, bid=b["id"])
+    assert bps.rev() > rev1
+
+
+# ---------------------------------------------------------------- running a team
+
+class FakeResult:
+    def __init__(self, answer):
+        self.answer, self.tasks, self.cancelled = answer, [], False
+
+
+class FakeHarness:
+    """Stands in for a Harness: records every turn (prompt, persona) and answers as told."""
+    session = "fake-session"
+
+    def __init__(self, answers=None):
+        self.turns, self.closes = [], 0
+        self.answers = answers or []
+
+    def turn(self, prompt, force=None):
+        self.turns.append((prompt, force))
+        return FakeResult(self.answers.pop(0) if self.answers else f"answer by {force or 'routed'}")
+
+    def cancel(self):
+        pass
+
+    def close(self):
+        self.closes += 1
+
+
+def test_a_team_runs_in_order_each_seeing_what_the_nodes_wired_into_it_produced(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    h = FakeHarness(["research done", "build done"])
+    out = run_blueprint(b, "ship the page", bps.get, lambda oe: h, threading.Event(), 60)
+    assert out["status"] == "ok" and out["session"] == "fake-session"
+    assert [s["status"] for s in out["nodes"] if s["id"] != "__check__"] == ["ok", "ok"]
+    assert [f for _, f in h.turns][:2] == ["daily_assistant", "high_end_dev"]   # each node pinned to its assistant (then the check)
+    assert "ship the page" in h.turns[0][0] and "look it up" in h.turns[0][0]
+    assert "research done" in h.turns[1][0]                                   # Build sees what Research produced
+    assert out["answer"].startswith("[Build]")
+    assert h.closes == 1                                                       # the run's harness is closed after the run
+
+
+def test_a_node_without_an_assistant_is_routed_by_jev(bps):
+    b = bps.save("Routed", [{"id": "a", "kind": "agent", "persona": None, "title": "Any"}], [])
+    h = FakeHarness()
+    out = run_blueprint(b, "do it", bps.get, lambda oe: h, threading.Event(), 60)
+    assert out["status"] == "ok" and h.turns[0][1] is None
+
+
+def test_a_block_runs_in_the_teams_session_and_hands_its_answer_on(bps):
+    block = bps.save("Research block", [{"id": "s", "kind": "agent", "persona": "daily_assistant", "title": "Scout"}], [],
+                     is_block=True)
+    team = bps.save("Big", [{"id": "b1", "kind": "block", "title": "Research", "block": block["id"]},
+                            {"id": "f", "kind": "agent", "persona": "high_end_dev", "title": "Final"}],
+                    [{"from": "b1", "to": "f"}])
+    h = FakeHarness(["scouted", "finalized"])
+    out = run_blueprint(team, "do research", bps.get, lambda oe: h, threading.Event(), 60)
+    assert out["status"] == "ok"
+    assert [s["status"] for s in out["nodes"] if s["id"] != "__check__"] == ["ok", "ok"]
+    assert out["nodes"][0]["nodes"][0]["answer"] == "scouted"      # the block's own node log rides along
+    assert "scouted" in h.turns[1][0]                               # Final sees the block's answer
+    assert h.closes == 1                                            # the team's session is closed once, by the run that made it
+
+
+def test_a_failed_node_stops_the_team_and_says_why(bps):
+    class Boom(FakeHarness):
+        def turn(self, prompt, force=None):
+            self.turns.append((prompt, force))
+            if force == "high_end_dev":
+                raise RuntimeError("model down")
+            return FakeResult("ok so far")
+    b = bps.save("Ship", TEAM, WIRES)
+    h = Boom()
+    out = run_blueprint(b, "ship", bps.get, lambda oe: h, threading.Event(), 60)
+    assert out["status"] == "error" and "model down" in out["error"]
+    assert [s["status"] for s in out["nodes"]] == ["ok", "error"]
+
+
+def test_a_stopped_run_is_cancelled(bps):
+    cancel = threading.Event()
+    cancel.set()
+    b = bps.save("Ship", TEAM, WIRES)
+    out = run_blueprint(b, "ship", bps.get, lambda oe: FakeHarness(), cancel, 60)
+    assert out["status"] == "cancelled" and all(s["status"] == "cancelled" for s in out["nodes"])
+
+
+def test_a_broken_blueprint_is_an_error_result_not_a_crash(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    def boom(oe):
+        raise RuntimeError("no harness for you")
+    out = run_blueprint(b, "ship", bps.get, boom, threading.Event(), 60)
+    assert out["status"] == "error" and "RuntimeError: no harness" in out["error"]
+
+
+# ---------------------------------------------------------------- the queue
+
+class Doer:
+    def __init__(self, status="ok", wait=None):
+        self.status, self.wait, self.did = status, wait, []
+
+    def __call__(self, bp, request, cancel):
+        self.did.append((bp["id"], request))
+        if self.wait:
+            self.wait.wait(5)
+        return {"status": self.status, "answer": "done", "error": "", "session": "s", "nodes": []}
+
+
+def test_the_queue_runs_one_blueprint_at_a_time(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    gate = threading.Event()
+    doer = Doer(wait=gate)
+    runner = Runner(bps, doer)
+    runner.start()
+    r1 = runner.run_now(b["id"], "first")
+    time.sleep(0.3)
+    r2 = runner.run_now(b["id"], "second")     # (queued behind the first: the run is recorded, not started)
+    running = [r["request"] for r in bps.active(b["id"]) if r["status"] == "running"]
+    assert running == ["first"]   # (only one is running; the second is queued behind it)
+    gate.set()
+    end = time.time() + 10
+    while time.time() < end and bps.active(b["id"]):   # (wait for the team to be done, not for the rows to exist)
+        time.sleep(0.05)
+    runs = bps.runs(b["id"])
+    assert [r["status"] for r in sorted(runs, key=lambda r: r["id"])] == ["ok", "ok"]
+    assert [d[1] for d in doer.did] == ["first", "second"]
+    runner.stop()
+
+
+def test_stop_ends_the_running_one_and_cancels_the_ones_waiting(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    gate = threading.Event()
+    doer = Doer(wait=gate)
+    runner = Runner(bps, doer)
+    runner.start()
+    runner.run_now(b["id"], "first")
+    time.sleep(0.3)
+    runner.run_now(b["id"], "second")
+    assert runner.stop_run(b["id"])
+    gate.set()
+    end = time.time() + 10
+    while time.time() < end and bps.active(b["id"]):
+        time.sleep(0.05)
+    runs = sorted(bps.runs(b["id"]), key=lambda r: r["id"])
+    assert runs[0]["request"] == "first" and runs[1]["request"] == "second"
+    assert runs[1]["status"] == "cancelled" and "before it started" in runs[1]["error"]
+    assert [d[1] for d in doer.did] == ["first"]          # (the waiting one never ran)
+    assert not runner.running()
+    runner.stop()
+
+
+def test_runs_a_dead_dashboard_left_are_reaped_not_running_forever(bps, tmp_path):
+    b = bps.save("Ship", TEAM, WIRES)
+    queued = bps.add_run(b["id"], "left in a queue that died")
+    running = bps.add_run(b["id"], "left mid-run")
+    bps.begin_run(running)
+    old = time.time() - blueprint.STALE_SECONDS - 5
+    bps.db.execute("UPDATE runs SET beat=?, started=?", (old, old))
+    bps.db.commit()
+    live = bps.add_run(b["id"], "another live dashboard's, beaten just now")
+    assert bps.reap()
+    st = {r["request"]: r["status"] for r in bps.runs(b["id"])}
+    assert st == {"left in a queue that died": "interrupted", "left mid-run": "interrupted",
+                  "another live dashboard's, beaten just now": "queued"}
+    # a Runner reaps on start, and beats its own runs so another process does not take them for dead
+    bps.finish_run(live, "ok")
+    runner = Runner(bps, Doer(wait=threading.Event()))
+    runner.start()
+    rid = runner.run_now(b["id"], "mine")["id"]
+    time.sleep(0.3)
+    bps.db.execute("UPDATE runs SET beat=? WHERE id=?", (old, rid))
+    bps.db.commit()
+    runner.bps.beat([rid])
+    assert not bps.reap() and runner.running()
+    runner.stop_run(b["id"])
+    runner.stop()
+
+
+def test_a_store_from_before_heartbeats_gets_the_column(tmp_path):
+    import sqlite3
+    path = tmp_path / "old.db"
+    db = sqlite3.connect(path)
+    db.executescript("CREATE TABLE runs(id INTEGER PRIMARY KEY AUTOINCREMENT, bp_id INTEGER, request TEXT, started REAL, "
+                     "finished REAL, status TEXT, session TEXT DEFAULT '', answer TEXT DEFAULT '', error TEXT DEFAULT '', "
+                     "seconds REAL DEFAULT 0, nodes TEXT DEFAULT '[]');")
+    db.execute("INSERT INTO runs(bp_id, request, started, status) VALUES(1, 'x', ?, 'queued')", (time.time() - 99999,))
+    db.commit()
+    db.close()
+    b = Blueprints(path)
+    assert b.reap()          # (an old queued run, no beat: reaped by its start time)
+    b.close()
+
+
+def test_a_finished_run_keeps_its_seconds_and_a_readable_log_however_long(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    rid = bps.add_run(b["id"], "go")
+    bps.db.execute("UPDATE runs SET started=? WHERE id=?", (time.time() - 42, rid))
+    bps.db.commit()
+    huge = "x" * 300000
+    log = [{"id": "r", "title": "Research", "status": "ok", "answer": huge, "error": "", "seconds": 1.0,
+            "nodes": [{"id": "s", "title": "Sub", "status": "ok", "answer": huge, "error": "", "seconds": 1.0}]}]
+    bps.finish_run(rid, "ok", huge, "", "sess", log)
+    run = bps.runs(b["id"])[0]
+    assert 41 <= run["seconds"] <= 60
+    assert len(run["answer"]) == bps.cfg["answer_cap"]
+    assert run["nodes"] and run["nodes"][0]["title"] == "Research"         # (the JSON was not cut mid-way)
+    assert len(run["nodes"][0]["answer"]) == bps.cfg["answer_cap"] == len(run["nodes"][0]["nodes"][0]["answer"])
+
+
+def test_upstream_answers_share_the_context_fairly_and_a_cut_says_so():
+    node = {"title": "Build", "kind": "agent", "desc": "build it"}
+    short, long1, long2 = "S" * 300, "A" * 9000, "B" * 9000
+    p = blueprint._node_prompt("the request", node, [("Short", short), ("Long1", long1), ("Long2", long2)], 8000)
+    assert short in p                                   # (a short answer comes whole)
+    a, b_ = p.count("A"), p.count("B")
+    assert 3500 <= a <= 3900 and 3500 <= b_ <= 3900      # (the room left, split evenly: not 200 each)
+    assert p.count("cut here") == 2
+    # all of it fits: nothing is cut
+    p = blueprint._node_prompt("r", node, [("One", "a" * 3000), ("Two", "b" * 3000)], 8000)
+    assert "cut here" not in p and p.count("a" * 3000) == 1
+
+
+# ---------------------------------------------------------------- a real harness does the work
+
+def harness_for(cfg, replies):
+    llm = ScriptedLLM(list(replies))   # (one scripted model for the whole team: every persona gets the same replies)
+    return lambda on_event: Harness(cfg, jev=Jev(cfg, FakeSystemOne(lambda k, q, s: noul_ans(0.9) if k in ("needs_high_end_dev", "in_scope", "necessary") else None)),
+                                    llm_factory=lambda p: llm, on_event=on_event)
+
+
+def test_a_run_is_a_session_of_its_own_with_each_worker_a_turn(cfg):
+    bps = Blueprints(cfg.workspace / "blueprint.db")
+    b = bps.save("Ship", TEAM, WIRES)
+    out = run_blueprint(b, "ship the page", bps.get, harness_for(cfg, [py("final('researched')"), py("final('built')")]),
+                       threading.Event(), 60, cfg=bps.cfg)
+    assert out["status"] == "ok" and "built" in out["answer"]
+    assert out["session"] and (cfg.workspace / "sessions" / out["session"]).is_dir()
+    assert len([s for s in out["nodes"] if s["status"] == "ok" and s["id"] != "__check__"]) == 2
+    bps.close()
+
+
+# ---------------------------------------------------------------- the dashboard's API
+
+@pytest.fixture
+def api(cfg):
+    client, app = make_client(cfg, [py("final('Checked the mail.')")] * 8)
+    hub = app.state.hub
+    post = lambda path, body=None: client.post(f"/api/blueprint/{path}", json=body or {}, headers=auth())
+    return client, app, hub, post
+
+
+def test_the_blueprint_api_saves_runs_stops_and_removes(api):
+    client, app, hub, post = api
+    assert client.get("/api/blueprint", headers=auth()).json()["blueprints"] == []
+    r = post("save", {"name": "Ship it", "nodes": TEAM, "edges": WIRES, "description": "demo"})
+    assert r.status_code == 200 and r.json()["blueprint"]["name"] == "Ship it"
+    bid = r.json()["blueprint"]["id"]
+    # a loop is refused with the reason
+    r = post("save", {"name": "Loop", "nodes": [{"id": "a"}, {"id": "b"}], "edges": [{"from": "a", "to": "b"}, {"from": "b", "to": "a"}]})
+    assert r.status_code == 400 and "loops" in r.json()["detail"]
+    # run it and watch the nodes
+    assert post("run", {"id": bid, "request": "ship the page"}).status_code == 200
+    end = time.time() + 30
+    while time.time() < end:
+        runs = client.get("/api/blueprint/runs", params={"id": bid}, headers=auth()).json()["runs"]
+        if runs and runs[0]["status"] not in ("running", "queued"):
+            break
+        time.sleep(0.1)
+    assert runs[0]["status"] == "ok" and runs[0]["session"] and runs[0]["session"] != hub.harness.session
+    assert [s["status"] for s in runs[0]["nodes"] if s["id"] != "__check__"] == ["ok", "ok"]
+    assert (hub.cfg.workspace / "sessions" / runs[0]["session"]).is_dir()
+    # an empty request is refused
+    assert post("run", {"id": bid, "request": "   "}).status_code == 400
+    # save it as a block and use it as one
+    r = post("save", {"id": bid, "name": "Ship it", "nodes": TEAM, "edges": WIRES, "is_block": True})
+    assert r.json()["blueprint"]["is_block"]
+    big = post("save", {"name": "Big", "nodes": [{"id": "s", "kind": "block", "block": bid, "title": "the team"},
+                                                  {"id": "f", "kind": "agent", "persona": "daily_assistant", "title": "Final"}],
+                        "edges": [{"from": "s", "to": "f"}]}).json()["blueprint"]
+    assert post("delete", {"id": bid}).status_code == 400        # (in use as a block)
+    assert post("delete", {"id": big["id"]}).json() == {"ok": True}
+    assert post("delete", {"id": bid}).json() == {"ok": True}
+    assert post("delete", {"id": bid}).status_code == 404
+    # the board's rev lets a page skip work
+    rev = client.get("/api/blueprint", headers=auth()).json()["rev"]
+    assert client.get("/api/blueprint", params={"rev": rev}, headers=auth()).json().get("unchanged") is True
+    # ...and the token is needed
+    assert client.get("/api/blueprint").status_code == 403
+
+
+def test_a_run_does_not_touch_the_chat(api):
+    client, app, hub, post = api
+    bid = post("save", {"name": "Ship", "nodes": TEAM, "edges": WIRES}).json()["blueprint"]["id"]
+    before = len(client.get("/api/state", headers=auth()).json()["turns"])
+    post("run", {"id": bid, "request": "ship"})
+    end = time.time() + 30
+    while time.time() < end:
+        runs = client.get("/api/blueprint/runs", params={"id": bid}, headers=auth()).json()["runs"]
+        if runs and runs[0]["status"] not in ("running", "queued"):
+            break
+        time.sleep(0.1)
+    assert runs[0]["status"] == "ok"
+    assert len(client.get("/api/state", headers=auth()).json()["turns"]) == before   # (the team's session is its own)
+
+
+# ---------------------------------------------------------------- the command line
+
+def test_the_command_line_lists_shows_and_runs(tmp_path, capsys, monkeypatch):
+    from jevh import config as configmod
+    cfg = configmod.load_config(configmod.ROOT / "config.yaml")
+    cfg.workspace = tmp_path / "ws"
+    monkeypatch.setattr(configmod, "load_config", lambda *a, **k: cfg)
+    bps = Blueprints(cfg.workspace / "blueprint.db")
+    bps.save("Ship", TEAM, WIRES)
+    assert blueprint.main(["list"]) == 0
+    assert "Ship" in capsys.readouterr().out
+    assert blueprint.main(["show", "1"]) == 0
+    shown = capsys.readouterr().out
+    assert "Research" in shown and "r -> d" in shown
+    assert blueprint.main(["rm", "1"]) == 0
+    assert "removed" in capsys.readouterr().out
+    assert blueprint.main(["list"]) == 0
+    assert "no blueprints" in capsys.readouterr().out
+    assert blueprint.main(["show", "9"]) == 2      # (no such blueprint: an error, with a reason)
+
+
+# ---------------------------------------------------------------- the check (docs/architecture/26-blueprint.md)
+
+def test_a_check_that_passes_ends_the_run(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    h = FakeHarness(["research done", "build done", "VERDICT: PASS\nall there"])
+    out = run_blueprint(b, "ship the page", bps.get, lambda oe: h, threading.Event(), 60)
+    assert out["status"] == "ok" and out["check"]["verdict"] == "pass" and out["check"]["retries"] == 0
+    assert [s["id"] for s in out["nodes"]] == ["r", "d", "__check__"]
+    check_prompt = h.turns[2][0]
+    assert "ship the page" in check_prompt and "build done" in check_prompt and "look it up" in check_prompt
+    assert "[Check]" not in out["answer"]
+
+
+def test_a_fix_redoes_that_worker_and_the_ones_after_it_then_checks_again(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    h = FakeHarness(["research done", "build v1", "VERDICT: FIX Research\nthe sources are missing",
+                     "research v2", "build v2", "VERDICT: PASS"])
+    out = run_blueprint(b, "ship the page", bps.get, lambda oe: h, threading.Event(), 60)
+    assert [s["id"] for s in out["nodes"]] == ["r", "d", "__check__", "r", "d", "__check__"]
+    redo = h.turns[3][0]
+    assert "the sources are missing" in redo and "research done" in redo   # what the check found, and its last answer
+    assert "research v2" in h.turns[4][0]                                   # Build works again from the new research
+    assert out["check"] == {"verdict": "pass", "node": None, "note": "", "retries": 1}
+    assert out["answer"].startswith("[Build]\nbuild v2")
+
+
+def test_a_fix_that_still_fails_is_said_in_the_answer_after_one_redo(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    h = FakeHarness(["r1", "b1", "VERDICT: FIX Build\nno page", "b2", "VERDICT: FIX Build\nstill no page"])
+    out = run_blueprint(b, "ship the page", bps.get, lambda oe: h, threading.Event(), 60)
+    assert len(h.turns) == 5                                     # (check_retries: 1 - it does not loop)
+    assert out["status"] == "ok" and out["check"]["verdict"] == "fix"
+    assert "[Check] not met (Build, after 1 redo): still no page" in out["answer"]
+
+
+def test_the_check_can_be_turned_off_and_blocks_are_not_checked_on_their_own(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    h = FakeHarness(["r", "d"])
+    out = run_blueprint(b, "x", bps.get, lambda oe: h, threading.Event(), 60, cfg={"check": False})
+    assert len(h.turns) == 2 and "check" not in out
+    inner = bps.save("Inner", [{"id": "s", "kind": "agent", "title": "Scout"}], [])
+    outer = bps.save("Outer", [{"id": "blk", "kind": "block", "block": inner["id"], "title": "B"}], [])
+    h = FakeHarness(["scouted", "VERDICT: PASS"])
+    out = run_blueprint(outer, "x", bps.get, lambda oe: h, threading.Event(), 60)
+    assert len(h.turns) == 2 and [s["id"] for s in out["nodes"]] == ["blk", "__check__"]   # one check, for the whole team
+
+
+def test_workers_share_a_team_folder_and_may_say_they_were_blocked(bps, tmp_path):
+    b = bps.save("Ship", TEAM, WIRES)
+    h = FakeHarness(["BLOCKED: no brand colours given; assumed blue", "built", "VERDICT: PASS"])
+    h.session_dir = tmp_path / "sess"
+    out = run_blueprint(b, "ship the page", bps.get, lambda oe: h, threading.Event(), 60)
+    team = tmp_path / "sess" / "team"
+    assert team.is_dir() and str(team) in h.turns[0][0] and "TEAM.md" in h.turns[0][0]
+    assert "BLOCKED:" in h.turns[0][0]                                       # (the rule is in every worker's prompt)
+    assert out["nodes"][0].get("blocked") is True and out["status"] == "ok"
+    assert "no brand colours" in h.turns[1][0]                               # (the next worker sees what was assumed)
+
+
+def test_the_verdict_names_a_worker_by_title_id_or_a_close_name():
+    nodes = {"r": {"id": "r", "title": "Research", "persona": None}, "d": {"id": "d", "title": "Build", "persona": None}}
+    assert blueprint._verdict("VERDICT: FIX **Build**\nbroken", nodes)[:2] == ("fix", "d")
+    assert blueprint._verdict("verdict: fix r - thin", nodes)[:2] == ("fix", "r")
+    assert blueprint._verdict("VERDICT: FIX Research worker\nthin", nodes)[:2] == ("fix", "r")
+    assert blueprint._verdict("VERDICT: PASS", nodes)[:2] == ("pass", None)
+    assert blueprint._verdict("looks fine to me", nodes)[0] == "unclear"
+
+
+# ---------------------------------------------------------------- run options: skip a failed branch, side by side, lead
+
+class RuleHarness:
+    """A harness that answers by rule: `rule(prompt, persona) -> answer` (raising fails the node). Records its turns,
+    when each started and ended, and which harness did it."""
+    made: list = []
+
+    def __init__(self, rule, name="h0", delay=0.0):
+        self.rule, self.name, self.delay, self.turns, self.closes = rule, name, delay, [], 0
+        self.session = f"sess-{name}"
+        RuleHarness.made.append(self)
+
+    def turn(self, prompt, force=None):
+        t0 = time.time()
+        time.sleep(self.delay)
+        ans = self.rule(prompt, force)
+        self.turns.append((prompt, force, t0, time.time()))
+        return FakeResult(ans)
+
+    def cancel(self):
+        pass
+
+    def close(self):
+        self.closes += 1
+
+
+def factory(rule, delay=0.0):
+    RuleHarness.made = []
+    n = [0]
+
+    def make(on_event):
+        n[0] += 1
+        return RuleHarness(rule, f"h{n[0] - 1}", delay)
+    return make
+
+
+def _who(prompt):
+    m = __import__("re").search(r"Your part in the workflow \(([^)]+)\)", prompt)
+    return m[1] if m else ("check" if "checker" in prompt else "lead" if "You are the lead" in prompt else "?")
+
+
+BRANCHES = [{"id": "a", "kind": "agent", "title": "A", "desc": "part a"},
+            {"id": "a2", "kind": "agent", "title": "A2", "desc": "after a"},
+            {"id": "b", "kind": "agent", "title": "B", "desc": "part b"},
+            {"id": "m", "kind": "agent", "title": "M", "desc": "merge"},
+            {"id": "z", "kind": "agent", "title": "Z", "desc": "after b only"}]
+BWIRES = [{"from": "a", "to": "a2"}, {"from": "a2", "to": "m"}, {"from": "b", "to": "m"}, {"from": "b", "to": "z"}]
+
+
+def test_a_failed_node_skips_only_what_is_downstream_of_it(bps):
+    b = bps.save("Branches", BRANCHES, BWIRES)
+
+    def rule(p, f):
+        if _who(p) == "A":
+            raise RuntimeError("model fell over")
+        return f"did {_who(p)}"
+    out = run_blueprint(b, "go", bps.get, factory(rule), threading.Event(), 60)
+    st = {s["id"]: s["status"] for s in out["nodes"]}
+    assert st == {"a": "error", "a2": "skipped", "m": "skipped", "b": "ok", "z": "ok"}   # (b's branch went on)
+    assert out["status"] == "error" and "A:" in out["error"] and "skipped after it: A2, M" in out["error"]
+    assert "check" not in out                                    # (no check of a run that failed)
+    assert "[Z]\ndid Z" in out["answer"]                          # (what the branch that went on made is kept)
+    # ...and with on_fail: stop, the first failure ends the run
+    b = bps.save("Branches stop", BRANCHES, BWIRES, options={"on_fail": "stop"})
+    out = run_blueprint(b, "go", bps.get, factory(rule), threading.Event(), 60)
+    st = {s["id"]: s["status"] for s in out["nodes"]}
+    assert st["a"] == "error" and st["b"] == "cancelled" and "z" in st and st["z"] == "cancelled"
+
+
+def test_ready_branches_run_side_by_side_on_two_harnesses(bps):
+    b = bps.save("Wide", BRANCHES, BWIRES, options={"parallel": 2, "check": False})
+    out = run_blueprint(b, "go", bps.get, factory(lambda p, f: f"did {_who(p)}", delay=0.3), threading.Event(), 60)
+    assert out["status"] == "ok"
+    made = RuleHarness.made
+    assert len(made) == 2 and out["sessions"] == ["sess-h0", "sess-h1"] and all(h.closes == 1 for h in made)
+    spans = {_who(t[0]): (t[2], t[3]) for h in made for t in h.turns}
+    (a0, a1), (b0, b1) = spans["A"], spans["B"]
+    assert a0 < b1 and b0 < a1                                   # A and B overlapped: side by side
+    assert spans["M"][0] >= max(spans["A2"][1], spans["B"][1]) - 0.01   # (M waited for both its inputs)
+    # one at a time, the default: one harness, nothing overlaps
+    b1_ = bps.save("Narrow", BRANCHES, BWIRES, options={"check": False})
+    out = run_blueprint(b1_, "go", bps.get, factory(lambda p, f: "x", delay=0.05), threading.Event(), 60)
+    assert len(RuleHarness.made) == 1 and out["sessions"] == ["sess-h0"]
+
+
+def test_side_by_side_workers_share_the_team_folder(bps, tmp_path):
+    b = bps.save("Wide", BRANCHES[:3], BWIRES[:1], options={"parallel": 2, "check": False})
+
+    def make(on_event, n=[0]):
+        h = RuleHarness(lambda p, f: "ok", f"h{n[0]}")
+        h.session_dir = tmp_path / f"s{n[0]}"
+        n[0] += 1
+        return h
+    RuleHarness.made = []
+    run_blueprint(b, "go", bps.get, make, threading.Event(), 60)
+    team = str(tmp_path / "s0" / "team")
+    assert all(team in t[0] for h in RuleHarness.made for t in h.turns)   # (the second lane works in the first's folder)
+
+
+def test_lead_mode_plans_gives_briefs_reads_and_says_done(bps):
+    b = bps.save("Led", TEAM, WIRES, options={"mode": "lead", "parallel": 2})
+    seen = []
+
+    def rule(p, f):
+        if "You are the lead" in p:
+            seen.append(p)
+            if len(seen) == 1:
+                return ('Plan:\n```json\n{"assign": [{"worker": "Research", "brief": "find three facts"}, '
+                        '{"worker": "Build", "brief": "make page.html"}]}\n```')
+            return '```json\n{"done": true, "answer": "page.html made, with three facts"}\n```'
+        return f"{_who(p)} did: " + p.split("the team's lead:\n", 1)[1][:20]
+    out = run_blueprint(b, "ship the page", bps.get, factory(rule), threading.Event(), 60)
+    assert out["status"] == "ok" and out["answer"] == "page.html made, with three facts"
+    assert [s["id"] for s in out["nodes"] if s["status"] != "running"][:1] == ["__lead__1"]
+    ids = [s["id"] for s in out["nodes"]]
+    assert ids.count("r") == 1 and ids.count("d") == 1 and ids[-1] == "__lead__2" and "__check__" not in ids
+    assert "Research - brief: find three facts" in seen[1] and "Research did: find three facts" in seen[1]
+    assert "Research (daily_assistant)" in seen[0] and "look it up" in seen[0]   # (the lead sees its team and parts)
+    work = [t for h in RuleHarness.made for t in h.turns if "You are the lead" not in t[0]]
+    assert {t[1] for t in work} == {"daily_assistant", "high_end_dev"}            # (each pinned to its assistant)
+
+
+def test_lead_mode_survives_a_bad_answer_and_an_unknown_worker_and_ends_on_its_last_round(bps):
+    b = bps.save("Led", TEAM, WIRES, options={"mode": "lead", "lead_rounds": 2})
+    asks = []
+
+    def rule(p, f):
+        if "You are the lead" not in p:
+            return "worked"
+        asks.append(p)
+        if len(asks) == 1:
+            return "I think we should research first."            # (no JSON: asked again, once)
+        if len(asks) == 2:
+            assert "could not be used" in p
+            return '```json\n{"assign": [{"worker": "Ghost", "brief": "x"}, {"worker": "build", "brief": "do it"}]}\n```'
+        if len(asks) == 3:
+            assert "no worker named Ghost" in p and "This is round 2 of at most 2" in p and "last round" in p
+            return '```json\n{"assign": [{"worker": "Research", "brief": "more"}]}\n```'
+        return '```json\n{"done": true, "answer": "finished, partly"}\n```'
+    out = run_blueprint(b, "go", bps.get, factory(rule), threading.Event(), 60)
+    assert out["status"] == "ok" and out["answer"] == "finished, partly"
+    assert len(asks) == 4 and "round 2 of at most 2" in asks[3] and "last round" in asks[3]
+
+
+def test_options_are_checked_kept_on_edit_and_shown(bps):
+    with pytest.raises(BlueprintError, match="not a mode"):
+        bps.save("x", TEAM, WIRES, options={"mode": "swarm"})
+    with pytest.raises(BlueprintError, match="skip or stop"):
+        bps.save("x", TEAM, WIRES, options={"on_fail": "retry"})
+    b = bps.save("x", TEAM, WIRES, options={"mode": "lead", "parallel": 9})
+    assert b["options"] == {"mode": "lead", "parallel": 2}                     # (parallel capped at the two slots)
+    b = bps.save("x renamed", TEAM, WIRES, bid=b["id"])                          # (options not given: kept)
+    assert b["options"]["mode"] == "lead"
+    eff = blueprint.options(b, blueprint.DEFAULTS)
+    assert eff["mode"] == "lead" and eff["on_fail"] == "skip" and eff["check"] is True and eff["parallel"] == 2
+
+
+# ---------------------------------------------------------------- lead nodes: several nodes wired into one that leads them
+
+LED = [{"id": "scout", "kind": "agent", "title": "Scout", "desc": "find the brief"},
+       {"id": "res", "kind": "agent", "title": "Research", "desc": "facts", "persona": "daily_assistant"},
+       {"id": "art", "kind": "agent", "title": "Art", "desc": "pictures"},
+       {"id": "dir", "kind": "agent", "title": "Director", "desc": "make the page", "persona": "high_end_dev", "lead": True},
+       {"id": "pub", "kind": "agent", "title": "Publish", "desc": "post it"}]
+LWIRES = [{"from": "scout", "to": "res"}, {"from": "res", "to": "dir"}, {"from": "art", "to": "dir"},
+          {"from": "dir", "to": "pub"}]
+
+
+def _led_rule(lead_answers):
+    asks = []
+
+    def rule(p, f):
+        if "You are the lead" in p:
+            asks.append((p, f))
+            return lead_answers[min(len(asks), len(lead_answers)) - 1]
+        if "checker" in p:
+            return "VERDICT: PASS"
+        return f"{_who(p)} done"
+    return rule, asks
+
+
+ASSIGN_BOTH = ('```json\n{"assign": [{"worker": "Research", "brief": "three facts"}, '
+               '{"worker": "Art", "brief": "one picture"}]}\n```')
+DONE = '```json\n{"done": true, "answer": "page made from the facts and the picture"}\n```'
+
+
+def test_a_lead_node_leads_the_nodes_wired_into_it(bps):
+    b = bps.save("Led page", LED, LWIRES)
+    rule, asks = _led_rule([ASSIGN_BOTH, DONE])
+    out = run_blueprint(b, "make a page", bps.get, factory(rule), threading.Event(), 60)
+    assert out["status"] == "ok"
+    ran = [s["id"] for s in out["nodes"] if s["status"] in ("ok", "error")]
+    assert ran == ["scout", "res", "art", "dir", "pub", "__check__"]   # (Research and Art ran when Director gave them work)
+    lead_p, lead_persona = asks[0]
+    assert lead_persona == "high_end_dev"                                # (the lead node's own assistant leads)
+    assert "Research (daily_assistant)" in lead_p and "Art (Jev routes)" in lead_p and "- Scout (" not in lead_p
+    assert "Your own part in the workflow:\nmake the page" in lead_p
+    assert "Scout (into Research)" in lead_p and "Scout done" in lead_p   # (its team's inputs)
+    work = {_who(t[0]): t[0] for h in RuleHarness.made for t in h.turns}
+    assert "three facts" in work["Research"] and "Scout done" in work["Research"]   # (a member keeps its own inputs)
+    assert "page made from the facts" in work["Publish"]                 # (downstream sees the lead's done answer)
+    dir_step = [s for s in out["nodes"] if s["id"] == "dir" and s["status"] == "ok"][0]
+    assert dir_step["led"] == ["Research", "Art"]
+
+
+def test_a_check_that_faults_a_team_member_redoes_its_lead(bps):
+    b = bps.save("Led page", LED, LWIRES)
+    asks, checks = [], []
+
+    def rule(p, f):
+        if "You are the lead" in p:
+            asks.append(p)
+            return ASSIGN_BOTH if len(asks) % 2 == 1 else DONE
+        if "checker" in p:
+            checks.append(p)
+            return "VERDICT: FIX Art\nthe picture is missing" if len(checks) == 1 else "VERDICT: PASS"
+        return f"{_who(p)} done"
+    out = run_blueprint(b, "make a page", bps.get, factory(rule), threading.Event(), 60)
+    assert out["check"]["verdict"] == "pass" and out["check"]["retries"] == 1
+    assert "the picture is missing" in asks[2]              # (Director leads again, told what the check found)
+    redo = [s["id"] for s in out["nodes"] if s.get("redo")]
+    assert redo == ["dir"] and [s["id"] for s in out["nodes"]].count("pub") >= 2
+
+
+def test_lead_nodes_are_checked_when_saved(bps):
+    with pytest.raises(BlueprintError, match="nothing is wired into it"):
+        bps.save("x", [{"id": "a", "lead": True}, {"id": "b"}], [{"from": "a", "to": "b"}])
+    with pytest.raises(BlueprintError, match="two leads"):
+        bps.save("x", [{"id": "m"}, {"id": "l1", "lead": True}, {"id": "l2", "lead": True}],
+                 [{"from": "m", "to": "l1"}, {"from": "m", "to": "l2"}])
+    inner = bps.save("inner", [{"id": "i"}], [])
+    with pytest.raises(BlueprintError, match="only an assistant can lead"):
+        bps.save("x", [{"id": "m"}, {"id": "k", "kind": "block", "block": inner["id"], "lead": True}],
+                 [{"from": "m", "to": "k"}])
+    with pytest.raises(BlueprintError, match="lead mode already has one lead"):
+        bps.save("x", LED, LWIRES, options={"mode": "lead"})
+    b = bps.save("ok", LED, LWIRES)
+    assert [n["id"] for n in b["nodes"] if n.get("lead")] == ["dir"] and blueprint.teams(b["nodes"], b["edges"]) == {
+        "dir": ["res", "art"]}
+
+
+def test_a_lead_can_lead_a_lead(bps):
+    nodes = [{"id": "w", "title": "Writer"}, {"id": "sub", "title": "Editor", "lead": True},
+             {"id": "top", "title": "Chief", "lead": True}]
+    b = bps.save("Two levels", nodes, [{"from": "w", "to": "sub"}, {"from": "sub", "to": "top"}], options={"check": False})
+    calls = {"Chief": [], "Editor": []}
+
+    def rule(p, f):
+        if "You are the lead" in p:
+            who = "Editor" if "- Writer (" in p else "Chief"
+            calls[who].append(p)
+            if len(calls[who]) == 1:
+                worker, brief = ("Writer", "write it") if who == "Editor" else ("Editor", "get it written")
+                return f'```json\n{{"assign": [{{"worker": "{worker}", "brief": "{brief}"}}]}}\n```'
+            return DONE
+        return "Writer did it"
+    out = run_blueprint(b, "a story", bps.get, factory(rule), threading.Event(), 60)
+    assert out["status"] == "ok"
+    titles = [s["title"] for s in out["nodes"] if s["status"] == "ok"]
+    assert titles == ["Writer", "Editor", "Chief"]
+    assert "Your brief from the lead above you:\nget it written" in calls["Editor"][0]
+    assert "Writer did it" in calls["Editor"][1] and "page made" in calls["Chief"][1]
+
+
+# ---------------------------------------------------------------- hand-offs as files
+
+class FileHarness(FakeHarness):
+    """A worker that makes files in the team folder as it answers: `makes` is one {path: text} per turn."""
+
+    def __init__(self, answers, makes, session_dir):
+        super().__init__(answers)
+        self.makes, self.session_dir = list(makes), session_dir
+
+    def turn(self, prompt, force=None):
+        for rel, text in (self.makes.pop(0) if self.makes else {}).items():
+            f = self.session_dir / "team" / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8")
+        return super().turn(prompt, force)
+
+
+def test_the_next_worker_is_told_the_files_the_last_one_made_with_their_sizes(bps, tmp_path):
+    b = bps.save("Ship", TEAM, WIRES)
+    h = FileHarness(["researched", "built", "VERDICT: PASS"],
+                    [{"notes/facts.md": "x" * 2048, "TEAM.md": "the notes"}, {"index.html": "<p>hi</p>"}], tmp_path / "sess")
+    out = run_blueprint(b, "ship the page", bps.get, lambda oe: h, threading.Event(), 60)
+    assert out["status"] == "ok"
+    first, second = h.turns[0][0], h.turns[1][0]
+    assert "Files the workers wired into you" not in first                    # (nothing came before the first)
+    assert "[Research]" in second and "notes/facts.md (2048 bytes, new)" in second
+    assert "TEAM.md (" not in second                                           # (the notes file is the team's, not a result)
+    assert "index.html" not in second                                          # (its own files are not told to itself)
+
+
+def test_a_changed_file_is_called_changed_and_a_cut_list_counts_the_rest(tmp_path):
+    team = tmp_path / "team"
+    team.mkdir()
+    (team / "a.txt").write_text("one", encoding="utf-8")
+    before = blueprint._snapshot(team)
+    (team / "a.txt").write_text("one and more", encoding="utf-8")
+    (team / "b.txt").write_text("b", encoding="utf-8")
+    assert blueprint._made(before, blueprint._snapshot(team)) == [("a.txt", 12, "changed"), ("b.txt", 1, "new")]
+    many = [(f"f{i:03}.txt", 5, "new") for i in range(blueprint.MAX_FILES_LISTED + 5)]
+    lines = blueprint._file_lines(many)
+    assert lines.count("\n") == blueprint.MAX_FILES_LISTED and lines.endswith("... and 5 more")
+    assert blueprint._file_lines([("big.bin", 3 * 1048576, "new")]).strip() == "big.bin (3072 KB, new)"
+    assert blueprint._snapshot(None) == {}
+
+
+def test_without_files_the_prompt_is_as_before():
+    node = {"title": "Build", "kind": "agent", "desc": "build it"}
+    plain = blueprint._node_prompt("r", node, [("A", "x")], 8000, Path("/t"), upstream_files=[("A", [])])
+    assert "Files the workers" not in plain and plain == blueprint._node_prompt("r", node, [("A", "x")], 8000, Path("/t"))
+
+
+# ---------------------------------------------------------------- acceptance criteria up front
+
+def test_workers_are_told_what_done_means_when_the_blueprint_asks_for_it(bps, tmp_path):
+    b = bps.save("Ship", TEAM, WIRES, options={"accept": True})
+    assert b["options"]["accept"] is True
+    h = FakeHarness(["a", "b", "VERDICT: PASS"])
+    run_blueprint(b, "ship the page", bps.get, lambda oe: h, threading.Event(), 60, cfg=bps.cfg)
+    assert all("What done means" in p for p, _ in h.turns[:2]) and "What done means" not in h.turns[2][0]   # (not the checker)
+    off = bps.save("Ship quietly", TEAM, WIRES)                      # (off by default: measured slower for no gain)
+    h2 = FakeHarness(["a", "b", "VERDICT: PASS"])
+    run_blueprint(off, "ship the page", bps.get, lambda oe: h2, threading.Event(), 60, cfg=bps.cfg)
+    assert not any("What done means" in p for p, _ in h2.turns)
+
+
+def test_the_acceptance_note_is_part_of_the_prompt_only_when_asked():
+    node = {"title": "Build", "kind": "agent", "desc": "build it"}
+    assert "What done means" in blueprint._node_prompt("r", node, [], 8000, accept=True)
+    assert "What done means" not in blueprint._node_prompt("r", node, [], 8000)
+    assert blueprint.options({"options": {}}, {"accept": True})["accept"] is True
+    assert blueprint.options({"options": {}}, {})["accept"] is False
+
+
+# ---------------------------------------------------------------- watching a team work
+
+class Task:
+    def __init__(self, to, parent=None):
+        self.to, self.parent = to, parent
+
+
+def test_the_events_worth_watching_become_activity_lines_and_the_rest_are_dropped():
+    node = {"id": "n1", "title": "Research"}
+    a = blueprint.activity("code", {"persona": "daily_assistant", "step": 3, "code": "web.search('x')"}, node)
+    assert a["node"] == "n1" and a["title"] == "Research" and a["kind"] == "code" and a["step"] == 3
+    assert a["text"] == "web.search('x')" and a["persona"] == "daily_assistant"
+    out = blueprint.activity("output", {"step": 3, "output": "boom", "error": True}, node)
+    assert out["error"] is True
+    assert blueprint.activity("question", {"task": Task("p"), "question": {"question": "Which folder?"}}, node)["text"] == "Which folder?"
+    assert blueprint.activity("start", {"task": Task("p"), "model": "m"}, node)["persona"] == "p"
+    assert blueprint.activity("start", {"task": Task("p", parent=1), "model": "m"}, node) is None   # (a hand-off's start)
+    for kind in ("tokens", "memory", "route", "timing"):
+        assert blueprint.activity(kind, {"text": "x"}, node) is None
+    assert blueprint.activity("narrate", {"text": "   "}, node) is None                    # nothing to say
+    long = blueprint.activity("output", {"output": "x" * 5000}, node)["text"]
+    assert len(long) < 1300 and "more characters" in long
+
+
+class ChattyHarness(FakeHarness):
+    """A fake harness that, like the real one, sends events while it works a turn."""
+    def __init__(self, on_event, answers=None):
+        super().__init__(answers)
+        self.on_event = on_event
+
+    def turn(self, prompt, force=None):
+        self.on_event("code", {"persona": force or "routed", "step": 1, "code": f"print('working for {force}')"})
+        self.on_event("tokens", {"n": 5})
+        return super().turn(prompt, force)
+
+
+def test_a_running_team_reports_what_each_worker_does_under_its_node(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    seen = []
+    out = run_blueprint(b, "ship the page", bps.get, lambda oe: ChattyHarness(oe, ["research done", "build done", "VERDICT: PASS"]),
+                        threading.Event(), 60, on_activity=seen.append)
+    assert out["status"] == "ok"
+    titles = [a["title"] for a in seen]
+    assert titles == ["Research", "Build", "Check"]                       # each line under the node that was working
+    assert all(a["kind"] == "code" for a in seen)                         # (token counts are not shown)
+    assert "working for daily_assistant" in seen[0]["text"] and "working for high_end_dev" in seen[1]["text"]
+
+
+def test_a_broken_watcher_never_breaks_the_run(bps):
+    b = bps.save("Ship", TEAM, WIRES)
+    def boom(item):
+        raise RuntimeError("page gone")
+    out = run_blueprint(b, "ship the page", bps.get, lambda oe: ChattyHarness(oe), threading.Event(), 60, on_activity=boom)
+    assert out["status"] == "ok"

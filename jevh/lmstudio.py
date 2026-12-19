@@ -166,7 +166,7 @@ class ExclusiveModels:
 
     def llms_info(self) -> list[dict]:
         """Every LLM LM Studio lists, loaded or not, as `info_from` describes it (the dashboard's status card and
-        `jevh context`)."""
+        `paragon context`)."""
         return [i for m in self._models() if (i := info_from([m], str(m.get("key", ""))))]
 
     # -- LM Studio REST ----------------------------------------------------------------

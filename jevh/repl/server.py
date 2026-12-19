@@ -21,6 +21,7 @@ from __future__ import annotations
 import ast
 import builtins
 import contextlib
+import filecmp
 import importlib
 import io
 import json
@@ -244,6 +245,11 @@ def mcp(tool: str, **arguments) -> str:
     return _call("mcp", tool, arguments)
 
 
+def mcp_find(query: str, server: str | None = None, n: int = 8) -> list:
+    """MCP tools you may call that match `query` (one server's only, with `server`), each with how to call it with mcp()."""
+    return _call("mcp_find", query, server, n)
+
+
 def recall(query: str, k: int = 5) -> list:
     """Search ALL past conversations and remembered facts (not just what you were given);
     Jev keeps the snippets that match. -> ["[date persona] User: ... Assistant: ...", ...]"""
@@ -311,11 +317,27 @@ def ask_user(question: str, options: list | None = None, secret: bool = False) -
     return _call("ask_user", question, options, secret=secret)
 
 
-def say(text: str) -> str:
+def ask_location(why: str) -> dict:
+    """Ask for where the user is right now, saying why. They choose: their phone or browser sends its position when they
+    tap Share, and nothing is sent otherwise. Returns {"shared": True, "lat", "lon", "accuracy_m"}, or {"shared": True,
+    "place": "what they typed"}, or {"shared": False, "why": "..."}: then carry on without it, and don't ask again."""
+    return _call("ask_location", str(why))
+
+
+def say(text: str = "", files: list | str | None = None) -> str:
     """Tell the user something now, while you keep working: the answer to a question they sent while you work, or a
-    short heads-up. It reaches their chat at once; the task goes on. Not for the final answer (that is final())."""
-    _call("say", str(text))
-    return "(told the user)"
+    short heads-up. It reaches their chat at once; the task goes on. Not for the final answer (that is final()).
+    files: a path or a list of paths, sent into the chat with the message so the user can open them now - a draft, a
+    finished part, a song to listen to while you make the next one."""
+    wanted = [files] if isinstance(files, (str, os.PathLike)) else list(files or [])
+    paths = [_resolve_artifact(f) for f in wanted]
+    missing = [str(f) for f, p in zip(wanted, paths) if not Path(p).is_file()]
+    sent = [p for p in paths if Path(p).is_file()]
+    if str(text).strip() or sent:
+        _call("say", str(text), sent)
+    if missing:
+        return f"(told the user, but no such file: {', '.join(missing)})"
+    return f"(told the user, with {len(sent)} file{'s' if len(sent) != 1 else ''})" if sent else "(told the user)"
 
 
 def request(persona: str, task: str, inputs: list | None = None) -> dict:
@@ -352,6 +374,7 @@ def save_artifact(name: str, data=None, path: str | None = None) -> str:
         dest = dest.with_suffix(Path(path).suffix)  # keep ".html" etc. so the file opens
     if path is not None:
         shutil.copyfile(path, dest)
+        _note_origin(dest, Path(path))
     elif isinstance(data, bytes):
         dest.write_bytes(data)
     elif isinstance(data, str):
@@ -375,13 +398,57 @@ def list_artifacts() -> list[str]:
 _FINAL: dict | None = None
 
 
+def _links_nearby(p: Path) -> bool:
+    """A web page that names files beside it (src="vendor/three.js"), not only addresses."""
+    if p.suffix.lower() not in (".html", ".htm") or not p.is_file():
+        return False
+    try:
+        text = p.read_bytes()[:2_000_000].decode("utf-8", errors="replace")
+    except OSError:
+        return False
+    return bool(re.search(r"""(?:src|href)\s*=\s*["'](?![a-z]+:|//|/|#|["'])""", text, re.I))
+
+
+def _note_origin(dest: Path, src: Path) -> None:
+    """Where a stored web page was made, so the panel can open it there: its neighbours, and whatever its scripts load, are
+    beside it (jevh/web/preview.py origin_of). Only a note: the store's file is still the page."""
+    if dest.suffix.lower() in (".html", ".htm") and src.resolve() != dest.resolve():
+        with contextlib.suppress(OSError):
+            (ARTIFACTS / ".origins").mkdir(exist_ok=True)
+            (ARTIFACTS / ".origins" / dest.name).write_text(str(src.resolve()), encoding="utf-8")
+
+
+def _into_store(p: Path) -> str:
+    """A file named by its full path -> its place in the artifact store, the only place the Artifacts panel lists and the
+    dashboard may open. (Live, flag #20: a turn's worker listed its videos in an earlier turn's folder and in Downloads,
+    and the panel stayed empty for the whole session.) Linked, not copied, where it can be: a video can be hundreds of MB.
+    Another file of the same name gets its own name, and a path that is no file is left for the final() gate to report."""
+    src = p.resolve()
+    if not src.is_file() or src.is_relative_to(ARTIFACTS):
+        return str(p)
+    ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    dest, n = ARTIFACTS / src.name, 2
+    while dest.exists() and not filecmp.cmp(src, dest):
+        dest, n = ARTIFACTS / f"{src.stem}-{n}{src.suffix}", n + 1
+    if not dest.exists():
+        try:
+            os.link(src, dest)
+        except OSError:   # another drive, or a file system without links
+            shutil.copyfile(src, dest)
+    _note_origin(dest, src)
+    return str(dest)
+
+
 def _resolve_artifact(a) -> str:
     """Workers often list a deliverable by the bare name they saved it under ("page.html"):
     point that at the artifact store, or copy a file from the working dir into it. (Seen live:
     the final() gate sent correct work back twice because "page.html" wasn't found as given.)"""
     p = Path(str(a))
     if p.is_absolute():
-        return str(p)
+        stored = _into_store(p)
+        # a page with local links is judged and opened where its neighbours are (live: index.html's ../reports/q1.md, sent
+        # back by the final() gate once only the page had moved); the panel has its copy
+        return str(p) if _links_nearby(p) else stored
     if (ARTIFACTS / p).exists():
         return str((ARTIFACTS / p).resolve())
     if p.exists():
@@ -389,9 +456,24 @@ def _resolve_artifact(a) -> str:
     return str(p)
 
 
-def final(answer: str | None = None, artifacts: list | None = None, answer_var: str | None = None) -> str:
+def _artifact_list(value) -> list:
+    """final(artifacts=...) takes a list or one string of paths: flag 21 (live, the worker typed
+    "C:\\a.md, C:\\b.pdf" as one string, so the loop read it one character at a time and the final() gate
+    refused the answer over "C", ":" and "U" not existing). A string that is itself a path is one artifact,
+    otherwise it is cut on commas, semicolons and newlines; quotes and spaces are stripped."""
+    if isinstance(value, (str, os.PathLike)):
+        if Path(str(value)).exists():
+            return [value]
+        parts = [x.strip(" \t\r\"'") for x in re.split(r"[,;\n]+", str(value))]
+        return [x for x in parts if x]
+    return list(value or [])
+
+
+def final(answer: str | None = None, artifacts: list | str | None = None, answer_var: str | None = None,
+          worth_a_skill: bool = False) -> str:
     """Finish the task. `answer` goes back to whoever asked (user or another assistant);
-    answer_var="name" hands over that REPL variable instead (as the final tool's answer_var does)."""
+    answer_var="name" hands over that REPL variable instead (as the final tool's answer_var does).
+    worth_a_skill=True: this work uncovered a procedure worth a written guide for a future, different request."""
     global _FINAL
     if answer is None and answer_var:
         # the tool's argument written in code (live: final(answer_var="summary") raised TypeError,
@@ -408,16 +490,17 @@ def final(answer: str | None = None, artifacts: list | None = None, answer_var: 
             answer = json.dumps(answer)
         except (TypeError, ValueError):
             answer = str(answer)
-    _FINAL = {"answer": answer, "artifacts": [_resolve_artifact(a) for a in (artifacts or [])],
-              "changed": changed}
+    _FINAL = {"answer": answer, "artifacts": [_resolve_artifact(a) for a in _artifact_list(artifacts)],
+              "changed": changed, "worth_a_skill": str(worth_a_skill).strip().lower() in ("true", "1", "yes")}
     return "[final answer recorded]"
 
 
 G: dict = {"__name__": "__main__", "ctx": {}, "peek": peek, "llm_query": llm_query, "jev": jev,
            "request": request, "request_async": request_async, "wait": wait, "request_all": request_all,
            "save_artifact": save_artifact, "load_artifact": load_artifact,
-           "list_artifacts": list_artifacts, "final": final, "mcp": mcp, "recall": recall,
-           "remember": remember, "ask_user": ask_user, "say": say, "start_job": start_job, "job_status": job_status,
+           "list_artifacts": list_artifacts, "final": final, "mcp": mcp, "mcp_find": mcp_find, "recall": recall,
+           "remember": remember, "ask_user": ask_user, "ask_location": ask_location, "say": say, "start_job": start_job,
+           "job_status": job_status,
            "job_wait": job_wait, "report_failure": report_failure, "look_at": look_at}
 _BUILTINS = set(G)   # the harness's own helpers: never snapshotted (they come back with the REPL)
 

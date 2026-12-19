@@ -7,7 +7,7 @@ import yaml
 
 from jevh.decide import SystemOneError
 from jevh.forge import Forge, set_owner
-from jevh.jev import NO_FIT_Q, ROUTE_Q, SKILL_HOME_Q, Jev
+from jevh.jev import NO_FIT_Q, ROUTE_Q, SKILL_FIT_Q, SKILL_HOME_Q, Jev
 from jevh.memory import Memory
 from jevh.orchestrator import Harness
 from jevh.personas import Persona, load_learned, load_personas
@@ -54,7 +54,7 @@ class Rules:
             if self.similar_for:
                 return noul_ans(self.similar_for(instr["request_a"], instr["request_b"]))
             return noul_ans(self.similar)                                # two unhandled requests
-        if k == "pick" and instr == SKILL_HOME_Q:
+        if k == "pick" and instr in (SKILL_HOME_Q, SKILL_FIT_Q):
             opts = q["criteria"]
             name = self.home or "none_of_these"
             return choice_ans(name, 0.9, opts) if name in opts else None

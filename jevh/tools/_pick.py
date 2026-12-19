@@ -9,18 +9,55 @@ from __future__ import annotations
 import math
 import os
 import re
+import sys
+import time
 from typing import Mapping
 
-from jevh.decide import SystemOneClient, choice, noul
+from jevh.decide import (TOTALS, _TOTALS_LOCK, Answer, Response, SystemOneClient, SystemOneError, choice,
+                         noul)
 
 CLOUD_URL = "https://api.typesafe.ai"
+
+
+WORKER_CAP = 40   # options per Choice the task's model reads in one question (no Jev)
+
+
+class HostJev:
+    """No Jev (`jev.mode: none`, JEVH_TOOLS_JEV=worker): the tools' questions go to the harness through the REPL's
+    jev() call, and the task's own model answers them (jevh/light.py ask). Same ask() as SystemOneClient."""
+
+    def __init__(self, call):
+        self._call = call
+        self.backend = "worker"
+        self.calls = 0
+
+    def ask(self, state, questions, cancel=None) -> Response:
+        started = time.perf_counter()
+        raw = self._call("jev", state, dict(questions)) or {}
+        listed = raw.get("answers") or {}
+        missing = set(questions) - set(listed)
+        if missing:
+            raise SystemOneError(f"the task's model did not answer: {sorted(missing)}")
+        self.calls += 1
+        resp = Response(model=str(raw.get("model", "worker")),
+                        answers={k: Answer(id=k, kind=str(v.get("type", "")), raw=dict(v)) for k, v in listed.items()},
+                        latency_s=time.perf_counter() - started)
+        with _TOTALS_LOCK:   # (counted as the tools' Jev use, like the adapter's)
+            TOTALS["calls"] += 1
+            TOTALS["seconds"] += resp.latency_s
+        return resp
 
 
 def client_from_env() -> tuple[SystemOneClient, int]:
     """(client, max options per Choice) for the Jev the tools should use.
 
-    JEVH_TOOLS_JEV=cloud uses the hosted API with TYPESAFE_API_KEY; anything else uses the
-    local adapter at JEVH_JEV_URL with JEVH_JEV_BACKEND (the harness sets both)."""
+    JEVH_TOOLS_JEV=cloud uses the hosted API with TYPESAFE_API_KEY; =worker (no Jev) the task's own model, through the
+    harness; anything else the local adapter at JEVH_JEV_URL with JEVH_JEV_BACKEND (the harness sets both)."""
+    if os.environ.get("JEVH_TOOLS_JEV", "local").lower() == "worker":
+        call = getattr(sys.modules.get("__main__"), "_call", None)
+        if call is None:   # (outside a worker's REPL there is no harness to ask)
+            raise RuntimeError("JEVH_TOOLS_JEV=worker works only inside a worker's REPL")
+        return HostJev(call), WORKER_CAP
     if os.environ.get("JEVH_TOOLS_JEV", "local").lower() == "cloud":
         key = os.environ.get("TYPESAFE_API_KEY")
         if not key:

@@ -126,7 +126,7 @@ model's tokens; with hand-offs running in parallel it is the average per stream,
 | How fast the model is writing now | the tokens-per-second figure beside the context ring under the message box (one stream: its rate; parallel hand-offs: the sum; hidden between calls and for replies under 50 tokens), the rate after a task's name in the Inspector's timeline, and the CLI's `generating:` line |
 | A step's thinking as it streams | `…/task folder/thinking/step-NN.txt`, dashboard `/api/thinking` |
 | Code and output per step | CLI `/verbose`; `code` / `output` events; dashboard: the chips under an answer open to one line per step, and a step opens to its code and output |
-| Context size and compaction | context ring under the message box (`context` event); `compact` events; `jevh context` for what each model's window is |
+| Context size and compaction | context ring under the message box (`context` event); `compact` events; `paragon context` for what each model's window is |
 | Stalls, pauses, gate bounces | `progress_check`, `thinking_watch`, `verify`, `escalate` events |
 | The browser tool | "Watch browser": a window, or docked in the dashboard's Browser panel (CDP mirror, `/api/browser/frame`, `/api/browser/input`) |
 | LM Studio, Jev adapter, semif, ComfyUI, GPU | dashboard **Status** (`/api/status`); CLI `/jev` |

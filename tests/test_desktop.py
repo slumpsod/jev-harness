@@ -71,6 +71,11 @@ def test_unsupported_states_are_not_believed():
 def test_goal_helpers():
     assert D.goal_values("open the dialog, set Display name to Ana, turn on Dark mode and press OK") == {"Display name": "Ana"}
     assert D.goal_values("type hello into Notes") == {}
+    assert D.goal_values("set the To field to sam@fernmail.example") == {"To field": "sam@fernmail.example"}       # a dot inside it stays
+    assert D.goal_values("set Name to report.txt, then press Save") == {"Name": "report.txt"}
+    assert D.goal_values("set Limit to 1,000 and press OK") == {"Limit": "1,000"}
+    assert D.goal_values("set Display name to Ana.") == {"Display name": "Ana"}                                    # the sentence's does not
+    assert D.goal_values("set Rate to 2.5. Then press OK") == {"Rate": "2.5"}
     assert D.final_click("turn on Dark mode and press OK") == "OK"
     assert D.final_click("fill the form, then click the Submit button") == "Submit"
     assert D.final_click("click Increment") is None
@@ -86,6 +91,14 @@ def test_named_gone():
     assert D.named_gone("remove Charlie from the list", {"charlie", "alpha"}, obs)
     assert not D.named_gone("remove Alpha from the list", {"charlie", "alpha"}, obs)
     assert not D.named_gone("open Charlie", {"charlie"}, obs)
+
+
+def test_named_gone_is_not_fooled_by_what_merely_hides_it():
+    obs = {"elements": [{"label": "Yes"}, {"label": "No"}], "text": "Remove this item?", "layers": ["dialog 'Remove item'"]}
+    assert not D.named_gone("remove Sound desk", {"sound desk"}, obs)                  # the confirmation is still to answer
+    tab = {"elements": [{"label": "Rota", "kind": "tab", "selected": False}, {"label": "Giving", "kind": "tab", "selected": True}], "text": ""}
+    assert not D.named_gone("remove Sound desk", {"sound desk"}, tab, {"Rota"})        # another tab
+    assert D.named_gone("remove Sound desk", {"sound desk"}, tab, {"Giving"})          # the same tab, and it went
 
 
 # ------------------------------------------------------------------ a fake desktop
@@ -337,6 +350,19 @@ def test_do_fills_by_label_and_clicks_what_jev_picks():
     assert r["actions"][0].startswith("typed into text field 'Name'") and r["jev_calls"] >= 1
 
 
+def test_a_form_is_submitted_only_when_the_goal_says_so():
+    # live, bilbo 2026-11-27 (no Jev): "set the Country ... and select the Large size radio" set both, then clicked Submit,
+    # the worker model scoring Submit "wanted" 1.0. Here Jev calls Submit wanted every time too.
+    for goal in ("fill in the name", "fill in the name and don't submit it"):
+        s, ui, app = session(jev=jev_for("text field 'Name'", "button 'Submit'"))
+        r = s.do(goal, window="Lab", values={"Name": "Ana"})
+        assert app.fields["Name"] == "Ana" and "Submit" not in app.clicks, (goal, r, ui.log)
+    for goal in ("fill in the name and submit", "fill in the name, then press Submit", "post the name"):
+        s, ui, app = session(jev=jev_for("text field 'Name'", "button 'Submit'", done_when=lambda st: "Submit" in str(st)))
+        s.do(goal, window="Lab", values={"Name": "Ana"})
+        assert app.clicks == ["Submit"], (goal, ui.log)
+
+
 def test_do_stops_before_a_hard_to_undo_click_unless_the_goal_asks_for_it():
     s, ui, app = session(jev=jev_for("button 'Delete all'"))
     r = s.do("tidy up", window="Lab")
@@ -352,6 +378,78 @@ def test_a_goal_that_ends_with_a_click_is_not_done_before_it():
     r = s.do("fill in the name, then press Submit", window="Lab", values={"Name": "Ana"})
     assert app.fields["Name"] == "Ana" and app.clicks == ["Submit"], (r, ui.log)
     assert r["status"] == "done" and "last step" in r["note"]
+
+
+class SendApp(FormApp):
+    """A Send button that empties the composer, and a counter: both change the window every time."""
+
+    def raws(self):
+        return super().raws() + [R(50000, "Send", (100, 340, 200, 370), avail={"invoke": True}),
+                                 R(50000, "Increment", (220, 340, 320, 370), avail={"invoke": True}),
+                                 R(50020, f"Sent {self.clicks.count('Send')} counted {self.clicks.count('Increment')}", (100, 380, 300, 400))]
+
+    def click(self, name):
+        super().click(name)
+        if name == "Send":
+            self.fields["Composer"] = ""
+
+
+def always(fragment, done_when=None):
+    """Jev keeps choosing this control and doesn't call it done (live: P(done) stayed low after Send worked)."""
+    def rules(k, q, s):
+        if k == "done":
+            return noul_ans(0.97 if done_when and done_when(s) else 0.02)
+        if k == "wanted":
+            return noul_ans(0.95)
+        if q["type"] == "choice":
+            return choice_ans(next(key for key, d in q["criteria"].items() if d and fragment in d), 0.9, q["criteria"])
+        return noul_ans(0.02)
+    return FakeSystemOne(rules)
+
+
+def test_a_send_that_worked_is_not_clicked_again():
+    s, ui, app = session(SendApp(), jev=always("button 'Send'"))
+    r = s.do("send the message", window="Lab", allow_irreversible=True)
+    assert app.clicks == ["Send"] and r["status"] == "likely_done" and "second time" in r["note"], (r, ui.log)
+
+
+def test_a_sent_text_is_not_typed_again_into_the_emptied_field():
+    def rules(k, q, s):
+        if k == "wanted":
+            return noul_ans(0.95)
+        if q["type"] == "choice":
+            sent = "button 'Send'" in " ".join(s["task"]["history"])
+            want = "'Composer'" if sent else "button 'Send'"
+            return choice_ans(next(key for key, d in q["criteria"].items() if d and want in d), 0.9, q["criteria"])
+        return noul_ans(0.02)
+    s, ui, app = session(SendApp(), jev=FakeSystemOne(rules))
+    r = s.do("post it in the composer", window="Lab", values={"Composer": "/rc"}, allow_irreversible=True)
+    assert app.clicks == ["Send"] and app.fields["Composer"] == "" and r["status"] == "likely_done", (r, ui.log)
+    assert sum("Composer" in h and "typed" in h for h in r["actions"]) == 1, r["actions"]
+
+
+def test_after_a_send_an_empty_field_is_not_a_missing_value():
+    s, ui, app = session(SendApp(), jev=jev_for("button 'Send'", "text field 'Name'"))
+    r = s.do("post it in the composer", window="Lab", values={"Composer": "/rc"}, allow_irreversible=True)
+    assert app.clicks == ["Send"] and r["status"] == "likely_done", (r, ui.log)
+
+
+def test_repeats_the_goal_asks_for_and_plain_buttons_still_work():
+    s, ui, app = session(SendApp(), jev=always("button 'Send'", done_when=lambda st: len(st["task"]["history"]) >= 2))
+    s.do("send the message twice", window="Lab", allow_irreversible=True)
+    assert app.clicks == ["Send", "Send"], ui.log
+    s, ui, app = session(SendApp(), jev=always("button 'Increment'", done_when=lambda st: len(st["task"]["history"]) >= 3))
+    s.do("raise the count by three", window="Lab")
+    assert app.clicks == ["Increment"] * 3, ui.log
+
+
+def test_a_remove_goal_is_not_done_while_a_dialog_waits_for_an_answer():
+    jev = always("button 'Increment'", done_when=lambda st: st["task"]["history"] != ["(no actions yet)"])     # Jev calls it done after any action
+    s, ui, app = session(SendApp(), jev=jev)
+    look = s.observe
+    s.observe = lambda w: {**look(w), "layers": ["dialog 'Remove item'"] if len(app.clicks) == 1 else []}     # one click opens it, the next answers it
+    r = s.do("remove Alpha", window="Lab")
+    assert app.clicks == ["Increment", "Increment"] and r["status"] == "done", (r, ui.log)
 
 
 def test_key_goal_goes_to_the_front_window_and_is_gated():

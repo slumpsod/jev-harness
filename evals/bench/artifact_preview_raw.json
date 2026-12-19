@@ -1,0 +1,260 @@
+{
+ "when": "2026-11-02 15:24",
+ "browser": "chromium",
+ "rows": [
+  {
+   "name": "photo.png",
+   "expect": "image",
+   "listed": true,
+   "ok": true,
+   "w": 1600,
+   "shown": 356,
+   "sideways": false
+  },
+  {
+   "name": "photo.jpg",
+   "expect": "image",
+   "listed": true,
+   "ok": true,
+   "w": 1600,
+   "shown": 356,
+   "sideways": false
+  },
+  {
+   "name": "photo.webp",
+   "expect": "image",
+   "listed": true,
+   "ok": true,
+   "w": 1600,
+   "shown": 356,
+   "sideways": false
+  },
+  {
+   "name": "anim.gif",
+   "expect": "image",
+   "listed": true,
+   "ok": true,
+   "w": 1600,
+   "shown": 356,
+   "sideways": false
+  },
+  {
+   "name": "scan.bmp",
+   "expect": "image",
+   "listed": true,
+   "ok": true,
+   "w": 1600,
+   "shown": 356,
+   "sideways": false
+  },
+  {
+   "name": "scan.tiff",
+   "expect": "image",
+   "listed": true,
+   "ok": true,
+   "w": 1068,
+   "shown": 336,
+   "sideways": false
+  },
+  {
+   "name": "drawing.svg",
+   "expect": "image",
+   "listed": true,
+   "ok": true,
+   "w": 400,
+   "shown": 356,
+   "sideways": false
+  },
+  {
+   "name": "clip.mp4",
+   "expect": "video",
+   "listed": true,
+   "ok": true,
+   "duration": 2,
+   "error": null,
+   "rs": 4,
+   "sideways": false
+  },
+  {
+   "name": "clip.webm",
+   "expect": "video",
+   "listed": true,
+   "ok": true,
+   "duration": 2,
+   "error": null,
+   "rs": 4,
+   "sideways": false
+  },
+  {
+   "name": "clip.avi",
+   "expect": "video-or-card",
+   "listed": true,
+   "ok": true,
+   "card": true,
+   "download": true,
+   "sideways": false
+  },
+  {
+   "name": "tone.wav",
+   "expect": "audio",
+   "listed": true,
+   "ok": true,
+   "duration": 1,
+   "error": null,
+   "rs": 4,
+   "sideways": false
+  },
+  {
+   "name": "tone.mp3",
+   "expect": "audio",
+   "listed": true,
+   "ok": true,
+   "duration": 1,
+   "error": null,
+   "rs": 4,
+   "sideways": false
+  },
+  {
+   "name": "report.pdf",
+   "expect": "pages:3",
+   "listed": true,
+   "ok": true,
+   "pages": 3,
+   "w": 1068,
+   "sideways": false
+  },
+  {
+   "name": "notes.txt",
+   "expect": "text:Second line",
+   "listed": true,
+   "ok": true,
+   "saw": "Plain notes.\nSecond line.\n",
+   "sideways": false
+  },
+  {
+   "name": "readme.md",
+   "expect": "markdown:Title here",
+   "listed": true,
+   "ok": true,
+   "saw": "Title here\n\nSome bold words.",
+   "sideways": false
+  },
+  {
+   "name": "data.json",
+   "expect": "text:420.5",
+   "listed": true,
+   "ok": true,
+   "saw": "{\"region\": \"north\", \"total\": 420.5}",
+   "sideways": false
+  },
+  {
+   "name": "sales.csv",
+   "expect": "table:north",
+   "listed": true,
+   "ok": true,
+   "rows": 3,
+   "saw": "REGION\tAMOUNT\nnorth\t420.50\nsouth\t290",
+   "sideways": false
+  },
+  {
+   "name": "start-server.bat",
+   "expect": "text:node server.js",
+   "listed": true,
+   "ok": true,
+   "saw": "@echo off\nnode server.js\n",
+   "sideways": false
+  },
+  {
+   "name": "script.py",
+   "expect": "text:hello from python",
+   "listed": true,
+   "ok": true,
+   "saw": "print('hello from python')\n",
+   "sideways": false
+  },
+  {
+   "name": "NOTES",
+   "expect": "text:no extension",
+   "listed": true,
+   "ok": true,
+   "saw": "A text file with no extension.\n",
+   "sideways": false
+  },
+  {
+   "name": "big.log",
+   "expect": "text:line of the log",
+   "listed": true,
+   "ok": true,
+   "saw": "The first 195.3 KB of 6.5 MB. Download it for the rest.\nline",
+   "sideways": false
+  },
+  {
+   "name": "single.html",
+   "expect": "page:script ran",
+   "listed": true,
+   "ok": true,
+   "saw": "script ran",
+   "sideways": false
+  },
+  {
+   "name": "game.html",
+   "expect": "page:neighbour ran",
+   "listed": true,
+   "ok": true,
+   "saw": "neighbour ran",
+   "sideways": false
+  },
+  {
+   "name": "bundle.zip",
+   "expect": "listing:public/index.html",
+   "listed": true,
+   "ok": true,
+   "saw": "2 files inside\nserver.js\n0.0 KB\npublic/index.html\n0.0 KB",
+   "sideways": false
+  },
+  {
+   "name": "sheet.xlsx",
+   "expect": "document",
+   "listed": true,
+   "ok": true,
+   "pages": 1,
+   "w": 1068,
+   "sideways": false
+  },
+  {
+   "name": "deck.pptx",
+   "expect": "document",
+   "listed": true,
+   "ok": true,
+   "pages": 1,
+   "w": 1068,
+   "sideways": false
+  },
+  {
+   "name": "letter.docx",
+   "expect": "document",
+   "listed": true,
+   "ok": true,
+   "pages": 1,
+   "w": 1068,
+   "sideways": false
+  },
+  {
+   "name": "model.bin",
+   "expect": "card",
+   "listed": true,
+   "ok": true,
+   "garbage": false,
+   "card": true,
+   "download": true,
+   "sideways": false
+  },
+  {
+   "name": "(a refresh while playing)",
+   "expect": "same video element",
+   "listed": true,
+   "ok": true
+  }
+ ],
+ "page_errors": []
+}

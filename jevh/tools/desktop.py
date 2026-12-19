@@ -40,7 +40,8 @@ from pathlib import Path
 
 from jevh.decide import noul
 from jevh.tools._pick import choose, client_from_env, pick_passages, prefilter
-from jevh.tools.browser import QUOTED, SECRET, SET_TO, SUBMIT_WORDS, _same_text, _words, click_label, field_matches
+from jevh.tools.browser import (FORM_SEND, QUOTED, SECRET, SEND_GOAL, SET_TO, SUBMIT_WORDS, _same_text, _words, click_label,
+                                field_matches)
 
 ARTIFACTS = Path(os.environ.get("JEVH_ARTIFACTS", "artifacts"))
 TEXT_CHARS = 2000           # window text per decision; semif's latency grows with state size
@@ -97,7 +98,11 @@ NAV_GOAL = re.compile(r"^\s*(?:(?:go|navigate|switch|jump)\s+to|open|show|select
 
 REMOVE_GOAL = re.compile(r"^\s*(?:please\s+)?(?:remove|delete|close|dismiss|clear|get rid of)\b", re.I)
 SET_CLAUSE = re.compile(r"\b(?:set|change|enter|type|put|write)\s+(?:the\s+|my\s+)?([A-Za-z][\w ]{1,28}?)\s+(?:to|as|=)\s+"
-                        r"(\"[^\"]{1,80}\"|'[^']{1,80}'|\S+?)(?=\s*(?:,|;|\.|$|\s+and\b|\s+then\b))", re.I)
+                        r"(\"[^\"]{1,80}\"|'[^']{1,80}'|\S+?)(?=\s*(?:[,;.](?:\s|$)|$|\s+and\b|\s+then\b))", re.I)   # (a dot inside a value stays: sam@fernmail.example)
+SEND_LIKE = re.compile(IRREVERSIBLE.pattern + r"|\b(save|submit|apply|confirm|book|order|check ?out)\b", re.I)   # a button that must not fire twice by mistake
+POST_GOAL = re.compile(r"\b(post|publish|reply)\b", re.I)   # goals that send, in words SUBMIT_WORDS lacks ("post it")
+NO_SEND = re.compile(r"\b(?:don'?t|do not|never|without|not)\s+(?:\w+\s+){0,2}?(?:submit|send|sav|post|confirm|apply)", re.I)
+REPEAT_GOAL = re.compile(r"\b(twice|again|times|each|every|all|both|two|three|four|five)\b", re.I)                # ... unless the goal asks for it
 
 
 def goal_values(goal: str) -> dict[str, str]:
@@ -110,10 +115,16 @@ def goal_values(goal: str) -> dict[str, str]:
     return out
 
 
-def named_gone(goal: str, before: set[str], obs: dict) -> bool:
+def open_tabs(obs: dict) -> set[str]:
+    return {e["label"] for e in obs["elements"] if e.get("kind") == "tab" and e.get("selected")}
+
+
+def named_gone(goal: str, before: set[str], obs: dict, tabs: set[str] | None = None) -> bool:
     """A remove/delete/close goal that names something the window showed at the start ("remove Charlie from the list"):
-    it is done once that is no longer there, whatever Jev makes of the rest."""
-    if not REMOVE_GOAL.match(goal or ""):
+    it is done once that is no longer there, whatever Jev makes of the rest. Out of sight is not gone: a dialog over the
+    list ("Remove item?", still to answer: measured, 4 of 5 delete goals reported done with nothing removed) or another
+    tab than `tabs`, the ones open at the start, hides it."""
+    if not REMOVE_GOAL.match(goal or "") or obs.get("layers") or (tabs is not None and open_tabs(obs) != tabs):
         return False
     names = [n for n in before if len(n) >= 3 and re.search(r"(?<![\w])" + re.escape(n) + r"(?![\w])", goal, re.I)]
     if not names:
@@ -791,6 +802,8 @@ class Session:
         last_change = "nothing yet"
         choice: tuple[dict, dict] | None = None
         win_label = ""
+        fired: tuple | None = None     # the send-like button the last action clicked, with an effect
+        typed: set[str] = set()
 
         def result(status: str, obs: dict | None, note: str = "", probs: dict | None = None) -> dict:
             out = {"status": status, "goal": goal, "window": win_label, "actions": history, "note": note,
@@ -858,6 +871,7 @@ class Session:
         try:
             obs = self.observe(w)
             before_names = {e["label"].lower() for e in obs["elements"]} | {ln.lower() for ln in obs["text"].split("\n")}
+            before_tabs = open_tabs(obs)
         except Exception as ex:  # noqa: BLE001
             return result("blocked", None, f"cannot read that window ({type(ex).__name__}): an administrator-level or "
                           "not-responding window cannot be controlled")
@@ -910,6 +924,8 @@ class Session:
                 probs["done"] = min(probs["done"], 0.29)
             if final and not any(h.startswith(("clicked", "selected")) and f"'{final.lower()}'" in h.lower() for h in history):
                 probs["done"] = min(probs["done"], 0.29)   # the goal ends with a click that has not happened yet
+            if obs["layers"] and REMOVE_GOAL.match(goal):
+                probs["done"] = min(probs["done"], 0.29)   # "Remove item?" still waits for an answer (live: Jev called that done)
             if probs["done"] >= 0.9:
                 return result("done", obs, probs=probs)
             if probs.get("error", 0) >= 0.7:
@@ -949,6 +965,9 @@ class Session:
                         banned.add(target["i"])
                         last_change = f"{describe(target)} is already filled in"
                         continue
+                    if fired:
+                        return result("likely_done", obs, f"clicked {fired[0]} '{fired[1]}' and the window changed: read `page` "
+                                      "to see that it worked", probs)
                     return result("needs_value", obs, f"{describe(target)} needs text: call again with "
                                   f"values={{'{target.get('label') or 'text'}': '<the text>'}}", probs)
             elif tool == "click" and target["kind"] in ("button", "menu item", "link", "list item", "tab"):
@@ -968,6 +987,12 @@ class Session:
                                   "(sends, deletes, pays or closes something); call again with allow_irreversible=True if "
                                   "the user asked for exactly that", probs)
 
+            # Send worked but Jev doesn't call it done yet: clicking it again, or typing the same text into the emptied field,
+            # would do it twice (live: sent=['/rc', '/rc'])
+            if fired and not REPEAT_GOAL.search(goal) and ((tool == "click" and (target["kind"], target["label"]) == fired)
+                                                           or (tool == "type" and (pick in used or value in typed))):
+                return result("likely_done", obs, f"clicked {fired[0]} '{fired[1]}' and the window changed; not doing it a "
+                              "second time: read `page` to see that it worked", probs)
             before = obs["sig"]
             try:
                 label = self._act(tool, target, value, w["id"], escalate, goal, state, values, allow_irreversible)
@@ -982,6 +1007,8 @@ class Session:
                 used.add(pick)
                 label += f" (value '{pick}')"
             history.append(label)
+            if tool == "type":
+                typed.add(value)
             if "(sent)" in label:   # the field emptied on Enter: the message went; typing it again would send it twice
                 obs = self._refresh(w, obs)
                 return result("done", obs, "the message was sent", probs)
@@ -990,7 +1017,7 @@ class Session:
             obs = self._refresh(w, obs)
             if obs is None:
                 return result("done", None, "the window closed after the last action", probs)
-            if obs["sig"] != before and named_gone(goal, before_names, obs):
+            if obs["sig"] != before and named_gone(goal, before_names, obs, before_tabs):
                 return result("done", obs, "what the goal names is gone from the window")
             if obs["sig"] == before:
                 no_effect += 1
@@ -1011,6 +1038,8 @@ class Session:
                     return result("done", obs, f"clicked {describe(target)}, as the goal says: read `page` for what it led to", probs)
                 no_effect = 0
                 deferred.clear()
+                fired = (target["kind"], target["label"]) if (tool == "click" and target is not None and target["kind"] == "button"
+                                                              and SEND_LIKE.search(target["label"]) and not obs["layers"]) else None
                 last_change = f"after '{label}' the window changed" + (
                     f" and now has {', '.join(obs['layers'])}" if obs["layers"] else "")
         return result("max_actions", obs, f"stopped after {max_actions} actions")
@@ -1104,6 +1133,12 @@ class Session:
             irreversible = res["irreversible"].noul >= 0.6 and not asked
         self.button_log.append({"goal": goal, "element": describe(target), **{k: round(res[k].noul, 3) for k in qs}})
         wanted = res["wanted"].noul >= WANTED_MIN
+        # a form is sent only when the goal says so, as in the browser tool (live, bilbo 2026-11-27, no Jev: "set the Country
+        # dropdown to Kenya and select the Large size radio" set both, then clicked Submit; the worker model scored Submit
+        # 1.0 "wanted" 5 of 5 replays, Laya 0.11). A goal that names the button still clicks it (do()'s `named`).
+        if FORM_SEND.search(label) and (NO_SEND.search(goal) or not (SUBMIT_WORDS.search(goal) or SEND_GOAL.search(goal)
+                                                                     or POST_GOAL.search(goal))):
+            wanted = False
         return irreversible, ("pending" not in qs or res["pending"].noul < 0.8), wanted
 
     def _pick_target(self, state, els, options, extra, pseudo=None):

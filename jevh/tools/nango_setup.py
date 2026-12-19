@@ -95,14 +95,14 @@ def _google_steps(provider: str, callback: str) -> list[dict]:
     return [
         {"title": "Make a Google Cloud project (once; Gmail, Calendar and Drive can share it)",
          "url": "https://console.cloud.google.com/projectcreate",
-         "do": "Sign in with the Google account whose data you want to use. Name the project e.g. 'jev-harness' and "
+         "do": "Sign in with the Google account whose data you want to use. Name the project e.g. 'Paragon' and "
                "Create. (If you already have a project for this, use it.)"},
         {"title": f"Turn on the {GOOGLE_NAME.get(provider, 'Google')} API",
          "url": f"https://console.cloud.google.com/apis/library/{api}" if api else "https://console.cloud.google.com/apis/library",
          "do": "Make sure your project is the one selected at the top, then click Enable."},
         {"title": "Set up the consent screen (once per project)",
          "url": "https://console.cloud.google.com/auth/overview",
-         "do": "Get started. App name e.g. 'Jev harness', your email as the support email. Audience: External. Your "
+         "do": "Get started. App name e.g. 'Paragon', your email as the support email. Audience: External. Your "
                "email again as the contact, agree to the policy, Create. (It is a four-part form: App information, "
                "Audience, Contact information, Finish; Next moves on, and reloading the page starts it over. "
                "'User support email' is a dropdown menu, not a text box: browser.do(values={'User support email': "
@@ -124,7 +124,7 @@ def _github_steps(callback: str) -> list[dict]:
     return [
         {"title": "Register an OAuth app on GitHub",
          "url": "https://github.com/settings/applications/new",
-         "do": f"Application name e.g. 'Jev harness'. Homepage URL: http://localhost (anything works). Authorization "
+         "do": f"Application name e.g. 'Paragon'. Homepage URL: http://localhost (anything works). Authorization "
                f"callback URL: exactly {callback} . Leave Device Flow off. Register application."},
         {"title": "Get its Client ID and secret",
          "url": None,

@@ -1,4 +1,4 @@
-# Jev harness configuration. Paths are relative to this file.
+# Paragon configuration. Paths are relative to this file.
 
 jev:
   url: http://127.0.0.1:33001     # the System One adapter (openjev/systemone.py; openjev/README.md)
@@ -8,12 +8,28 @@ jev:
   mode: full                      # full: Jev makes every decision | light (UNVERIFIED): a small model that runs on a CPU (Laya,
                                   #   openjev/laya_bridge.py) makes the decisions it was measured to make well, and the rest are
                                   #   handed off (light.checks). The Settings tab sets both. jevh/light.py, openjev/README.md
+                                  #   | none (UNVERIFIED): no Jev at all. The task's model answers the few decisions that must be
+                                  #   made (the first turn's assistant, the REPL tools' picks: light.none_ask), the worker
+                                  #   chooses its skill and memory itself from what its prompt lists, and the rest are
+                                  #   skipped (or, with light.checks: worker, asked of the task's model as in light mode)
   light:
     checks: worker                # the decisions light Jev hands off: worker (the task's model answers them as one quick question:
                                   #   the checks stay on, each costs a model call) | off (skipped, as when Jev is down)
+    learning: worker              # worker: the task's model says in its final() whether the work is worth a skill and keeps
+                                  #   facts with remember(), whatever `checks` says, at no extra model call | checks: learning
+                                  #   follows `checks`, one call each, and on a server with one slot (Strata) each call
+                                  #   costs the next turn the cache of its whole prompt (evals/bench/notebook_fixes.py)
     backend: laya                 # the request's model in light mode (openjev/systemone.py sends it to the Laya bridge)
     health: http://127.0.0.1:33004/health   # the Laya bridge, shown in Settings > Status in light mode
-    thresholds: {}                # the small model's own thresholds for the decisions it keeps (names as in `thresholds:`)
+    thresholds:                   # the small model's own thresholds for the decisions it keeps (names as in `thresholds:`)
+      skill_none_veto: 0.80       # (Laya v6, evals/skill_tier_cases.py: 0.05 finds more on the cases but loads wrong skills on real requests)
+      skill_fits: 0.12
+      memory: 0.25                # (these from evals/*_cases.py on v6, dev then held-out where there is one; docs/architecture/24-tiers.md)
+      tier_strong: 0.35
+      tool: 0.70
+      interject_status: 0.50
+      newsroom_about: 0.30
+      skill_misfit: 0.70
     # worker: [...] / off: [...]  # which decisions go where (defaults: jevh/light.py WORKER and OFF)
     # max_tokens: 1500            # the quick question's reply budget
     # extra: {chat_template_kwargs: {enable_thinking: false}}   # laid over that request: llama.cpp / vLLM, no thinking
@@ -31,6 +47,8 @@ thresholds:
   approve: 0.50        # in_scope and necessary nouls for persona->persona requests
   tier_strong: 0.55    # P(strong) in Jev's fast/strong Choice at/above which a task keeps the persona's own model
   tool: 0.65           # "need this tool" noul per REPL tool guide (40/42, 0 needless at 0.6-0.7 on tool_cases.py)
+  mcp_server: 0.45     # "needs this kind of tool" noul on an MCP server, asked first when a catalog is too big for one
+                       # Choice (limits.mcp_gate; tuned on Laya: evals/bench/notebook_fixes.py)
   mcp_fits: 0.50       # "needs this tool" noul on the MCP Choice leaders
   fact: 0.88           # learning: "the user states a lasting fact" noul (12/12, 0 false at 0.85-0.9; learn_cases.py)
   same_fact: 0.50      # learning: "old fact made redundant or outdated by the new one" (5/5, 0 false)
@@ -50,6 +68,7 @@ thresholds:
   no_fit: 0.60         # persona creation (evals/persona_cases.py): P("no assistant has the expertise") for a request the catch-all persona handled (specialist 41/42 flagged, ordinary 6/60)
   owned: 0.30          #   ...below this an assistant clearly has it: the gate counts taking it as a theft (requests the personas own: 36/37 below, median 0.00; domain requests: 36/36 above)
   orphan: 0.50         #   ...P("none of these assistants") for a learned skill guide
+  skill_misfit: 0.60    #   ...P("none of these") at or above which a skill fits no persona and one is made for it (Laya, evals/skill_tier_cases.py)
   same_specialist: 0.60  # ...two unhandled requests: "one expert in the subject of each" (28/29 same-subject pairs, 0 of 244 different ones)
   failure_gave_up: 0.85  # failure log's Jev check: "the answer says it couldn't (fully) do it" (not tuned yet:
   failure_missed: 0.85   # evals/failure_cases.py) ... "the answer doesn't deliver what was asked"
@@ -69,6 +88,7 @@ thresholds:
 
 limits:
   max_skills: 1                 # evals: every extra skill was mostly noise
+  tier_seats: 15                # skills Jev reads per Choice once tiers are on: one call, however many there are (jevh/tiers.py)
   max_memory_chunks: 4          # after gating
   memory_candidates_own: 20     # recent turns from the persona's own log
   memory_candidates_shared: 6   # recent turns from other personas (Jev decides if they leak in)
@@ -82,6 +102,11 @@ limits:
                                 # it ran and what came back - until the assistant changes or New session; older
                                 # requests condense at the compaction limit (context.compact_at). 0: a follow-up gets
                                 # the last follow_turns replies only (flag #18, 2026-10-24; evals/bench/session_context.py)
+  jev_turns: 2                  # how many earlier turns Jev sees when it picks skills, tools and memory (0: all of them; a
+                                # worker's whole conversation made those calls slower every turn, notebook #18)
+  mcp_gate: 1                   # 1: a catalog too big for one Choice first asks which MCP servers could help, one call,
+                                # and ranks only their tools; 0: ranks them all (REA's 229 tools: 17 calls every turn).
+                                # Only for a server with a `description:` under mcp_servers naming the jobs it does
   narrate: 1                    # 1: what the worker writes beside a tool call goes to the chat as it works (it held
                                 # links and click-by-click steps meant for the user); 0: only in the thinking view
   ask_timeout: 1800             # seconds a worker's ask_user() waits for the user before carrying on
@@ -100,8 +125,15 @@ limits:
                                 # (long commands: start_job() in the background)
   output_cap: 4000              # chars of REPL output shown to the model per step
   max_mcp_tools: 3              # MCP tool descriptions per task, after Jev's pick
+  # Jev calls cut on 2026-11-17 from 89 real turns (training.db, Laya): evals/bench/jev_trim.py
+  collab_suggest: 0             # 1: Jev suggests collaborators before each task (one call). 10 suggestions in 89 turns, none
+                                # followed by a hand-off; the worker still hands off with request() when it needs to
+  tool_gate: 0                  # 1: Jev picks which tool guides go in the prompt (one call). It gave the guide in 9 of 76
+                                # uses: workers found the rest with help(). 0: every tool's guide goes in
+  batch_rounds: 1               # 1: a Choice too big for the backend sends all its rounds in one request (as the REPL tools
+                                # do), then the final; 0: one call per round (memory: 3.4 a turn; one MCP server: 18)
 
-# The model's context window, as LM Studio loaded it (jevh/context.py; `jevh context` shows what the harness sees).
+# The model's context window, as LM Studio loaded it (jevh/context.py; `paragon context` shows what the harness sees).
 context:
   detect: true       # ask LM Studio what each model is loaded with, before each step; false: never ask
   compact_at: 0.8    # older steps condense once the prompt is this share of the window (the reply's room is kept:
@@ -145,19 +177,67 @@ newsroom:
   summary_items: 10      # the newest items a summary is written from
   summary_tokens: 700    # its reply budget
 
-# Cron jobs (jevh/cron.py, docs/architecture/23-cron.md): tasks the assistant does on a schedule, made on the dashboard's Cron page.
-# Each run is a turn of its own in a fresh session; the dashboard has to be running for jobs to start.
-# NOT VERIFIED on live models yet: run `python evals/bench/cron.py` (see docs/architecture/23-cron.md).
-cron:
+# Calendar (jevh/calendar.py, docs/architecture/23-calendar.md): tasks the assistant does on a day, made on the
+# dashboard's Calendar page, from `paragon calendar`, or by an assistant with its `calendar` tool. The old Cron
+# page's jobs (workspace/cron.db) come over once, as repeating tasks.
+# Each run is a turn of its own in a fresh session; the dashboard has to be running for tasks to start.
+# NOT VERIFIED on live models yet: run `python evals/bench/calendar.py` (see docs/architecture/23-calendar.md).
+calendar:
   enabled: true
-  tick: 20               # seconds between checks for jobs that are due
-  grace_minutes: 10      # a job whose time came while you were mid-turn waits this long; later than that the run is "missed"
-  min_minutes: 5         # the shortest time between two runs of one job
+  tick: 20               # seconds between checks for tasks whose time has come
+  grace_minutes: 10      # a task whose time came while you were mid-turn waits this long; later than that the run is "missed"
+  min_minutes: 5         # the shortest gap between two runs of one task
   timeout_minutes: 60    # a run still going after this long is stopped
-  keep_runs: 30          # runs kept per job
-  max_jobs: 40
+  keep_runs: 30          # runs kept per task
+  max_events: 200
+
+# Blueprints (jevh/blueprint.py, docs/architecture/26-blueprint.md): workflows of assistants drawn as a node graph on the
+# dashboard's Blueprint page. Each run is a team at work: one fresh session, each node a turn of it, pinned to its
+# assistant. Runs happen when you ask (the page, or `paragon blueprint run`); nothing is scheduled.
+blueprint:
+  timeout_minutes: 60    # a run still going after this long is stopped
+  keep_runs: 30          # runs kept per blueprint
+  max_blueprints: 60     # how many blueprints a workspace keeps
+  max_nodes: 30          # (the graph itself is capped at 40 nodes in jevh/blueprint.py)
+  answer_cap: 6000       # characters of a run's answer (and of each node's, in its log) kept on the page
+  context_cap: 8000      # characters of upstream answers a node is shown in total (shared fairly; a cut one says so)
+  check: true            # after the team, a checker turn judges the work against the request; a FIX names a worker to redo
+  check_retries: 1       # how many times a FIX redoes a worker (and the ones after it) before the run ends saying what is still wrong
+  accept: false          # true: each worker is told up front what the check will look at and checks its own part before it finishes (evals/bench/blueprint.py arms accept: same pass rate, ~40% slower on the cases so far)
+  check_persona: null    # the assistant that checks (null: Jev routes it, as for any request)
+  on_fail: skip          # a failed worker: skip only what depends on it (other branches go on), or stop the team
+  parallel: 1            # ready branches side by side: 1, or 2 (a second session works the other branch; uses both model slots)
+  lead_persona: null     # lead mode: the assistant that plans, briefs and judges (null: Jev routes it)
+  lead_rounds: 3         # lead mode: rounds of work the lead may give out before it must say done
+  # each of these can be set per blueprint on its page (How the team runs), or by the worker's tool when you ask
 
 learning: true                  # remember facts and learn skills after successful turns (jevh/learn.py)
+
+# Training data for the next small Jev (jevh/training.py, docs/architecture/25-training.md): every decision, who answered it
+# and how the turn ended, in <workspace>/training.db. Stays on this computer. Off until you turn it on, because it keeps what
+# you ask for, word for word. `paragon training stats`, `judge`, `export`.
+training:
+  enabled: false
+  max_mb: 2048                   # past this the oldest rows go
+  max_state_chars: 40000         # a bigger state isn't kept
+  scrub_words: []                # names `export` should mask (emails, phones, addresses and keys it finds itself)
+  judge:                         # the strong model's opinion of what the small model decided
+    auto: false                  # the dashboard runs it inside `hours`; else run `paragon training judge`
+    hours: [1, 6]                # local time, first hour to the hour it stops
+    idle_minutes: 20             # judging replaces a one-slot server's prompt: only after this long with nothing going on
+    per_night: 1500
+    max_prompt_chars: 16000
+    # model: {provider: strata, model: ...}   # default: models.strong
+
+# What Jev reads first (jevh/tiers.py, evals/skill_tier_cases.py). Nothing is tiered until `paragon assign` has run once.
+# A persona reads its own skills that are in use; the rest of what it may be offered waits behind them.
+tiers:
+  enabled: true
+  skill_idle_days: 30            # a skill not used for this long moves back a tier (a guess, see the bench)
+  skill_keep: 5                  # ...but a persona always keeps its 5 most recently used in the first tier
+  persona_idle_days: 60          # a persona not used for this long moves back a tier (a guess)
+  persona_keep: 8                # ...but the 8 most recently used stay (a Choice this small costs one call anyway)
+  share: 0.30                    # a persona this likely to use a skill shares it with the one Jev picked as its home
 
 persona_creation:                # jevh/forge.py: a persona drafted when a request or a learned skill fits none
   enabled: true
@@ -167,9 +247,32 @@ persona_creation:                # jevh/forge.py: a persona drafted when a reque
   compare_last: 40               # a new unhandled request is compared with this many of the latest pooled ones (all of them)
   coherent: true                 # ...and a cluster must be similar throughout, not just to the newest request
   tools: []                      # REPL tools a draft gets (project, web, browser, nango): none until you widen them
-  max_steps: 80
+  max_steps: 80                  # a draft's step limit; the hand-written personas set theirs
+                                 #   in personas/<name>.yaml (300 each on this machine)
   gate_probes: 8                 # earlier requests re-routed to check the draft takes none of them
   max_steals: 0                  # ...and how many it may take before it stays inactive
+
+# /goal <request>: a long task worked the S.W.T.E.I.M. way, Start With The End In Mind (jevh/goal.py; live bench
+# evals/bench/goal_swteim.py). The finished product is described as checkable behaviour first, then the plan is worked out
+# backwards from it and each step tested.
+goal:
+  max_steps: 600   # the lead worker's step limit on a /goal turn (a normal turn: the persona's own, 300)
+  clarify: true    # ask the user about what is unclear before building; false: decide and write the assumptions down
+  method: v2       # the wording (jevh/goal.py): v2 (default since 2026-10-27, from evals/bench/goal_swteim.py) adds "a rough
+                   # whole version first, kept saved" to v1, the first wording
+  remind: false    # the harness reminds the worker when GOAL.md, then the deliverable, is still missing (jevh/goal.py Watch)
+  goal_by: 4       # steps without GOAL.md before the first reminder
+  deliver_by: 4    # steps after GOAL.md with nothing at the deliverable's path before the first reminder
+
+# The prompt enhancer (jevh/enhance.py, off by default): when on, the task's own model takes one look at the message
+# before the worker starts - it leaves clear messages and short conversational replies alone, rewrites a request the
+# conversation says is vague, and asks 1-3 questions when a wrong guess would waste the whole task. Only the worker's
+# request changes: routing, skills, memory, history and the final() gate keep what you typed. `*` before a message skips
+# it once. One extra model call per turn when on (a side call costs a one-slot server the worker's prompt cache, so it
+# runs before the worker's first request, never in the middle of its conversation).
+enhance:
+  enabled: false   # the toggle: the dashboard's chat bar chip, `paragon --enhance`, /enhance on|off (settings.yaml keeps it)
+  max_tokens: 700  # one short line of JSON, no thinking (jevh/light.py asks its side questions the same way)
 
 # A message sent while a task runs (jevh/interject.py, docs/architecture/16-interjection.md) is added to the task's prompt;
 # Jev only tells a question about progress (answered on the side, a quick reply) and a swap of the request.
@@ -177,7 +280,13 @@ persona_creation:                # jevh/forge.py: a persona drafted when a reque
 interject:
   enabled: true
   classify: true         # Jev tells a question and a swap; false: every message without a command is just added to the prompt
+  classify_timeout: 8    # seconds to wait for that; past it the message is just added to the task (the model it asks may be
+                         # busy with the task itself, or a team: waiting held the message back from the page for minutes)
   redirect: true         # a correction cuts the model's reply in flight; false: it waits for the next step
+  show_work: true        # a question about progress is answered with the files made so far and a picture of the browser page
+  show_files: 4          # at most this many per answer
+  ask_worker: true       # the worker hears the question too (it interrupts nothing) and sends its work with its next step
+  worker_wait: 45        # seconds it gets before the task's model answers on the side instead (below)
   aside_model: true      # a question about progress is also answered by the task's own model
   aside_context: digest  # what that quick reply is given: digest (the task and its last steps) | full (the worker's whole
                          # conversation: only worth it on a server that shares one prompt cache between requests, vLLM)
@@ -191,7 +300,8 @@ interject:
 verify:
   enabled: true
   max_bounces: 2           # times a worker is sent back to fix problems; after that, accepted with a warning
-  render_html: true        # open HTML artifacts in a headless browser (script errors, blank page)
+  render_html: true        # open HTML artifacts in a headless browser (script errors, blank page, missing files)
+  serve_pages: true        # ... served on localhost, not opened from disk (file:// broke ES modules, fetch(), "/x" paths)
   check_answer: true       # Jev: does the answer hold up against the work log?
   review: true             # risky project changes (Jev's first pass) get a full review by the strong model
   review_tier: auto        # the reviewer: auto (Jev: strong if a mistake could be severe - access, secrets,
@@ -252,6 +362,8 @@ personas_dir: personas
 skills_dirs:                    # first root wins on name clashes; hidden dirs (.archive) skipped
   - skills                      # add more roots in config.local.yaml, e.g. a Hermes skills folder
 workspace: workspace
+ideas_file: feature-ideas.md       # in the workspace: every worker (chat, Calendar, Blueprint teams) is told it may add
+                                  # what would make the harness better there; "" = off
 
 # Jev sends easy tasks here (per task, incl. hand-offs); hard ones keep the persona's own model.
 # Remove this block to disable tiering. Personas can opt out with `fast_ok: false`.

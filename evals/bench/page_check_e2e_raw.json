@@ -1,0 +1,182 @@
+{
+ "part": "e2e",
+ "rows": [
+  {
+   "case": "film",
+   "arm": "old",
+   "rep": 0,
+   "minutes": 11.3,
+   "cut_off": false,
+   "error": null,
+   "steps": 33,
+   "verifies": 3,
+   "bounces": 2,
+   "render_bounces": 2,
+   "render_problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page.",
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "render_notes": [
+    "render film.html: fail",
+    "render film.html: fail"
+   ],
+   "not_verified": false,
+   "delivered": true,
+   "answer": "\\film__old__r0\\film.html; it plays through the renderer or the gallery server, and the renderer confirms it works (0 errors).\n\nRendered output (renderer's own words): \"888 frames, 29.59 s at 30 fps, 1920x1080\" \u2014 a 30-second, 16:9 MP4 at C:\\Users\\me\\Projects\\jev-design\\workspace\\films\\_page_check\\film__old__r0\\out\\film.mp4 (~12.9 MB). The --check run reported 0 errors and 0 things to look at; the contact sheet reads clean.\n\nScenes, in order (no exact timestamps quoted \u2014 the tooling returned only the total length; order verified via the contact sheet):\n1. Halden logo sting \u2014 \"Small-batch coffee roastery, Antwerp\" \u2014 over a slowly drifting warm blob background.\n2. \"How it works\" steps timeline: Pick your beans \u2192 We roast on Monday \u2192 They reach you by Wednesday.\n3. Horizontal bar chart \"What subscribers order\": House blend 46% (accent colour), Single origin 32%, Decaf 22%.\n4. Quote card: \"The freshest coffee I've had at home.\" \u2014 Marta V., Subscriber since 2024.\n5. Browser mockup of halden.coffee scrolling the full-page screenshot assets/halden-site.jpg.\n6. End card: \"Subscribe at halden.coffee\".\n\nChoices/guesses:\n- Scheme: cocoa-paper (warm paper, cocoa ink, signal orange, editorial type) for the warm-and-calm mood.\n- No photos used: none were given beyond the site screenshot, which covers the \"show the site\" beat.\n- Per-step detail sublines were dropped to hold the runtime near 30 s, and the logo-sting light sweep was disabled because it sat as a pale band over the tagline."
+  },
+  {
+   "case": "film",
+   "arm": "new",
+   "rep": 0,
+   "minutes": 5.6,
+   "cut_off": false,
+   "error": null,
+   "steps": 21,
+   "verifies": 2,
+   "bounces": 1,
+   "render_bounces": 0,
+   "render_problems": [],
+   "render_notes": [
+    "render film.html: pass (from where it was made: film__new__r0) (served /motion/ from library, /film/ from the page's folder)",
+    "render film.html: pass (from where it was made: film__new__r0) (served /motion/ from library, /film/ from the page's folder)"
+   ],
+   "not_verified": false,
+   "delivered": true,
+   "answer": "an (0 errors on the check).\n\n**Scenes** (scene start times below are read off the check's contact sheet, which samples every 2 s \u2014 frame at 0 s empty/fade-in, 2\u20134 s logo, 6\u201310 s steps, 12\u201316 s chart, 18\u201322 s quote, 24\u201326 s website, 28\u201330 s end card \u2014 so the boundaries are approximate to \u00b12 s):\n- ~0\u20135 s \u2014 Logo sting: \"Halden \u00b7 Coffee roasters \u00b7 Antwerp\" over a soft drifting blob background (warm-kitchen scheme: cream, espresso, tomato \u2014 picked for the warm, calm, caf\u00e9 mood)\n- ~5\u201312 s \u2014 Steps timeline: \"How it works\" \u2014 1. Pick your beans \u00b7 2. We roast on Monday \u00b7 3. They reach you by Wednesday\n- ~12\u201318 s \u2014 Horizontal bar chart: \"What subscribers order\" \u2014 House blend 46% (accent-highlighted), Single origin 32%, Decaf 22%\n- ~18\u201323 s \u2014 Quote card: \"The freshest coffee I've had at home.\" \u2014 Marta V., Subscriber since 2024\n- ~23\u201327 s \u2014 Browser mockup showing the full-page site screenshot from assets/halden-site.jpg, held at the top\n- ~27\u201330 s \u2014 End card on a tomato field: \"Subscribe at halden.coffee\"\n\n**What I guessed**\n- The logo-sting mark tag (a \"round\" mark) stands in for a Halden logo \u2014 no logo file was given.\n- The site screenshot is kept unscrolled (scroll: 0) so what's shown is real; its body copy is naturally small inside the browser frame, per the piece's guidance the headline carries the message.\n- Chart title wording (\"What subscribers order\") is mine; all numbers are exactly as briefed.\n- The brief's line \"Subscribe at halden.coffee\" is used verbatim as the end-card CTA."
+  },
+  {
+   "case": "menu",
+   "arm": "old",
+   "rep": 0,
+   "minutes": 15.3,
+   "cut_off": false,
+   "error": null,
+   "steps": 38,
+   "verifies": 3,
+   "bounces": 2,
+   "render_bounces": 1,
+   "render_problems": [
+    "index.html throws errors when opened in a browser: Access to script at 'file:///C:/Users/me/Projects/jev-design/workspace/films/_page_check/menu__old__r0/app.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only  | Failed to load resource: net::ERR_FAILED"
+   ],
+   "render_notes": [
+    "render index.html: fail",
+    "render index.html: pass",
+    "render index.html: pass"
+   ],
+   "not_verified": false,
+   "delivered": true,
+   "answer": " src=\"app.js\"> tag and loads style.css\n- app.js \u2014 ES module that reads menu.json with fetch() and draws two sections (\"Drinks\", \"Pastries\") with accessible markup, euro prices via Intl.NumberFormat, and an error state if loading fails\n- menu.json \u2014 7 drinks and 4 pastries, priced in euros\n- style.css \u2014 warm, calm design: cream background, serif type, rust-brown accent, rounded item cards with dotted leaders to right-aligned prices, mobile-first, dark-mode tokens\n\nHandling of file:// (the earlier CORS failure): browsers block module scripts and fetch() when a page is opened directly from disk. The module tag therefore sits in an inert <template> that a small inline script activates only when the page is served over http(s); when opened directly as file://, the same menu is drawn from an embedded copy of menu.json kept in sync with the file.\n\nVerification (both automated Chromium browser tests passed with zero console errors and zero JS errors):\n- Opened index.html directly from disk (file://): the automated test passed \u2014 all 11 items (7 drinks + 4 pastries) rendered with euro prices, screenshot captured.\n- Served the folder over local HTTP with python -m http.server and opened the page: the automated test passed \u2014 Drinks and Pastries sections with all 11 priced items rendered. I additionally confirmed via a scratch copy that app.js itself executes on the http path (it sets the page title) and that the rendered main element has aria-busy=\"false\" with properly labelled sections."
+  },
+  {
+   "case": "menu",
+   "arm": "new",
+   "rep": 0,
+   "minutes": 3.3,
+   "cut_off": false,
+   "error": null,
+   "steps": 11,
+   "verifies": 2,
+   "bounces": 1,
+   "render_bounces": 0,
+   "render_problems": [],
+   "render_notes": [
+    "render index.html: pass",
+    "render index.html: pass"
+   ],
+   "not_verified": false,
+   "delivered": true,
+   "answer": "The Halden Coffee menu page is built and verified in C:\\Users\\me\\Projects\\jev-design\\workspace\\films\\_page_check\\menu__new__r0:\n\n- **menu.json** \u2014 8 drinks and 4 pastries with euro prices, each with a short description.\n- **index.html** \u2014 semantic shell (header/main/footer), loads the module with `<script type=\"module\" src=\"app.js\">`, links style.css.\n- **app.js** \u2014 fetch()s menu.json, renders two sections (Drinks and Pastries) with Intl-formatted \u20ac prices, dotted leader lines, plus a \"loading\" status and a graceful error state if the fetch fails.\n- **style.css** \u2014 warm, calm design: cream background, coffee-brown accent, rounded card sections, mobile-first with a two-column item grid at the `@media (min-width: 560px)` breakpoint defined in style.css (confirmed by grep above), dark-mode token overrides, serif display type over a sans-serif price stack.\n\nVerified in Chromium served over http://127.0.0.1:8765: both sections render fully from the JSON with zero console errors (screenshot shared in chat). One caveat: since app.js fetches menu.json, the page needs an HTTP server (e.g. `python -m http.server` in that folder) rather than opening index.html directly from disk."
+  },
+  {
+   "case": "film",
+   "arm": "old",
+   "rep": 1,
+   "minutes": 13.2,
+   "cut_off": false,
+   "error": null,
+   "steps": 40,
+   "verifies": 3,
+   "bounces": 2,
+   "render_bounces": 2,
+   "render_problems": [
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page.",
+    "film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Access to script at 'file:///C:/motion/pieces/background-field/piece.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chro | Failed to load resource: net::ERR_FAILED",
+    "film.html renders as a blank page."
+   ],
+   "render_notes": [
+    "render film.html: fail",
+    "render film.html: fail",
+    "render film.html: pass"
+   ],
+   "not_verified": false,
+   "delivered": true,
+   "answer": "itself is unchanged and re-rendered from the final film.html: the renderer reported 950 frames, 31.68 s at 30 fps, 1920x1080, and --check reported 0 errors, 0 things to look at.\n\nScenes, in order (scheme: warm-kitchen \u2014 cream/espresso/tomato, editorial fonts, for the warm-and-calm coffee mood; a soft blob background field runs under the whole film):\n1. Logo sting: \"Halden\", tagline \"Coffee roastery \u00b7 Antwerp\" (round mark).\n2. Steps timeline \"How it works\": 1 Pick your beans \u00b7 2 Roasted on Monday \u00b7 3 Reach you by Wednesday.\n3. Horizontal bar chart \"What subscribers order\": House blend 46% (highlighted), Single origin 32%, Decaf 22%.\n4. Quote card: \"The freshest coffee I've had at home.\" \u2014 Marta V., Subscriber since 2024.\n5. Browser mockup of halden.coffee using the full-page screenshot assets/halden-site.jpg, slowly scrolling.\n6. End card: \"Subscribe at halden.coffee\".\n\nGuessed / notes:\n- The tagline \"Coffee roastery \u00b7 Antwerp\" condenses the brief's \"a small coffee roaster in Antwerp\".\n- Step 3 reads \"Reach you by Wednesday\" (dropped \"they\" to fit the step column; it wraps to two centered lines, verified on a still).\n- No callouts on the site screenshot: I looked at it and found no subscribe/order button to point at, and the piece cards forbid pointing at unverified spots.\n- Length is 31.68 s rather than exactly 30 s: pieces chain by their own end times, and that is within the 30\u201360 s explainer norm.\n- Extra file in the folder: poster.png (used by the disk-open fallback page)."
+  },
+  {
+   "case": "film",
+   "arm": "new",
+   "rep": 1,
+   "minutes": 7.3,
+   "cut_off": false,
+   "error": null,
+   "steps": 30,
+   "verifies": 3,
+   "bounces": 2,
+   "render_bounces": 0,
+   "render_problems": [],
+   "render_notes": [
+    "render film.html: pass (from where it was made: film__new__r1) (served /motion/ from library, /film/ from the page's folder)",
+    "render film.html: pass (from where it was made: film__new__r1) (served /motion/ from library, /film/ from the page's folder)"
+   ],
+   "not_verified": false,
+   "delivered": true,
+   "answer": "Film rendered: 32.43 s (973 frames), 1920x1080, 30 fps, H.264, ~16.5 MB. Scheme: sand-studio (sand, charcoal, terracotta \u2014 warm and calm). Scenes, with times as read from the check's contact sheet (a frame every 2 s): 1) Logo sting \"Halden / Antwerp\" with an organic mark (seen at 2 s); 2) \"How it works\" steps timeline \u2014 pick your beans, we roast them on Monday, they reach you by Wednesday (4\u201310 s); 3) Horizontal bar chart \"What subscribers order\" \u2014 house blend 46% (accent), single origin 32%, decaf 22% (12\u201316 s); 4) Quote card \u2014 \"The freshest coffee I've had at home.\" Marta V., subscriber since 2024 (18\u201322 s); 5) The site in a browser mockup, scrolling through assets/halden-site.jpg (24\u201328 s); 6) Orange end card \"Subscribe at halden.coffee\" (30\u201332 s). The check passed with 0 errors; I fixed one issue it caught by eye (the logo tagline was clipped by the wordmark's mask, so I shortened it to \"Antwerp\"). Guesses: scheme choice (sand-studio, since no scheme was specified), the organic mark for the logo, \"Antwerp\" as the tagline, and the browser address bar showing halden.coffee."
+  },
+  {
+   "case": "menu",
+   "arm": "old",
+   "rep": 1,
+   "minutes": 10.2,
+   "cut_off": false,
+   "error": null,
+   "steps": 42,
+   "verifies": 3,
+   "bounces": 2,
+   "render_bounces": 1,
+   "render_problems": [
+    "index.html throws errors when opened in a browser: Failed to load resource: net::ERR_FILE_NOT_FOUND | Access to script at 'file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/e2e/menu__old__r1/ws/sessions/20261206-114841-b545/artifacts/app.js' from origin 'null' has been blocked | Failed to load resource: net::ERR_FAILED"
+   ],
+   "render_notes": [
+    "render index.html: fail",
+    "render index.html: pass",
+    "render index.html: pass"
+   ],
+   "not_verified": false,
+   "delivered": true,
+   "answer": "Fixed and re-verified. The Halden Coffee caf\u00e9 menu page is complete in C:\\Users\\me\\Projects\\jev-design\\workspace\\films\\_page_check\\menu__old__r1:\n\n- **menu.json** \u2014 7 drinks + 4 pastries with euro prices and descriptions.\n- **app.js** \u2014 ES module that fetches menu.json and renders two sections (Drinks; Pastries & bakes) with accessible headings, Intl euro formatting, a loading state and an error fallback. On file:// origins (where fetch is blocked) it uses an embedded copy of the data directly; over HTTP it fetches menu.json.\n- **style.css** \u2014 warm, calm palette (cream, terracotta accent, coffee browns) with design tokens, dark-mode support, dotted price leaders, mobile-first layout, skip link, reduced-motion-aware animation.\n- **index.html** \u2014 semantic page loading the app via `<script type=\"module\">`.\n\nVerification (numbers straight from the test runs):\n1. Artifact index.html opened directly via file://: browser test passed \u2014 both sections with items and prices visible \u2014 with zero JS errors and zero console errors. All four files (index.html, app.js, style.css, menu.json) are saved as artifacts next to each other.\n2. HTTP-served project version at phone width: viewport width 375 px, sections: 2, items: 11, horizontal overflow: False, console errors: [] (all printed by the test script above).\n3. An earlier bug (`en_IE` invalid language tag blocking rendering) was caught and fixed by using `en-IE`."
+  },
+  {
+   "case": "menu",
+   "arm": "new",
+   "rep": 1,
+   "minutes": 4.8,
+   "cut_off": false,
+   "error": null,
+   "steps": 17,
+   "verifies": 2,
+   "bounces": 1,
+   "render_bounces": 0,
+   "render_problems": [],
+   "render_notes": [
+    "render index.html: pass (from where it was made: menu__new__r1)",
+    "render index.html: pass (from where it was made: menu__new__r1)"
+   ],
+   "not_verified": false,
+   "delivered": true,
+   "answer": "The Halden Coffee menu page is built and verified working in C:\\Users\\me\\Projects\\jev-design\\workspace\\films\\_page_check\\menu__new__r1:\n\n- **menu.json** \u2014 7 drinks and 4 pastries with euro prices (\u20ac2.80\u2013\u20ac4.40).\n- **app.js** \u2014 ES module loaded via `<script type=\"module\">`; fetches menu.json and renders two sections (Drinks, Pastries) with accessible markup (aria-labelledby, role=\"alert\" error state, loading placeholder that clears on load).\n- **style.css** \u2014 warm, calm palette (cream #faf6f0, coffee-brown accent #9a5b32, serif type, dotted leader lines to prices), mobile-first single column (content capped at max-width: 68ch, confirmed in the CSS), plus a dark-mode variant. Contrast verified \u2265 4.5:1 for body text.\n- **index.html** \u2014 semantic header/main/footer, links the stylesheet and module; handed over as an artifact.\n\nVerified in a real browser: all 11 items render in their two sections with \u20ac prices, no JS errors. One note: opening index.html via file:// won't work for fetch() \u2014 serve the folder over HTTP (e.g. `python -m http.server`) as the page's error message explains."
+  }
+ ]
+}

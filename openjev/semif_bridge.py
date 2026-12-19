@@ -19,7 +19,7 @@ Serving
   released.
 - Shared-state caching (SEMIF_PREFIX_CACHE=0 turns it off): every question of a request starts with the same state, so
   the state runs once and each question continues from a copy of its cache (~38% faster on a 2k-token state with 5
-  questions; yes/no answers move by ~0.003, and jev-harness's routing, skill, memory, tool, follow-up, learning and
+  questions; yes/no answers move by ~0.003, and Paragon's routing, skill, memory, tool, follow-up, learning and
   browser evals gave identical results with it on).
 - Inputs over 2048 tokens run in 2048-token pieces through the cache: on a 16 GB RTX 4080 the peak stayed ~8.7 GB at any
   length, where whole inputs spilled into system RAM from ~6k tokens. Shorter inputs take SemIf's own single forward.

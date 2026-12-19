@@ -3,10 +3,10 @@
 Other computers the worker can use (files, a shell, the screen, the browser and desktop tools), connected to the
 dashboard, and the accounts that sign in to it from anywhere on the tailnet. User guide: [../devices.md](../devices.md).
 
-Files: `jevh/accounts.py` (accounts, sign-in sessions, devices, pairing codes; `jevh users`), `jevh/devices/hub.py` (the
-connections, a worker's call), `jevh/devices/agent.py` (the device's side; `jevh device`), `jevh/devices/ops.py` (what a
+Files: `jevh/accounts.py` (accounts, sign-in sessions, devices, pairing codes; `paragon users`), `jevh/devices/hub.py` (the
+connections, a worker's call), `jevh/devices/agent.py` (the device's side; `paragon device`), `jevh/devices/ops.py` (what a
 device does), `jevh/devices/wire.py` (the messages, files inside them), `jevh/tools/devices.py` (the worker's tool),
-`jevh/app.py` (`jevh app`: window, tray, agent), `jevh/web/server.py` (the guard, `/login`, `/auth/*`, `/api/devices*`,
+`jevh/app.py` (`paragon app`: window, tray, agent), `jevh/web/server.py` (the guard, `/login`, `/auth/*`, `/api/devices*`,
 the WebSocket), `jevh/web/static/login.html`, the Devices section of the Settings page in `index.html`. Tests: `tests/test_devices.py`. Live:
 `evals/devices_cases.py` (Jev's tool pick), `evals/bench/devices.py` (full turns).
 
@@ -50,7 +50,7 @@ sequenceDiagram
 | Each click and field on the device | Jev, as on the hub (the browser and desktop tools run there unchanged) | `ops.Ops.tool` |
 | A shell command needs a yes | code: `ops.RISKY` (delete, kill, format, shutdown, force-push...) | `ops.Ops.sh` |
 | Delete / overwrite | code: always undoable (trash/, backups/ on the device) | `ops.Ops._keep` |
-| What a device may ask the hub | code: `look` and `ask_user` only (`hub.HOST_NAMES`); Jev on `/v1/systemone` and `/health` only | `hub.DeviceHub._answer_host/_answer_jev` |
+| What a device may ask the hub | code: `look` and `ask_user` only (`hub.HOST_NAMES`); Jev on `/v1/systemone` and `/health` only (no Jev: the calling task's model) | `hub.DeviceHub._answer_host/_answer_jev` |
 | Who gets in from another device | code: a signed-in session (accounts exist) or the launch key (none yet) | `server.guard` |
 
 ## "This computer": where a message was written
@@ -85,7 +85,11 @@ worker answered "Which one is DESKTOP-AUIDSM2?". With no device online `_devices
   with code 4401. The agent stops trying on 4401, and retries any other close with backoff (2 s doubling to 60 s).
 - **Jev stays on the hub.** The browser and desktop tools build their Jev client from `JEVH_JEV_URL`. On a device that
   is the agent's proxy, which forwards over the connection. So a device needs no Jev and no GPU, and its decisions use
-  the same backend as the hub's.
+  the same backend as the hub's. With no Jev (`jev.mode: none`, `DeviceHub.jev_here`) the hub does not forward them to
+  `jev.url`: the agent sends the id of the call in progress with each question, and the hub asks that call's
+  `on_host("jev", ...)`, the worker's own `jev()`, so the task's model answers as it does for the hub's REPL tools.
+  (Before 2026-11-28 they went to the adapter anyway, and every `browser.do`/`read`/`click` on a device failed with
+  "semif bridge unreachable": flag 26.) An older agent that sends no call id gets its one call in progress.
 - **The device's own tools, unchanged.** `ops.Ops.tool` imports `jevh.tools.browser` / `desktop` on the device and calls
   the function asked for (public functions only). A result's path to a file the tool made (a screenshot) is sent as
   the file, and the harness writes it into the task's folder.
@@ -93,7 +97,7 @@ worker answered "Which one is DESKTOP-AUIDSM2?". With no device online `_devices
   command there is killed. A browser or desktop step in progress finishes its current action. The call returns
   `Cancelled` at once.
 - **One app per device process.** The agent sets `JEVH_JEV_URL` for its whole process, so it must not run inside a hub
-  process: its workers would inherit it. The bench runs its device as its own `jevh device run` process for this
+  process: its workers would inherit it. The bench runs its device as its own `paragon device run` process for this
   reason.
 - **The device folder is not `~/.jevh`.** Once `~/.jevh` exists the harness reads personas and skills from it and writes
   learned skills there. A device creating it would change how a hub on the same machine behaves. Device state is in

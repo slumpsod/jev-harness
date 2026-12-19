@@ -198,6 +198,53 @@ on a timer, so you only set them up). Use it to follow something over time; for 
         "generate or edit images and video with ComfyUI workflows",
         """comfy (ComfyUI): wf = comfy.load(name); comfy.find(wf, class_type); comfy.set(wf, {"node.input": v});
 comfy.seed(); paths = comfy.run(wf) -> saved artifacts. comfy.workflows() lists the available files."""),
+    "blueprint": ToolInfo(
+        "compose a project as a team of assistants on a Blueprint - ONLY when the user asks for a team, "
+        "never proactively: cast the workers, write the part each plays, wire the order, and save it for "
+        "the user to review, edit and run on the Blueprint page; also list, show, edit, remove and read the "
+        "runs of saved teams. For 'spin up a team for X' / 'compose a blueprint' / multi-part projects (a "
+        "game, a site, a campaign) that several assistants should do in order - not for a task you can just "
+        "do in one turn, not for running a team (that is the user's), and not on your own initiative",
+        """blueprint (the user's Blueprint page: teams of assistants drawn as a node graph; you compose, the user
+runs). Compose ONLY when the user asks for a team - never proactively: if a project looks like it would
+benefit from one, suggest a team and wait for the user's go-ahead. When asked, and the project is several
+parts that different assistants should do in order, use it; a task one assistant can do in one turn you
+just do yourself.
+- blueprint.personas() -> [{name, description}]: the assistants you can cast. A worker with no persona
+  is left to Jev to route at run time.
+- blueprint.create(name, description, workers, wires=None, is_block=False) -> {id, name, order, ...}:
+  workers is [{"title": "Story", "persona": "daily_assistant", "desc": "the part it plays: what it must
+  produce and any of the user's requirements that belong to it (style, story, platform)"}], or plain
+  title strings. A worker may also be {"title": ..., "block": <saved blueprint id or name>}: a saved
+  team reused as one node. Wired in the order you list them, unless you pass wires (pairs of titles or
+  ids) to branch or merge. A loop is refused. The desc is all the worker sees of the request: carry the
+  user's own words into it. A worker may lead others: {"title": "Director", "persona": ..., "team":
+  ["Art", "Code"]} wires them into it, and it briefs them and judges their work instead of them running
+  on their own (with no wires given only the teams are wired: pass wires for the rest of the order).
+- blueprint.list(); blueprint.show(bp); blueprint.update(bp, name=..., description=..., workers=...,
+  wires=..., is_block=..., options=...); blueprint.runs(bp, n=5); blueprint.delete(bp) - `bp` is an id
+  or part of a name.
+- options (only when the user asks): {"mode": "lead", "lead_persona": ...} one assistant plans, briefs
+  and checks the others; {"parallel": 2} independent branches side by side; {"on_fail": "stop"};
+  {"check": False}. Default: the drawn order, a failed worker skips only what depends on it, and the
+  work is checked against the request at the end.
+- After you save or edit, tell the user the team is on the Blueprint page: what each worker does and in
+  what order, that they can edit any node there or ask you to change it, and that running is theirs
+  (the page's Run button, or `paragon blueprint run <id> "the request"`).""",
+        pointer="blueprint composes and edits the user's Blueprint teams (workflows of assistants as a node "
+                "graph): for 'compose a team / blueprint for X' or a multi-part project, read help(blueprint) "
+                "and use it instead of looping workers yourself."),
+    "calendar": ToolInfo(
+        "put a task on a day so the assistant does it then: anything for today, tomorrow, a date, a weekday or on a "
+        "repeat ('every weekday at 8:30'); the assistant's own calendar, made by it or by the user",
+        """calendar (the assistant's own calendar; the dashboard runs the tasks while it is open):
+- calendar.upcoming(7) -> the tasks on in the next 7 days, soonest first.
+- calendar.add("Morning mail", "Summarize my unread mail", on="tomorrow", at="8:30") -> the task as saved.
+  on: today, tomorrow, 2026-12-20, dec 22, friday, next friday, in 3 days. at: a time (8:30, 9am); empty: all day.
+  repeat: "daily", "weekdays at 8:30", "30 8 * * 1-5". persona: pin it to one assistant (default: Jev routes it).
+- calendar.list() -> everything, with its status. calendar.done(3) / calendar.undone(3) -> mark done / put it back.
+- calendar.remove(3); calendar.runs(3) -> drop it / what its runs did and answered.
+A task runs in a session of its own with nobody to answer it: write the request so it can be done unattended."""),
 }
 
 

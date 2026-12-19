@@ -349,7 +349,7 @@ def test_the_limit_follows_the_model_the_worker_uses_now(cfg):
     assert fn() is None
 
 
-# -- jevh context -------------------------------------------------------------------------------------------------
+# -- paragon context -------------------------------------------------------------------------------------------------
 
 @pytest.fixture
 def lm_studio(monkeypatch):

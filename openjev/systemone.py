@@ -1,4 +1,4 @@
-"""System One adapter: the endpoint jev-harness asks its decisions of (config.yaml `jev.url`, port 33001).
+"""System One adapter: the endpoint Paragon asks its decisions of (config.yaml `jev.url`, port 33001).
 
 It serves the TypeSafe System One wire format and forwards each request to the SemIf bridge (`semif_bridge.py`, port
 33003), which holds the model. Kept as its own small process so the harness - and other local tools that speak System
@@ -116,7 +116,7 @@ def main():
     import argparse
 
     import uvicorn
-    ap = argparse.ArgumentParser(description="System One adapter for jev-harness (forwards to the SemIf bridge)")
+    ap = argparse.ArgumentParser(description="System One adapter for Paragon (forwards to the SemIf bridge)")
     ap.add_argument("--host", default=os.environ.get("SYSTEMONE_HOST", "127.0.0.1"))
     ap.add_argument("--port", type=int, default=int(os.environ.get("SYSTEMONE_PORT", "33001")))
     ap.add_argument("--health", action="store_true", help="print the adapter's view of the bridge and exit")

@@ -1,0 +1,58 @@
+thresholds: {'fits': 0.12, 'override': 0.9, 'veto': 0.8, 'k': 1, 'route': 0.45, 'misfit': 0.7}, share 0.3
+
+ASSIGN: where Jev says each skill lives
+  home right: 63/67 (94%); misfits spotted: 6/6; good skills called misfits: 2/67
+  mean homes per skill: 1.01
+    wrong home  learned-buff-game-vehicles: none (expected ['high_end_dev'])
+    wrong home  learned-home-show-scheduler-cli: ['daily_assistant'] (expected ['high_end_dev'])
+    wrong home  learned-inspect-recent-screenshots: ['comfyui_manager'] (expected ['daily_assistant', 'high_end_dev'])
+    wrong home  learned-pixel-art-rpg-demo: none (expected ['front_end_designer', 'high_end_dev'])
+  skills per persona: {'daily_assistant': 26, 'comfyui_manager': 5, 'high_end_dev': 27, 'fitness_coach': 2, 'front_end_designer': 6}
+
+PICKS after correct routing (83 runs). old reads everything; seq = the second tier only after the first fails; new = one Choice
+  seqstale and stale: the wanted skill has moved back a tier
+  arm           hit     silent  wrong needless |  calls  tokens   secs | tier 2
+  old      63/68 93%   14/15 93%      1        1 |   4.98    2406   1.08 |      0
+  seq      61/68 90%   14/15 93%      4        1 |   3.61    1650   0.72 |      7
+  new      62/68 91%   14/15 93%      1        1 |   1.89     963   0.41 |      0
+  seqstale   44/62 71%    0/0   0%     17        0 |   4.61    1838   0.84 |     38
+  stale    57/62 92%    0/0   0%      1        0 |   2.00    1019   0.44 |      0
+  (68 wanted, 15 controls)
+  first tier size: mean 22.2, largest 27; Jev read at most 15 skills
+  wanted skill got a seat: 68/68; moved back: 62/62
+  what the change broke (old right, new not):
+    miss     l-rebate         [daily_assistant] want learned-show-rebate-page; got nothing
+  what the change fixed (new right, old not):
+    nothing
+  moved-back misses (old right, stale not):
+    nothing
+
+ROUTED: on the persona Jev actually chose, where it differs from the right one (17 runs)
+  arm           hit     silent  wrong needless |  calls  tokens   secs | tier 2
+  old       7/15 47%    2/2  100%      1        0 |   4.88    2198   0.94 |      0
+  new       7/15 47%    2/2  100%      0        0 |   1.71     774   0.34 |      0
+  (15 wanted, 2 controls)
+  what the change broke:
+    nothing
+
+PERSONAS: a specialist has moved back a tier
+  a moved-back persona's own requests reach it: old 15/16, new 15/16
+  others' requests it wrongly takes back: 0/24
+  calls per route: old 1.00, new 1.00
+
+SCALE: 35 personas, 420 skills
+  found the skill: old 12/12, new 12/12
+  right persona: old 9/12, new 12/12
+  route + skills per turn: old 33.0 calls, 8746 tokens, 4.2 s; new 3.0 calls, 838 tokens, 0.4 s
+
+SWEEP of the new arm (top 8): fits override veto | hit silent needless stale-hit
+  0.05 1.01 0.80 | 68 12 3 62
+  0.05 0.90 0.80 | 68 12 3 62
+  0.05 0.80 0.80 | 68 12 3 62
+  0.08 0.80 1.01 | 67 12 3 62
+  0.08 0.80 0.90 | 67 12 3 62
+  0.08 0.80 0.80 | 67 12 3 62
+  0.05 1.01 1.01 | 68 11 4 62
+  0.05 1.01 0.90 | 68 11 4 62
+
+bench time 414 s; raw: evals/skill_tier_raw.json

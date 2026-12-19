@@ -1,0 +1,17 @@
+Page check (tuning cases, 3 repeats): old (file://) vs new (served)
+
+  works-served  right: old 0/12   new 12/12
+  film          right: old 0/12   new 12/12
+  regression    right: old 6/6   new 6/6
+  must-fire     right: old 24/24   new 24/24
+  old: 30/54 right, median 0.9s a page
+  new: 54/54 right, median 1.8s a page
+
+  WRONG old copied_film: got fail x3 (want pass): film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Acce
+  WRONG old copied_module_page: got fail x3 (want pass): index.html throws errors when opened in a browser: Access to script at 'file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/store/copied_module_page/app.js' from origin 'null' has been blocked by CORS policy: Cross origin reques | Failed to load resource: net::ERR_FAILED | ind
+  WRONG old fetch_json: got fail x3 (want pass): index.html throws errors when opened in a browser: Fetch API cannot load file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/pages/fetch_json/data.json. URL scheme "file" is not supported. | Failed to fetch | index.html renders as a blank page.
+  WRONG old halden-1: got fail x3 (want pass): film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Acce
+  WRONG old halden-sub: got fail x3 (want pass): film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Acce
+  WRONG old module_relative: got fail x3 (want pass): index.html throws errors when opened in a browser: Access to script at 'file:///C:/Users/me/Projects/jev-harness/evals/bench/runs/page_check/pages/module_relative/app.js' from origin 'null' has been blocked by CORS policy: Cross origin requests  | Failed to load resource: net::ERR_FAILED | ind
+  WRONG old showreel: got fail x3 (want pass): film.html throws errors when opened in a browser: Access to script at 'file:///C:/motion/core/motion.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data | Failed to load resource: net::ERR_FAILED | Acce
+  WRONG old site_root_above: got fail x3 (want pass): post.html throws errors when opened in a browser: Failed to load resource: net::ERR_FILE_NOT_FOUND | Failed to load resource: net::ERR_FILE_NOT_FOUND

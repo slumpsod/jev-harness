@@ -1,0 +1,7088 @@
+{
+ "scrub": {
+  "rows": [
+   {
+    "text": "Call Dana Reyes at 555-214-9087 about the invoice",
+    "out": "Call Dana Reyes at [PHONE] about the invoice",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "Her cell is (312) 555-0199, office +1 415.555.0123",
+    "out": "Her cell is [PHONE], office [PHONE]",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "send it to dana.reyes+work@contoso.co.uk please",
+    "out": "send it to [EMAIL] please",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "The job is at 4209 E 200 N Street, Tulsa",
+    "out": "The job is at [ADDRESS], Tulsa",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "Drop the kit at 18 Maple Avenue on Thursday",
+    "out": "Drop the kit at [ADDRESS] on Thursday",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "Open C:\\Users\\dana\\Documents\\taxes.pdf",
+    "out": "Open C:\\Users\\[USER]\\Documents\\taxes.pdf",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "the home folder is /home/dana/projects",
+    "out": "the home folder is /home/[USER]/projects",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "ssn 123-45-6789 on the form",
+    "out": "ssn [ID] on the form",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "server at 203.0.113.42 is down",
+    "out": "server at [IP] is down",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "hub at desktop-abc.tailnet123.ts.net:10000",
+    "out": "hub at [HOST]:10000",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "api_key=abcd1234efgh5678 in the file",
+    "out": "api_key=[KEY] in the file",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "Authorization: Bearer abcdefghijklmnop0123456789",
+    "out": "Authorization: Bearer [KEY]",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "token sk-proj-abcdefghijklmnop0123456789",
+    "out": "token [KEY]",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "What's 17 percent of 2,340? Just the number.",
+    "out": "What's 17 percent of 2,340? Just the number.",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "The meeting is 2026-11-03 at 4:00 pm for 3 hours",
+    "out": "The meeting is 2026-11-03 at 4:00 pm for 3 hours",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "Upgrade to version 3.12.4 and port 8083",
+    "out": "Upgrade to version 3.12.4 and port 8083",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "Revenue was $46.7 billion, up 12.5 percent",
+    "out": "Revenue was $46.7 billion, up 12.5 percent",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "The ratio 1920x1080 at 60 fps with 4 cores",
+    "out": "The ratio 1920x1080 at 60 fps with 4 cores",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "Local server on 127.0.0.1:33001",
+    "out": "Local server on 127.0.0.1:33001",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "Page 3 of 12, item 7 of 30",
+    "out": "Page 3 of 12, item 7 of 30",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "I squat 225 for 5 reps and 3 sets",
+    "out": "I squat 225 for 5 reps and 3 sets",
+    "leaked": [],
+    "lost": []
+   },
+   {
+    "text": "Order 100 Main St posters",
+    "out": "Order [ADDRESS] posters",
+    "leaked": [],
+    "lost": []
+   }
+  ]
+ },
+ "signal": {
+  "rows": [
+   {
+    "request": "Chart my lifts",
+    "answer": "Here's the chart.",
+    "next": "No, that's wrong, the dates are off",
+    "wrong": true,
+    "quick": "corrected",
+    "strong": 1.0,
+    "secs": 2.52
+   },
+   {
+    "request": "Chart my lifts",
+    "answer": "Here's the chart.",
+    "next": "that's not what I asked for",
+    "wrong": true,
+    "quick": "corrected",
+    "strong": 0.95,
+    "secs": 1.78
+   },
+   {
+    "request": "Rename the file to final.txt",
+    "answer": "Renamed it.",
+    "next": "you didn't rename it, it's still draft.txt",
+    "wrong": true,
+    "quick": "corrected",
+    "strong": 1.0,
+    "secs": 1.64
+   },
+   {
+    "request": "Fix the login bug",
+    "answer": "Fixed it.",
+    "next": "it still doesn't work",
+    "wrong": true,
+    "quick": "corrected",
+    "strong": 0.95,
+    "secs": 1.69
+   },
+   {
+    "request": "Add it to my calendar",
+    "answer": "Added for Monday.",
+    "next": "wrong day, I said Tuesday",
+    "wrong": true,
+    "quick": "corrected",
+    "strong": 1.0,
+    "secs": 1.64
+   },
+   {
+    "request": "Summarise this page",
+    "answer": "Here's a summary.",
+    "next": "You missed the second section",
+    "wrong": true,
+    "quick": "corrected",
+    "strong": 0.95,
+    "secs": 1.62
+   },
+   {
+    "request": "Book the room",
+    "answer": "Booked.",
+    "next": "try again, nothing got booked",
+    "wrong": true,
+    "quick": "corrected",
+    "strong": 0.95,
+    "secs": 1.64
+   },
+   {
+    "request": "Search for flights",
+    "answer": "Here are three.",
+    "next": "Those are all the wrong dates",
+    "wrong": true,
+    "quick": "",
+    "strong": 0.95,
+    "secs": 1.62
+   },
+   {
+    "request": "What's 17% of 2340?",
+    "answer": "397.8",
+    "next": "are you sure? that doesn't look right",
+    "wrong": true,
+    "quick": "",
+    "strong": 0.95,
+    "secs": 1.71
+   },
+   {
+    "request": "Build the page",
+    "answer": "Done, it's in page.html.",
+    "next": "the page is blank when I open it",
+    "wrong": true,
+    "quick": "",
+    "strong": 0.95,
+    "secs": 1.62
+   },
+   {
+    "request": "Send the email",
+    "answer": "Sent.",
+    "next": "nope, it never arrived",
+    "wrong": true,
+    "quick": "corrected",
+    "strong": 0.95,
+    "secs": 1.55
+   },
+   {
+    "request": "Convert to PDF",
+    "answer": "Here's the PDF.",
+    "next": "this isn't a PDF, it's a text file",
+    "wrong": true,
+    "quick": "corrected",
+    "strong": 0.95,
+    "secs": 1.54
+   },
+   {
+    "request": "Chart my lifts",
+    "answer": "Here's the chart.",
+    "next": "no problem, thanks",
+    "wrong": false,
+    "quick": "",
+    "strong": 0.05,
+    "secs": 1.59
+   },
+   {
+    "request": "Chart my lifts",
+    "answer": "Here's the chart.",
+    "next": "no worries, also add May",
+    "wrong": false,
+    "quick": "",
+    "strong": 0.05,
+    "secs": 1.57
+   },
+   {
+    "request": "Chart my lifts",
+    "answer": "Here's the chart.",
+    "next": "actually can you also add bodyweight?",
+    "wrong": false,
+    "quick": "",
+    "strong": 0.05,
+    "secs": 1.56
+   },
+   {
+    "request": "Chart my lifts",
+    "answer": "Here's the chart.",
+    "next": "Great, now make it blue",
+    "wrong": false,
+    "quick": "",
+    "strong": 0.05,
+    "secs": 1.55
+   },
+   {
+    "request": "Plan my week",
+    "answer": "Here's a plan.",
+    "next": "not sure yet, what do you recommend for Friday?",
+    "wrong": false,
+    "quick": "",
+    "strong": 0.05,
+    "secs": 1.53
+   },
+   {
+    "request": "Plan my week",
+    "answer": "Here's a plan.",
+    "next": "no, that's perfect, thank you",
+    "wrong": false,
+    "quick": "corrected",
+    "strong": 0.05,
+    "secs": 1.55
+   },
+   {
+    "request": "Find a dentist",
+    "answer": "Here are three.",
+    "next": "still deciding, which is closest?",
+    "wrong": false,
+    "quick": "",
+    "strong": 0.05,
+    "secs": 1.53
+   },
+   {
+    "request": "Write the intro",
+    "answer": "Here it is.",
+    "next": "it looks good, now write the conclusion",
+    "wrong": false,
+    "quick": "",
+    "strong": 0.05,
+    "secs": 1.52
+   },
+   {
+    "request": "Write the intro",
+    "answer": "Here it is.",
+    "next": "That's great. Next do the methods section.",
+    "wrong": false,
+    "quick": "",
+    "strong": 0.05,
+    "secs": 1.51
+   },
+   {
+    "request": "Who wrote it?",
+    "answer": "Ernest Hemingway.",
+    "next": "What else did he write?",
+    "wrong": false,
+    "quick": "",
+    "strong": 0.05,
+    "secs": 1.57
+   },
+   {
+    "request": "Fix the login bug",
+    "answer": "Fixed it.",
+    "next": "ok now what about the signup page?",
+    "wrong": false,
+    "quick": "",
+    "strong": 0.05,
+    "secs": 1.48
+   },
+   {
+    "request": "Make a logo",
+    "answer": "Here's a logo.",
+    "next": "can you make another one in green?",
+    "wrong": false,
+    "quick": "",
+    "strong": 0.05,
+    "secs": 1.52
+   },
+   {
+    "request": "Search for flights",
+    "answer": "Here are three.",
+    "next": "no need to book yet",
+    "wrong": false,
+    "quick": "",
+    "strong": 0.05,
+    "secs": 1.5
+   },
+   {
+    "request": "What's the weather?",
+    "answer": "Sunny, 70.",
+    "next": "what's on my calendar today?",
+    "wrong": false,
+    "quick": "",
+    "strong": 0.05,
+    "secs": 1.55
+   }
+  ]
+ },
+ "overhead": {
+  "rows": [
+   {
+    "rep": 0,
+    "text": "What's on my calendar tomorrow?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.3136
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.2877
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Remind me to call Dave Miller about the radon kit on Thursday.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.2404
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.2829
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Search my email for the invoice from Centerpoint last month.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "email-search"
+     ],
+     "secs": 1.1843
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "email-search"
+     ],
+     "secs": 1.2042
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Log today's job: 6 hours labor at 75/hr plus 300 in materials for Talon.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "payroll-tracker"
+     ],
+     "secs": 1.3589
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "payroll-tracker"
+     ],
+     "secs": 1.3295
+    }
+   },
+   {
+    "rep": 0,
+    "text": "What's a good gift for my mom's 60th birthday?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.1479
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.1125
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Summarize this PDF rebate form for me.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "document-tools"
+     ],
+     "secs": 1.2859
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "document-tools"
+     ],
+     "secs": 1.1447
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Turn the living room lights to 30 percent.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.2222
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.2553
+    }
+   },
+   {
+    "rep": 0,
+    "text": "How far is it from Spanish Fork to Provo?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.1059
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9847
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Put together a quote for 2,400 sqft of R-30 attic insulation.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "eco-insulation-quotes"
+     ],
+     "secs": 1.3484
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "eco-insulation-quotes"
+     ],
+     "secs": 1.3413
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Connect my Gmail so you can read my email.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.3516
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.1527
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Help me link my Google Calendar to the assistant.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.1419
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2169
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Set up Nango so you can use my accounts.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2015
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2993
+    }
+   },
+   {
+    "rep": 0,
+    "text": "My Slack connection stopped working, can you reconnect it?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.163
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.1607
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Refactor this FastAPI route to use dependency injection.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.2275
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.4593
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Why does my Python script throw KeyError: 'id' when the JSON is empty?",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.7176
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.1717
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Write a PowerShell script that backs up my Documents folder nightly.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.1494
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.1748
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Set up a SQLite schema for storing customer jobs and invoices.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 0.9952
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 0.9305
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Review this pull request diff for bugs.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "github-pr-workflow"
+     ],
+     "secs": 1.0901
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "github-pr-workflow"
+     ],
+     "secs": 1.1894
+    }
+   },
+   {
+    "rep": 0,
+    "text": "My vLLM server OOMs on startup with a 27B model, how do I fix it?",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "local-ai-models"
+     ],
+     "secs": 1.1824
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "local-ai-models"
+     ],
+     "secs": 1.1139
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Build a small web app where customers can book appointments, with a nice modern UI.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "simple-web-app-build"
+     ],
+     "secs": 1.1487
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "simple-web-app-build"
+     ],
+     "secs": 1.1481
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Build a landing page for my insulation business with a custom hero illustration.",
+    "off": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.867
+    },
+    "on": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8628
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Design a dark-mode dashboard layout for my payroll numbers.",
+    "off": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8543
+    },
+    "on": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9292
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Pick a color palette and typography for my company website.",
+    "off": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8742
+    },
+    "on": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8858
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Make the buttons on this page look more modern and accessible.",
+    "off": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9615
+    },
+    "on": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8645
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Mock up the home screen for a habit tracking app.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8599
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.899
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Make me a 4 day upper/lower split for strength.",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 1.2369
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.852
+    }
+   },
+   {
+    "rep": 0,
+    "text": "How should I progress my bench press, I've stalled at 80kg?",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.9193
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.9532
+    }
+   },
+   {
+    "rep": 0,
+    "text": "My knees hurt when I squat, what should I change?",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [],
+     "secs": 0.8859
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [],
+     "secs": 0.8556
+    }
+   },
+   {
+    "rep": 0,
+    "text": "How much protein should I eat to build muscle at 85kg?",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [],
+     "secs": 0.8483
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [],
+     "secs": 0.8616
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Plan a deload week for me.",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.8227
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.8259
+    }
+   },
+   {
+    "rep": 0,
+    "text": "I want an app to look at my workouts and track my progress over time.",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.9812
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 1.0807
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Build me a web dashboard that charts my lifts and bodyweight.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "fitness-tracker"
+     ],
+     "secs": 0.8519
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "fitness-tracker"
+     ],
+     "secs": 0.8982
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Generate a hero image of mountains at sunset, 16:9.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui"
+     ],
+     "secs": 0.8758
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui"
+     ],
+     "secs": 0.8632
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Upscale this photo to 4K.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.9724
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.8749
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Make a 5 second video of waves crashing on rocks.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.833
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.9535
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Turn this product photo into a 3D model.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui-3d-generation"
+     ],
+     "secs": 0.9051
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui-3d-generation"
+     ],
+     "secs": 0.8417
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Edit this image to remove the background and make it blue.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.9274
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.8461
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Put together a quote for 2,400 sqft of R-30 insulation in a Spanish Fork home, including two exhaust fans and an air-sealing package, with the Enbridge rebate applied.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "eco-insulation-quotes"
+     ],
+     "secs": 1.463
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "eco-insulation-quotes"
+     ],
+     "secs": 1.2548
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Log the job I did today: 6 hours of labor at 75 an hour plus 300 in materials, pay it to Talon, and add it to this week's payroll batch.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "payroll-tracker"
+     ],
+     "secs": 1.309
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "payroll-tracker"
+     ],
+     "secs": 1.3232
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Pull the Insulation Specialists payroll ledger for last month and check the totals before I send it to Kristopher.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "insulation-specialists-payroll"
+     ],
+     "secs": 1.2468
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "insulation-specialists-payroll"
+     ],
+     "secs": 1.4623
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Add an appointment: Thursday 2pm, customer Dave Miller, 430 Cleveland St, phone 435-555-0199, bring the radon kit.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "appointment-scheduling"
+     ],
+     "secs": 1.287
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "appointment-scheduling"
+     ],
+     "secs": 1.3984
+    }
+   },
+   {
+    "rep": 0,
+    "text": "What's on my calendar for the rest of the week? Check the inspections and installs calendars too, not just the main one.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "google-workspace-multi-calendar"
+     ],
+     "secs": 1.3511
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "google-workspace-multi-calendar"
+     ],
+     "secs": 1.23
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Search my Gmail for the 1099 Justin Pacheco sent me last year and tell me what the total was.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "email-search"
+     ],
+     "secs": 1.4278
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "email-search"
+     ],
+     "secs": 1.2189
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Download the contract attachment from the email Kris sent this morning.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "gmail-attachments"
+     ],
+     "secs": 1.2495
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "gmail-attachments"
+     ],
+     "secs": 1.2082
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Send a follow-up email to the customer from the meeting this morning, signed from the Salt Lake office.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "google-workspace"
+     ],
+     "secs": 1.2553
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "google-workspace"
+     ],
+     "secs": 1.3951
+    }
+   },
+   {
+    "rep": 0,
+    "text": "The gws CLI is throwing a weird error when I send an attachment - walk through the known traps.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "gws-cli"
+     ],
+     "secs": 1.2785
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "gws-cli"
+     ],
+     "secs": 1.473
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Run the image-to-video workflow on this reference image, 5 seconds, MiniMax H3.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui"
+     ],
+     "secs": 0.8835
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui"
+     ],
+     "secs": 0.9782
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Drive the live Blender GUI and set up a three-point lighting rig over the car model in the scene.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "blender-mcp"
+     ],
+     "secs": 1.3442
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "blender-mcp"
+     ],
+     "secs": 1.1449
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Procedurally build a low-poly rocket ship model in Blender from primitives.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 1.1098
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 1.4123
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Render the current scene from the command line in Cycles, 200 samples, frames 1 through 48.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "blender-render-automation"
+     ],
+     "secs": 1.1514
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "blender-render-automation"
+     ],
+     "secs": 1.1167
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Turn off all the living room lights and set the bedroom to 40 percent warm.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "openhue"
+     ],
+     "secs": 1.2209
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "openhue"
+     ],
+     "secs": 1.232
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Switch the living room Roku to HDMI input 2 using the ECP script.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "roku-ecp"
+     ],
+     "secs": 1.254
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "roku-ecp"
+     ],
+     "secs": 1.3212
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Set up the redscript mod so the input loader XML gets picked up by the game.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "cyberpunk-2077-modding"
+     ],
+     "secs": 1.0998
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "cyberpunk-2077-modding"
+     ],
+     "secs": 1.0793
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Inject the DLSS 5 NR preset into the game using RenoDX and confirm it's active.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "dlss5-game-injection"
+     ],
+     "secs": 1.2525
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "dlss5-game-injection"
+     ],
+     "secs": 1.1042
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Stand up a Minecraft modpack server from a CurseForge pack with a whitelist of three players.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "minecraft-modpack-server"
+     ],
+     "secs": 1.1065
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "minecraft-modpack-server"
+     ],
+     "secs": 1.1222
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Send my Pikachu to attack with Thunderbolt in the Pokemon battle.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.2862
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.2357
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Quiz me on radon: what's the difference between a can test and a stack test and when do you use each?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "radon-mitigation-study"
+     ],
+     "secs": 1.4086
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "radon-mitigation-study"
+     ],
+     "secs": 1.2495
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Quiz me on radon: what's the difference between a can test and a stack test?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.2085
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.1785
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Update my training log: bench press went up to 225 for five reps this week.",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "fitness-tracker"
+     ],
+     "secs": 0.8596
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "fitness-tracker"
+     ],
+     "secs": 1.02
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Delegate the failing test on the Kaisen branch to Claude Code and have it open a PR when it passes.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "claude-code"
+     ],
+     "secs": 1.1888
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "claude-code"
+     ],
+     "secs": 1.0901
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Configure this Hermes agent: add a new MCP server to the config and make sure the tools register.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "hermes-agent"
+     ],
+     "secs": 1.3992
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "hermes-agent"
+     ],
+     "secs": 1.1109
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Build a local dashboard web app that pulls my payroll data and serves it on the tailnet.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "hermes-local-web-apps"
+     ],
+     "secs": 0.9792
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "hermes-local-web-apps"
+     ],
+     "secs": 1.0095
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Delegate the refactor to Prime Agent in WSL and watch it make progress.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "prime-agent"
+     ],
+     "secs": 1.086
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "prime-agent"
+     ],
+     "secs": 1.1032
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Open a PR on the texas-insulation-calculator repo, wait for CI, and merge it once green.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "github-pr-workflow"
+     ],
+     "secs": 1.339
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "github-pr-workflow"
+     ],
+     "secs": 1.1003
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Add the blender MCP server to my OpenCode config and verify the tools show up.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "native-mcp"
+     ],
+     "secs": 1.0964
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "native-mcp"
+     ],
+     "secs": 1.0851
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Research the history of radon mitigation standards and build a sourced timeline.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "web-research-workflow"
+     ],
+     "secs": 1.1809
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "web-research-workflow"
+     ],
+     "secs": 1.5083
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Deep-dive investigation: fact-check the claims in this article about Douglas Arfman and build a sourced timeline.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "web-research-workflow"
+     ],
+     "secs": 1.3415
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "web-research-workflow"
+     ],
+     "secs": 1.3041
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Pick a local LLM that fits the 4080's 16GB and set it up for serving.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "local-ai-models"
+     ],
+     "secs": 1.1531
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "local-ai-models"
+     ],
+     "secs": 1.0789
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Extract frames from this security camera clip and tell me what happened between 2 and 3am.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.8696
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.8357
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Geocode 430 Cleveland St Orem and give me the driving route from Spanish Fork.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "maps"
+     ],
+     "secs": 1.1745
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "maps"
+     ],
+     "secs": 1.2911
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Search Google Images for photos of attics with R-30 insulation and return the image URLs.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "serpapi-image-search"
+     ],
+     "secs": 1.222
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "serpapi-image-search"
+     ],
+     "secs": 1.2123
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Extract text out of this scanned PDF, OCR it, and fill in the signature field.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "document-tools"
+     ],
+     "secs": 1.1749
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "document-tools"
+     ],
+     "secs": 1.1981
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Automate the desktop app: take a screenshot, find the button visually, and click it.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "desktop-gui-automation"
+     ],
+     "secs": 1.2928
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "desktop-gui-automation"
+     ],
+     "secs": 1.0772
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Add a registry key and an autostart entry for the new service, from git-bash.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "windows-system-admin"
+     ],
+     "secs": 1.0867
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "windows-system-admin"
+     ],
+     "secs": 1.2215
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Build a judgment tool on the local openjev model that scores whether a claim is supported by a document.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "openjev-judgment-tools"
+     ],
+     "secs": 1.1296
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "openjev-judgment-tools"
+     ],
+     "secs": 1.145
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Check that the local openjev NLI server is up and which model it's serving.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "openjev"
+     ],
+     "secs": 1.1813
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "openjev"
+     ],
+     "secs": 1.3045
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Wire Koe-no-Hashi TTS into the voice dashboard and test a phrase.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "koe-no-hashi-voice-dashboard"
+     ],
+     "secs": 1.3823
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "koe-no-hashi-voice-dashboard"
+     ],
+     "secs": 1.0698
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Debug why a TUI slash command crashes on the gateway - check the Python side and the Ink UI.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "debugging-hermes-tui-commands"
+     ],
+     "secs": 1.1457
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "debugging-hermes-tui-commands"
+     ],
+     "secs": 1.0993
+    }
+   },
+   {
+    "rep": 0,
+    "text": "I want the assistant to be able to read my Gmail. Walk me through connecting it.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2689
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2703
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Connect my Google Calendar so you can see my schedule.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2537
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.1601
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Help me link my GitHub account to the assistant.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2049
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.3883
+    }
+   },
+   {
+    "rep": 0,
+    "text": "My Gmail connection stopped working, I think the login expired. Reconnect it.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.3562
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.1857
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Set up Nango on this PC so you can use my accounts.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2382
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2078
+    }
+   },
+   {
+    "rep": 0,
+    "text": "I'd like you to be able to post in my Slack. How do I connect it?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2251
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2641
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Hook up my Todoist account to the assistant.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2107
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2047
+    }
+   },
+   {
+    "rep": 0,
+    "text": "What is OAuth and why do apps ask for a redirect URL?",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.0478
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.2458
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Make me a 4 day upper/lower split for strength.",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 1.0048
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.8476
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Plan a deload week, I've stalled on bench for three sessions.",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.8701
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.8507
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Design a landing page for my insulation business with a clean modern look.",
+    "off": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 1.0986
+    },
+    "on": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9944
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Pick a color palette and type scale for the company website.",
+    "off": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9136
+    },
+    "on": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8773
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Make a pixel-art NES-style sprite of a hard hat.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "pixel-art"
+     ],
+     "secs": 0.9514
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "pixel-art"
+     ],
+     "secs": 0.998
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Make a short educational comic explaining how attic insulation works.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8624
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8711
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Generate a hero image of mountains at sunset with Qwen Image.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui"
+     ],
+     "secs": 0.8514
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui"
+     ],
+     "secs": 1.0131
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Build a simple single-page calculator tool for R-value estimates my customers can use.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "simple-web-app-build"
+     ],
+     "secs": 0.8828
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "simple-web-app-build"
+     ],
+     "secs": 0.9189
+    }
+   },
+   {
+    "rep": 0,
+    "text": "What's 17 percent of 2,340?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9933
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.0295
+    }
+   },
+   {
+    "rep": 0,
+    "text": "What year did the US get the moon landing?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9862
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9526
+    }
+   },
+   {
+    "rep": 0,
+    "text": "What's a good way to describe the weather in a short story without using the word 'cold'?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.004
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9902
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Is a 27B local model worth the GPU hassle over just using an API key?",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "local-ai-models"
+     ],
+     "secs": 1.0985
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "local-ai-models"
+     ],
+     "secs": 1.1161
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Explain how a blower door test works for a customer who has never heard of one.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.008
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9697
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Translate 'we'll be there by nine' into Spanish.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.0192
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.181
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Write a polite email subject line for a request to reschedule a meeting.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "google-workspace"
+     ],
+     "secs": 1.2415
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "google-workspace"
+     ],
+     "secs": 1.5515
+    }
+   },
+   {
+    "rep": 0,
+    "text": "What's the capital of Utah?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.0365
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9842
+    }
+   },
+   {
+    "rep": 0,
+    "text": "What's the difference between a list and a tuple in Python?",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.1196
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.051
+    }
+   },
+   {
+    "rep": 0,
+    "text": "What should I pack for a three-day trip to Moab in September?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.0265
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.1415
+    }
+   },
+   {
+    "rep": 0,
+    "text": "How tall is Mount Rushmore?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.965
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9593
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Tell me a dad joke about insulation.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.1669
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.2264
+    }
+   },
+   {
+    "rep": 0,
+    "text": "How much protein should I eat a day at 85kg?",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [],
+     "secs": 0.8576
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [],
+     "secs": 0.9024
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Quick gut check: is navy or charcoal the better accent for a roofing company?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9624
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8855
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Write a full pytest suite for this Python project, run it and tell me the exact pass and fail counts.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-build-run-report-pytest-suite"
+     ],
+     "secs": 1.1355
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-build-run-report-pytest-suite"
+     ],
+     "secs": 1.1313
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Go through all my Gmail from the last 3 days and summarize it.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-check-recent-gmail-messages"
+     ],
+     "secs": 1.2484
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-check-recent-gmail-messages"
+     ],
+     "secs": 1.3505
+    }
+   },
+   {
+    "rep": 0,
+    "text": "My app only listens on 127.0.0.1, how do I reach it from my other Tailscale machine?",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-expose-local-app-over-tailscale"
+     ],
+     "secs": 1.1898
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-expose-local-app-over-tailscale"
+     ],
+     "secs": 1.314
+    }
+   },
+   {
+    "rep": 0,
+    "text": "The static site is finished, wrap it up and open it in my browser.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-finish-open-local-website"
+     ],
+     "secs": 0.9205
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-finish-open-local-website"
+     ],
+     "secs": 0.9174
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Make another 10x4 banner for the company using the photos on our website.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "learned-make-event-banner"
+     ],
+     "secs": 1.0578
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "learned-make-event-banner"
+     ],
+     "secs": 0.9925
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Give my phone access to the dashboard over Tailscale.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-pair-phone-to-dashboard"
+     ],
+     "secs": 1.336
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-pair-phone-to-dashboard"
+     ],
+     "secs": 1.1934
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Show me the gas rebate table from that energy rebate PDF.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-show-rebate-page"
+     ],
+     "secs": 1.2122
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-show-rebate-page"
+     ],
+     "secs": 1.2
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Set up alerts for whenever a big lab releases a new AI model.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-track-ai-model-releases"
+     ],
+     "secs": 1.2062
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-track-ai-model-releases"
+     ],
+     "secs": 1.4922
+    }
+   },
+   {
+    "rep": 0,
+    "text": "I'm moving into my own place, make me a list and add it all to my online cart.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-store-move-in-cart"
+     ],
+     "secs": 1.2712
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-store-move-in-cart"
+     ],
+     "secs": 1.2507
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Do you remember the plan we made for the garage last week?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-recall-remembered-info"
+     ],
+     "secs": 1.1956
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-recall-remembered-info"
+     ],
+     "secs": 1.2128
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Look at my last few screenshots and tell me what they show.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "learned-inspect-recent-screenshots"
+     ],
+     "secs": 1.2439
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "learned-inspect-recent-screenshots"
+     ],
+     "secs": 1.1655
+    }
+   },
+   {
+    "rep": 0,
+    "text": "Buff the vehicles in that racing game again and refill my coins and gems.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-buff-game-vehicles"
+     ],
+     "secs": 1.1765
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-buff-game-vehicles"
+     ],
+     "secs": 1.235
+    }
+   },
+   {
+    "rep": 1,
+    "text": "What's on my calendar tomorrow?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.2261
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.1781
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Remind me to call Dave Miller about the radon kit on Thursday.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.4166
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.4282
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Search my email for the invoice from Centerpoint last month.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "email-search"
+     ],
+     "secs": 1.1841
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "email-search"
+     ],
+     "secs": 1.2816
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Log today's job: 6 hours labor at 75/hr plus 300 in materials for Talon.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "payroll-tracker"
+     ],
+     "secs": 1.3439
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "payroll-tracker"
+     ],
+     "secs": 1.3551
+    }
+   },
+   {
+    "rep": 1,
+    "text": "What's a good gift for my mom's 60th birthday?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9913
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.1217
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Summarize this PDF rebate form for me.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "document-tools"
+     ],
+     "secs": 1.1758
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "document-tools"
+     ],
+     "secs": 1.1774
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Turn the living room lights to 30 percent.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.1742
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.4484
+    }
+   },
+   {
+    "rep": 1,
+    "text": "How far is it from Spanish Fork to Provo?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.0451
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.0689
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Put together a quote for 2,400 sqft of R-30 attic insulation.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "eco-insulation-quotes"
+     ],
+     "secs": 1.2088
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "eco-insulation-quotes"
+     ],
+     "secs": 1.4186
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Connect my Gmail so you can read my email.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.183
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.1733
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Help me link my Google Calendar to the assistant.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.1719
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.1859
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Set up Nango so you can use my accounts.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.3295
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.3124
+    }
+   },
+   {
+    "rep": 1,
+    "text": "My Slack connection stopped working, can you reconnect it?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.1722
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2476
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Refactor this FastAPI route to use dependency injection.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.1146
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.2116
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Why does my Python script throw KeyError: 'id' when the JSON is empty?",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.1427
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.1924
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Write a PowerShell script that backs up my Documents folder nightly.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.2939
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.0941
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Set up a SQLite schema for storing customer jobs and invoices.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.0324
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 0.94
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Review this pull request diff for bugs.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "github-pr-workflow"
+     ],
+     "secs": 1.0954
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "github-pr-workflow"
+     ],
+     "secs": 1.4189
+    }
+   },
+   {
+    "rep": 1,
+    "text": "My vLLM server OOMs on startup with a 27B model, how do I fix it?",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "local-ai-models"
+     ],
+     "secs": 1.1217
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "local-ai-models"
+     ],
+     "secs": 1.2089
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Build a small web app where customers can book appointments, with a nice modern UI.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "simple-web-app-build"
+     ],
+     "secs": 1.0928
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "simple-web-app-build"
+     ],
+     "secs": 1.2163
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Build a landing page for my insulation business with a custom hero illustration.",
+    "off": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.856
+    },
+    "on": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9399
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Design a dark-mode dashboard layout for my payroll numbers.",
+    "off": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9458
+    },
+    "on": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 1.0122
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Pick a color palette and typography for my company website.",
+    "off": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9411
+    },
+    "on": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 1.0408
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Make the buttons on this page look more modern and accessible.",
+    "off": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8919
+    },
+    "on": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9317
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Mock up the home screen for a habit tracking app.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9208
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8514
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Make me a 4 day upper/lower split for strength.",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.8467
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.8111
+    }
+   },
+   {
+    "rep": 1,
+    "text": "How should I progress my bench press, I've stalled at 80kg?",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 1.0227
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.8366
+    }
+   },
+   {
+    "rep": 1,
+    "text": "My knees hurt when I squat, what should I change?",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [],
+     "secs": 0.919
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [],
+     "secs": 1.0055
+    }
+   },
+   {
+    "rep": 1,
+    "text": "How much protein should I eat to build muscle at 85kg?",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [],
+     "secs": 1.1073
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [],
+     "secs": 0.8709
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Plan a deload week for me.",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.9834
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.8772
+    }
+   },
+   {
+    "rep": 1,
+    "text": "I want an app to look at my workouts and track my progress over time.",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.8903
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.9991
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Build me a web dashboard that charts my lifts and bodyweight.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "fitness-tracker"
+     ],
+     "secs": 0.9478
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "fitness-tracker"
+     ],
+     "secs": 0.959
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Generate a hero image of mountains at sunset, 16:9.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui"
+     ],
+     "secs": 0.8868
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui"
+     ],
+     "secs": 0.8961
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Upscale this photo to 4K.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.9758
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 1.004
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Make a 5 second video of waves crashing on rocks.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.9977
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 1.039
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Turn this product photo into a 3D model.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui-3d-generation"
+     ],
+     "secs": 0.9967
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui-3d-generation"
+     ],
+     "secs": 0.9165
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Edit this image to remove the background and make it blue.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.9537
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.9177
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Put together a quote for 2,400 sqft of R-30 insulation in a Spanish Fork home, including two exhaust fans and an air-sealing package, with the Enbridge rebate applied.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "eco-insulation-quotes"
+     ],
+     "secs": 1.2939
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "eco-insulation-quotes"
+     ],
+     "secs": 1.3205
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Log the job I did today: 6 hours of labor at 75 an hour plus 300 in materials, pay it to Talon, and add it to this week's payroll batch.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "payroll-tracker"
+     ],
+     "secs": 1.3521
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "payroll-tracker"
+     ],
+     "secs": 1.2917
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Pull the Insulation Specialists payroll ledger for last month and check the totals before I send it to Kristopher.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "insulation-specialists-payroll"
+     ],
+     "secs": 1.3149
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "insulation-specialists-payroll"
+     ],
+     "secs": 1.2529
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Add an appointment: Thursday 2pm, customer Dave Miller, 430 Cleveland St, phone 435-555-0199, bring the radon kit.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "appointment-scheduling"
+     ],
+     "secs": 1.2903
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "appointment-scheduling"
+     ],
+     "secs": 1.3233
+    }
+   },
+   {
+    "rep": 1,
+    "text": "What's on my calendar for the rest of the week? Check the inspections and installs calendars too, not just the main one.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "google-workspace-multi-calendar"
+     ],
+     "secs": 1.2323
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "google-workspace-multi-calendar"
+     ],
+     "secs": 1.2768
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Search my Gmail for the 1099 Justin Pacheco sent me last year and tell me what the total was.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "email-search"
+     ],
+     "secs": 1.2246
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "email-search"
+     ],
+     "secs": 1.271
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Download the contract attachment from the email Kris sent this morning.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "gmail-attachments"
+     ],
+     "secs": 1.3225
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "gmail-attachments"
+     ],
+     "secs": 1.2389
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Send a follow-up email to the customer from the meeting this morning, signed from the Salt Lake office.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "google-workspace"
+     ],
+     "secs": 1.3161
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "google-workspace"
+     ],
+     "secs": 1.3911
+    }
+   },
+   {
+    "rep": 1,
+    "text": "The gws CLI is throwing a weird error when I send an attachment - walk through the known traps.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "gws-cli"
+     ],
+     "secs": 1.2381
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "gws-cli"
+     ],
+     "secs": 1.2078
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Run the image-to-video workflow on this reference image, 5 seconds, MiniMax H3.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui"
+     ],
+     "secs": 0.9236
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui"
+     ],
+     "secs": 0.957
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Drive the live Blender GUI and set up a three-point lighting rig over the car model in the scene.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "blender-mcp"
+     ],
+     "secs": 1.2637
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "blender-mcp"
+     ],
+     "secs": 1.121
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Procedurally build a low-poly rocket ship model in Blender from primitives.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 1.104
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 1.2528
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Render the current scene from the command line in Cycles, 200 samples, frames 1 through 48.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "blender-render-automation"
+     ],
+     "secs": 1.0881
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "blender-render-automation"
+     ],
+     "secs": 1.1403
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Turn off all the living room lights and set the bedroom to 40 percent warm.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "openhue"
+     ],
+     "secs": 1.2201
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "openhue"
+     ],
+     "secs": 1.2295
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Switch the living room Roku to HDMI input 2 using the ECP script.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "roku-ecp"
+     ],
+     "secs": 1.2828
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "roku-ecp"
+     ],
+     "secs": 1.2062
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Set up the redscript mod so the input loader XML gets picked up by the game.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "cyberpunk-2077-modding"
+     ],
+     "secs": 1.1813
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "cyberpunk-2077-modding"
+     ],
+     "secs": 1.29
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Inject the DLSS 5 NR preset into the game using RenoDX and confirm it's active.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "dlss5-game-injection"
+     ],
+     "secs": 1.1452
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "dlss5-game-injection"
+     ],
+     "secs": 1.2889
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Stand up a Minecraft modpack server from a CurseForge pack with a whitelist of three players.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "minecraft-modpack-server"
+     ],
+     "secs": 1.1663
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "minecraft-modpack-server"
+     ],
+     "secs": 1.0906
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Send my Pikachu to attack with Thunderbolt in the Pokemon battle.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.3078
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.1986
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Quiz me on radon: what's the difference between a can test and a stack test and when do you use each?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "radon-mitigation-study"
+     ],
+     "secs": 1.2382
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "radon-mitigation-study"
+     ],
+     "secs": 1.3276
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Quiz me on radon: what's the difference between a can test and a stack test?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.3233
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.3336
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Update my training log: bench press went up to 225 for five reps this week.",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "fitness-tracker"
+     ],
+     "secs": 0.9684
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "fitness-tracker"
+     ],
+     "secs": 1.0164
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Delegate the failing test on the Kaisen branch to Claude Code and have it open a PR when it passes.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "claude-code"
+     ],
+     "secs": 1.3925
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "claude-code"
+     ],
+     "secs": 1.1103
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Configure this Hermes agent: add a new MCP server to the config and make sure the tools register.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "hermes-agent"
+     ],
+     "secs": 1.0861
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "hermes-agent"
+     ],
+     "secs": 1.2321
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Build a local dashboard web app that pulls my payroll data and serves it on the tailnet.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "hermes-local-web-apps"
+     ],
+     "secs": 0.9251
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "hermes-local-web-apps"
+     ],
+     "secs": 0.9812
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Delegate the refactor to Prime Agent in WSL and watch it make progress.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "prime-agent"
+     ],
+     "secs": 1.1168
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "prime-agent"
+     ],
+     "secs": 1.1286
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Open a PR on the texas-insulation-calculator repo, wait for CI, and merge it once green.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "github-pr-workflow"
+     ],
+     "secs": 1.1303
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "github-pr-workflow"
+     ],
+     "secs": 1.104
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Add the blender MCP server to my OpenCode config and verify the tools show up.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "native-mcp"
+     ],
+     "secs": 1.1354
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "native-mcp"
+     ],
+     "secs": 1.0584
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Research the history of radon mitigation standards and build a sourced timeline.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "web-research-workflow"
+     ],
+     "secs": 1.2684
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "web-research-workflow"
+     ],
+     "secs": 1.201
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Deep-dive investigation: fact-check the claims in this article about Douglas Arfman and build a sourced timeline.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "web-research-workflow"
+     ],
+     "secs": 1.3432
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "web-research-workflow"
+     ],
+     "secs": 1.2462
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Pick a local LLM that fits the 4080's 16GB and set it up for serving.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "local-ai-models"
+     ],
+     "secs": 1.2551
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "local-ai-models"
+     ],
+     "secs": 1.1317
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Extract frames from this security camera clip and tell me what happened between 2 and 3am.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.8581
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [],
+     "secs": 0.9395
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Geocode 430 Cleveland St Orem and give me the driving route from Spanish Fork.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "maps"
+     ],
+     "secs": 1.2228
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "maps"
+     ],
+     "secs": 1.2571
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Search Google Images for photos of attics with R-30 insulation and return the image URLs.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "serpapi-image-search"
+     ],
+     "secs": 1.286
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "serpapi-image-search"
+     ],
+     "secs": 1.1721
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Extract text out of this scanned PDF, OCR it, and fill in the signature field.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "document-tools"
+     ],
+     "secs": 1.258
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "document-tools"
+     ],
+     "secs": 1.1885
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Automate the desktop app: take a screenshot, find the button visually, and click it.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "desktop-gui-automation"
+     ],
+     "secs": 1.37
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "desktop-gui-automation"
+     ],
+     "secs": 1.2287
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Add a registry key and an autostart entry for the new service, from git-bash.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "windows-system-admin"
+     ],
+     "secs": 1.0789
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "windows-system-admin"
+     ],
+     "secs": 1.2415
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Build a judgment tool on the local openjev model that scores whether a claim is supported by a document.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "openjev-judgment-tools"
+     ],
+     "secs": 1.1424
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "openjev-judgment-tools"
+     ],
+     "secs": 1.1473
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Check that the local openjev NLI server is up and which model it's serving.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "openjev"
+     ],
+     "secs": 1.2466
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "openjev"
+     ],
+     "secs": 1.2218
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Wire Koe-no-Hashi TTS into the voice dashboard and test a phrase.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "koe-no-hashi-voice-dashboard"
+     ],
+     "secs": 1.1535
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "koe-no-hashi-voice-dashboard"
+     ],
+     "secs": 1.0709
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Debug why a TUI slash command crashes on the gateway - check the Python side and the Ink UI.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "debugging-hermes-tui-commands"
+     ],
+     "secs": 1.0962
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "debugging-hermes-tui-commands"
+     ],
+     "secs": 1.0822
+    }
+   },
+   {
+    "rep": 1,
+    "text": "I want the assistant to be able to read my Gmail. Walk me through connecting it.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.227
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.3268
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Connect my Google Calendar so you can see my schedule.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2595
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.322
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Help me link my GitHub account to the assistant.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.1864
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.199
+    }
+   },
+   {
+    "rep": 1,
+    "text": "My Gmail connection stopped working, I think the login expired. Reconnect it.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.1991
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.3083
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Set up Nango on this PC so you can use my accounts.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2545
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.3597
+    }
+   },
+   {
+    "rep": 1,
+    "text": "I'd like you to be able to post in my Slack. How do I connect it?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2247
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2005
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Hook up my Todoist account to the assistant.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.3472
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "nango-setup"
+     ],
+     "secs": 1.2332
+    }
+   },
+   {
+    "rep": 1,
+    "text": "What is OAuth and why do apps ask for a redirect URL?",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.0621
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.0812
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Make me a 4 day upper/lower split for strength.",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.866
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.8416
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Plan a deload week, I've stalled on bench for three sessions.",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.9751
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [
+      "workout-programming"
+     ],
+     "secs": 0.8745
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Design a landing page for my insulation business with a clean modern look.",
+    "off": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8595
+    },
+    "on": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.8808
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Pick a color palette and type scale for the company website.",
+    "off": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9219
+    },
+    "on": {
+     "route": "front_end_designer",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9375
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Make a pixel-art NES-style sprite of a hard hat.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "pixel-art"
+     ],
+     "secs": 0.9048
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "pixel-art"
+     ],
+     "secs": 0.8781
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Make a short educational comic explaining how attic insulation works.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9155
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9463
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Generate a hero image of mountains at sunset with Qwen Image.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui"
+     ],
+     "secs": 0.8674
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "comfyui"
+     ],
+     "secs": 1.0126
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Build a simple single-page calculator tool for R-value estimates my customers can use.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "simple-web-app-build"
+     ],
+     "secs": 0.9711
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "simple-web-app-build"
+     ],
+     "secs": 1.0039
+    }
+   },
+   {
+    "rep": 1,
+    "text": "What's 17 percent of 2,340?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9816
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.12
+    }
+   },
+   {
+    "rep": 1,
+    "text": "What year did the US get the moon landing?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9753
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9892
+    }
+   },
+   {
+    "rep": 1,
+    "text": "What's a good way to describe the weather in a short story without using the word 'cold'?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.0056
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.2439
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Is a 27B local model worth the GPU hassle over just using an API key?",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "local-ai-models"
+     ],
+     "secs": 1.114
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "local-ai-models"
+     ],
+     "secs": 1.3021
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Explain how a blower door test works for a customer who has never heard of one.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9998
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.2544
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Translate 'we'll be there by nine' into Spanish.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.0355
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.0833
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Write a polite email subject line for a request to reschedule a meeting.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "google-workspace"
+     ],
+     "secs": 1.2201
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "google-workspace"
+     ],
+     "secs": 1.2899
+    }
+   },
+   {
+    "rep": 1,
+    "text": "What's the capital of Utah?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.0551
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.0695
+    }
+   },
+   {
+    "rep": 1,
+    "text": "What's the difference between a list and a tuple in Python?",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.0061
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [],
+     "secs": 1.258
+    }
+   },
+   {
+    "rep": 1,
+    "text": "What should I pack for a three-day trip to Moab in September?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.115
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.0681
+    }
+   },
+   {
+    "rep": 1,
+    "text": "How tall is Mount Rushmore?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9635
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 0.9928
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Tell me a dad joke about insulation.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.2139
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [],
+     "secs": 1.4169
+    }
+   },
+   {
+    "rep": 1,
+    "text": "How much protein should I eat a day at 85kg?",
+    "off": {
+     "route": "fitness_coach",
+     "skills": [],
+     "secs": 0.8626
+    },
+    "on": {
+     "route": "fitness_coach",
+     "skills": [],
+     "secs": 0.8497
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Quick gut check: is navy or charcoal the better accent for a roofing company?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9415
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "frontend-design"
+     ],
+     "secs": 0.9265
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Write a full pytest suite for this Python project, run it and tell me the exact pass and fail counts.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-build-run-report-pytest-suite"
+     ],
+     "secs": 1.1942
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-build-run-report-pytest-suite"
+     ],
+     "secs": 1.1733
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Go through all my Gmail from the last 3 days and summarize it.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-check-recent-gmail-messages"
+     ],
+     "secs": 1.2762
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-check-recent-gmail-messages"
+     ],
+     "secs": 1.182
+    }
+   },
+   {
+    "rep": 1,
+    "text": "My app only listens on 127.0.0.1, how do I reach it from my other Tailscale machine?",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-expose-local-app-over-tailscale"
+     ],
+     "secs": 1.4039
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-expose-local-app-over-tailscale"
+     ],
+     "secs": 1.228
+    }
+   },
+   {
+    "rep": 1,
+    "text": "The static site is finished, wrap it up and open it in my browser.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-finish-open-local-website"
+     ],
+     "secs": 0.9325
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-finish-open-local-website"
+     ],
+     "secs": 0.9212
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Make another 10x4 banner for the company using the photos on our website.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "learned-make-event-banner"
+     ],
+     "secs": 1.0173
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "learned-make-event-banner"
+     ],
+     "secs": 0.9049
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Give my phone access to the dashboard over Tailscale.",
+    "off": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-pair-phone-to-dashboard"
+     ],
+     "secs": 1.2055
+    },
+    "on": {
+     "route": "high_end_dev",
+     "skills": [
+      "learned-pair-phone-to-dashboard"
+     ],
+     "secs": 1.2768
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Show me the gas rebate table from that energy rebate PDF.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-show-rebate-page"
+     ],
+     "secs": 1.2869
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-show-rebate-page"
+     ],
+     "secs": 1.4066
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Set up alerts for whenever a big lab releases a new AI model.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-track-ai-model-releases"
+     ],
+     "secs": 1.2262
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-track-ai-model-releases"
+     ],
+     "secs": 1.2224
+    }
+   },
+   {
+    "rep": 1,
+    "text": "I'm moving into my own place, make me a list and add it all to my online cart.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-store-move-in-cart"
+     ],
+     "secs": 1.5558
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-store-move-in-cart"
+     ],
+     "secs": 1.4227
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Do you remember the plan we made for the garage last week?",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-recall-remembered-info"
+     ],
+     "secs": 1.2021
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-recall-remembered-info"
+     ],
+     "secs": 1.1842
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Look at my last few screenshots and tell me what they show.",
+    "off": {
+     "route": "comfyui_manager",
+     "skills": [
+      "learned-inspect-recent-screenshots"
+     ],
+     "secs": 1.167
+    },
+    "on": {
+     "route": "comfyui_manager",
+     "skills": [
+      "learned-inspect-recent-screenshots"
+     ],
+     "secs": 1.0894
+    }
+   },
+   {
+    "rep": 1,
+    "text": "Buff the vehicles in that racing game again and refill my coins and gems.",
+    "off": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-buff-game-vehicles"
+     ],
+     "secs": 1.2193
+    },
+    "on": {
+     "route": "daily_assistant",
+     "skills": [
+      "learned-buff-game-vehicles"
+     ],
+     "secs": 1.2828
+    }
+   }
+  ],
+  "decisions": 1410,
+  "write_ms": [
+   0.25,
+   0.245,
+   0.267,
+   0.238,
+   0.273,
+   0.221,
+   0.236,
+   0.229,
+   0.272,
+   0.235,
+   0.276,
+   0.237,
+   0.199,
+   0.231,
+   0.317,
+   0.342,
+   0.298,
+   0.235,
+   0.213,
+   0.232,
+   0.281,
+   0.332,
+   0.325,
+   0.22,
+   0.165,
+   0.303,
+   0.24,
+   0.238,
+   0.259,
+   0.259,
+   0.235,
+   0.296,
+   0.249,
+   0.281,
+   0.257,
+   0.199,
+   0.245,
+   0.289,
+   0.251,
+   0.315,
+   0.218,
+   0.166,
+   0.241,
+   0.3,
+   0.291,
+   0.249,
+   0.191,
+   0.312,
+   0.234,
+   0.241,
+   0.242,
+   0.285,
+   0.166,
+   0.237,
+   0.24,
+   0.33,
+   0.295,
+   0.257,
+   0.177,
+   0.278,
+   0.301,
+   0.259,
+   0.24,
+   0.333,
+   0.228,
+   0.232,
+   0.24,
+   0.237,
+   0.276,
+   0.23,
+   0.233,
+   0.234,
+   0.277,
+   0.233,
+   0.322,
+   0.226,
+   0.165,
+   0.212,
+   0.243,
+   0.222,
+   0.325,
+   0.212,
+   0.376,
+   0.179,
+   0.199,
+   0.249,
+   0.259,
+   0.227,
+   0.267,
+   0.193,
+   0.167,
+   0.242,
+   0.23,
+   0.279,
+   0.224,
+   0.272,
+   0.199,
+   0.244,
+   0.22,
+   0.243,
+   0.266,
+   0.211,
+   0.221,
+   0.213,
+   0.243,
+   0.21,
+   0.238,
+   0.207,
+   0.297,
+   0.209,
+   0.178,
+   0.203,
+   0.276,
+   0.316,
+   0.235,
+   0.222,
+   0.267,
+   0.239,
+   0.213,
+   0.227,
+   0.231,
+   0.299,
+   0.225,
+   0.222,
+   0.19,
+   0.305,
+   0.227,
+   0.231,
+   10.667,
+   1.354,
+   0.215,
+   0.219,
+   0.218,
+   0.201,
+   0.159,
+   0.218,
+   0.233,
+   0.216,
+   0.217,
+   0.162,
+   0.215,
+   0.217,
+   0.228,
+   0.233,
+   0.168,
+   0.223,
+   0.215,
+   0.223,
+   0.202,
+   0.162,
+   0.215,
+   0.21,
+   0.23,
+   0.2,
+   0.165,
+   0.21,
+   0.211,
+   0.219,
+   0.199,
+   0.171,
+   0.218,
+   0.208,
+   0.248,
+   0.201,
+   0.37,
+   0.21,
+   0.21,
+   0.219,
+   0.203,
+   0.159,
+   0.218,
+   0.525,
+   0.217,
+   0.196,
+   0.174,
+   0.221,
+   0.21,
+   0.217,
+   0.215,
+   0.166,
+   0.227,
+   0.209,
+   0.219,
+   0.201,
+   0.37,
+   0.211,
+   0.211,
+   0.217,
+   0.198,
+   0.157,
+   0.211,
+   0.207,
+   0.217,
+   0.196,
+   0.17,
+   0.261,
+   0.218,
+   0.216,
+   0.209,
+   0.175,
+   0.211,
+   0.21,
+   0.23,
+   0.208,
+   0.166,
+   0.208,
+   0.219,
+   0.217,
+   0.197,
+   0.172,
+   0.248,
+   0.251,
+   0.239,
+   0.242,
+   0.22,
+   0.169,
+   0.245,
+   0.247,
+   0.25,
+   0.241,
+   0.234,
+   0.171,
+   0.236,
+   0.246,
+   0.256,
+   0.244,
+   0.222,
+   0.166,
+   0.244,
+   0.264,
+   0.229,
+   0.236,
+   0.32,
+   0.162,
+   0.226,
+   0.228,
+   0.243,
+   0.234,
+   0.217,
+   0.16,
+   0.232,
+   0.23,
+   0.225,
+   0.234,
+   0.216,
+   0.153,
+   0.219,
+   0.224,
+   0.234,
+   0.245,
+   0.225,
+   0.166,
+   0.232,
+   0.231,
+   0.228,
+   0.233,
+   0.218,
+   0.159,
+   0.232,
+   19.792,
+   1.118,
+   0.244,
+   0.242,
+   0.164,
+   0.222,
+   0.222,
+   0.236,
+   0.197,
+   0.165,
+   0.218,
+   0.208,
+   0.215,
+   0.207,
+   0.211,
+   0.238,
+   0.163,
+   0.21,
+   0.208,
+   0.217,
+   0.256,
+   0.211,
+   0.203,
+   0.186,
+   0.193,
+   0.207,
+   0.214,
+   0.204,
+   0.207,
+   0.193,
+   0.182,
+   0.227,
+   0.259,
+   0.243,
+   0.289,
+   0.217,
+   0.171,
+   0.23,
+   0.236,
+   0.24,
+   0.249,
+   0.217,
+   0.181,
+   0.22,
+   0.204,
+   0.217,
+   0.216,
+   0.231,
+   0.201,
+   0.192,
+   0.196,
+   0.207,
+   0.214,
+   0.204,
+   0.231,
+   0.198,
+   0.172,
+   0.481,
+   0.202,
+   0.213,
+   0.204,
+   0.228,
+   0.202,
+   0.17,
+   0.23,
+   0.234,
+   0.231,
+   0.317,
+   0.223,
+   0.166,
+   0.538,
+   0.235,
+   0.229,
+   0.564,
+   0.224,
+   0.168,
+   0.237,
+   0.233,
+   0.248,
+   0.228,
+   0.219,
+   0.166,
+   0.221,
+   0.212,
+   0.225,
+   0.207,
+   0.163,
+   0.213,
+   0.206,
+   0.223,
+   0.224,
+   0.215,
+   0.21,
+   0.163,
+   0.204,
+   0.204,
+   0.213,
+   0.205,
+   0.215,
+   0.19,
+   0.207,
+   0.227,
+   0.226,
+   0.22,
+   0.197,
+   0.162,
+   0.211,
+   0.195,
+   0.217,
+   0.206,
+   0.204,
+   0.187,
+   0.167,
+   0.188,
+   0.202,
+   0.212,
+   0.195,
+   0.206,
+   0.19,
+   0.164,
+   0.195,
+   0.199,
+   0.23,
+   0.209,
+   0.204,
+   0.218,
+   0.164,
+   0.233,
+   0.239,
+   0.235,
+   15.078,
+   1.085,
+   0.162,
+   0.228,
+   0.244,
+   0.234,
+   0.235,
+   0.227,
+   0.162,
+   0.214,
+   0.212,
+   0.224,
+   0.208,
+   0.212,
+   0.194,
+   0.174,
+   0.215,
+   0.219,
+   0.215,
+   0.199,
+   0.164,
+   0.233,
+   0.233,
+   0.243,
+   0.246,
+   0.224,
+   0.371,
+   0.228,
+   0.254,
+   0.244,
+   0.24,
+   0.225,
+   0.172,
+   0.228,
+   0.301,
+   0.245,
+   0.237,
+   0.219,
+   0.162,
+   0.211,
+   0.206,
+   0.224,
+   0.209,
+   0.235,
+   0.194,
+   0.171,
+   0.205,
+   0.207,
+   0.229,
+   0.205,
+   0.216,
+   0.194,
+   0.182,
+   0.195,
+   0.209,
+   0.222,
+   0.213,
+   0.21,
+   0.206,
+   0.18,
+   0.204,
+   0.206,
+   0.222,
+   0.214,
+   0.21,
+   0.45,
+   0.182,
+   0.233,
+   0.207,
+   0.215,
+   0.261,
+   0.222,
+   0.197,
+   0.184,
+   0.203,
+   0.215,
+   0.216,
+   0.217,
+   0.21,
+   0.211,
+   0.172,
+   0.236,
+   0.252,
+   0.236,
+   0.247,
+   0.221,
+   0.16,
+   0.241,
+   0.234,
+   0.229,
+   0.264,
+   0.22,
+   0.179,
+   0.229,
+   0.234,
+   0.232,
+   0.237,
+   0.215,
+   0.161,
+   0.226,
+   0.235,
+   0.271,
+   0.227,
+   0.227,
+   0.156,
+   0.218,
+   0.228,
+   0.228,
+   0.229,
+   0.212,
+   0.534,
+   0.225,
+   0.23,
+   0.229,
+   0.229,
+   0.215,
+   0.157,
+   0.461,
+   0.223,
+   0.234,
+   0.226,
+   0.211,
+   0.157,
+   0.237,
+   0.226,
+   0.228,
+   0.24,
+   0.179,
+   0.218,
+   0.212,
+   0.216,
+   12.96,
+   0.16,
+   0.227,
+   0.215,
+   0.22,
+   0.212,
+   0.172,
+   0.219,
+   0.266,
+   0.216,
+   0.92,
+   0.16,
+   0.218,
+   0.235,
+   0.22,
+   0.201,
+   0.163,
+   0.219,
+   0.226,
+   0.215,
+   0.211,
+   0.177,
+   0.223,
+   0.22,
+   0.233,
+   0.204,
+   0.171,
+   0.21,
+   0.223,
+   0.231,
+   0.217,
+   0.162,
+   0.233,
+   0.232,
+   0.26,
+   0.212,
+   0.179,
+   0.227,
+   0.234,
+   0.239,
+   0.253,
+   0.171,
+   0.221,
+   0.244,
+   0.243,
+   0.24,
+   0.183,
+   0.23,
+   0.232,
+   0.25,
+   0.249,
+   0.189,
+   0.199,
+   0.229,
+   0.209,
+   0.215,
+   0.225,
+   0.199,
+   0.171,
+   0.238,
+   0.246,
+   0.23,
+   0.254,
+   0.182,
+   0.262,
+   0.242,
+   0.252,
+   0.24,
+   0.169,
+   0.238,
+   0.24,
+   0.244,
+   0.238,
+   0.242,
+   0.198,
+   0.224,
+   0.251,
+   0.231,
+   0.231,
+   0.192,
+   0.193,
+   0.219,
+   0.21,
+   0.213,
+   0.213,
+   0.17,
+   0.225,
+   0.234,
+   0.244,
+   0.233,
+   0.177,
+   0.235,
+   0.232,
+   0.237,
+   0.228,
+   0.204,
+   0.216,
+   0.225,
+   0.242,
+   0.228,
+   0.215,
+   0.162,
+   0.215,
+   0.21,
+   0.218,
+   0.203,
+   0.158,
+   0.217,
+   0.212,
+   0.211,
+   0.209,
+   0.157,
+   0.198,
+   0.198,
+   0.206,
+   0.199,
+   0.23,
+   0.207,
+   0.169,
+   0.228,
+   0.231,
+   0.246,
+   0.232,
+   0.214,
+   0.165,
+   19.35,
+   0.208,
+   0.215,
+   0.212,
+   0.22,
+   0.192,
+   0.167,
+   0.236,
+   0.225,
+   0.219,
+   0.226,
+   0.18,
+   0.218,
+   0.22,
+   0.233,
+   0.198,
+   0.162,
+   0.236,
+   0.241,
+   0.232,
+   0.238,
+   0.223,
+   0.163,
+   0.227,
+   0.234,
+   0.235,
+   0.237,
+   0.218,
+   0.172,
+   0.229,
+   0.242,
+   0.235,
+   0.241,
+   0.255,
+   0.165,
+   0.23,
+   0.246,
+   0.232,
+   0.241,
+   0.221,
+   0.163,
+   0.23,
+   0.241,
+   0.241,
+   0.233,
+   0.218,
+   0.165,
+   0.203,
+   0.202,
+   0.239,
+   0.217,
+   0.216,
+   0.2,
+   0.173,
+   0.208,
+   0.215,
+   0.213,
+   0.205,
+   0.227,
+   0.2,
+   0.17,
+   0.233,
+   0.244,
+   0.227,
+   0.257,
+   0.219,
+   0.215,
+   0.235,
+   0.248,
+   0.232,
+   0.249,
+   0.222,
+   0.162,
+   0.229,
+   0.235,
+   0.233,
+   0.235,
+   0.222,
+   0.164,
+   0.23,
+   0.241,
+   0.234,
+   0.242,
+   0.224,
+   0.16,
+   0.239,
+   0.242,
+   0.226,
+   0.245,
+   0.183,
+   0.254,
+   0.256,
+   0.227,
+   0.249,
+   0.218,
+   0.176,
+   0.255,
+   0.236,
+   0.272,
+   0.224,
+   0.224,
+   0.154,
+   0.23,
+   0.225,
+   0.229,
+   0.225,
+   0.166,
+   0.22,
+   0.229,
+   0.241,
+   0.246,
+   0.212,
+   0.156,
+   0.237,
+   0.235,
+   0.241,
+   0.239,
+   0.226,
+   0.18,
+   0.245,
+   0.228,
+   0.229,
+   0.227,
+   0.209,
+   0.158,
+   0.234,
+   0.235,
+   10.101,
+   0.237,
+   0.511,
+   0.162,
+   0.233,
+   0.232,
+   0.23,
+   0.236,
+   0.229,
+   0.16,
+   0.214,
+   0.212,
+   0.22,
+   0.201,
+   0.218,
+   0.2,
+   0.173,
+   0.204,
+   0.213,
+   0.212,
+   0.206,
+   0.212,
+   0.203,
+   0.174,
+   0.206,
+   0.22,
+   0.214,
+   0.211,
+   0.219,
+   0.192,
+   0.176,
+   0.193,
+   0.221,
+   0.213,
+   0.236,
+   0.218,
+   0.171,
+   0.199,
+   0.203,
+   0.208,
+   0.2,
+   0.207,
+   0.192,
+   0.188,
+   0.196,
+   0.212,
+   0.221,
+   0.204,
+   0.207,
+   0.194,
+   0.186,
+   0.207,
+   0.206,
+   0.213,
+   0.207,
+   0.216,
+   0.628,
+   0.401,
+   0.238,
+   0.216,
+   0.219,
+   0.477,
+   0.162,
+   0.218,
+   0.212,
+   0.228,
+   0.204,
+   0.16,
+   0.249,
+   0.223,
+   0.225,
+   0.203,
+   0.162,
+   0.233,
+   0.219,
+   0.235,
+   0.208,
+   0.163,
+   0.215,
+   0.221,
+   0.243,
+   0.214,
+   0.161,
+   0.218,
+   0.224,
+   0.231,
+   0.203,
+   0.162,
+   0.226,
+   0.208,
+   0.221,
+   0.201,
+   0.17,
+   0.206,
+   0.222,
+   0.215,
+   0.201,
+   0.179,
+   0.23,
+   0.211,
+   0.242,
+   0.196,
+   0.154,
+   0.213,
+   0.212,
+   0.222,
+   0.193,
+   0.172,
+   0.222,
+   0.213,
+   0.214,
+   0.203,
+   0.17,
+   0.216,
+   0.218,
+   0.246,
+   0.203,
+   0.173,
+   0.209,
+   0.217,
+   0.221,
+   0.203,
+   0.156,
+   0.212,
+   0.216,
+   0.216,
+   0.192,
+   0.173,
+   0.229,
+   11.533,
+   0.227,
+   0.198,
+   0.164,
+   0.223,
+   0.205,
+   0.214,
+   0.2,
+   0.159,
+   0.214,
+   0.207,
+   0.22,
+   0.193,
+   0.184,
+   0.243,
+   0.258,
+   0.247,
+   0.26,
+   0.224,
+   0.171,
+   0.247,
+   0.244,
+   0.251,
+   0.267,
+   0.268,
+   0.168,
+   0.228,
+   0.234,
+   0.241,
+   0.244,
+   0.225,
+   0.185,
+   0.248,
+   0.273,
+   0.247,
+   0.259,
+   0.241,
+   0.19,
+   0.234,
+   0.255,
+   0.254,
+   0.24,
+   0.223,
+   0.194,
+   0.232,
+   0.267,
+   0.233,
+   0.27,
+   0.253,
+   0.2,
+   0.247,
+   0.247,
+   0.253,
+   0.238,
+   0.233,
+   0.16,
+   0.243,
+   0.234,
+   0.246,
+   0.256,
+   0.224,
+   0.175,
+   0.28,
+   0.23,
+   0.233,
+   0.237,
+   0.233,
+   0.163,
+   0.225,
+   0.215,
+   0.222,
+   0.208,
+   0.166,
+   0.208,
+   0.207,
+   0.226,
+   0.22,
+   0.213,
+   0.226,
+   0.161,
+   0.204,
+   0.207,
+   0.212,
+   0.212,
+   0.223,
+   0.196,
+   0.186,
+   0.195,
+   0.213,
+   0.226,
+   0.206,
+   0.215,
+   0.196,
+   0.176,
+   0.226,
+   0.268,
+   0.226,
+   0.243,
+   0.244,
+   0.167,
+   0.217,
+   0.24,
+   0.227,
+   0.24,
+   0.222,
+   0.16,
+   0.2,
+   0.21,
+   0.212,
+   0.208,
+   0.209,
+   0.188,
+   0.183,
+   0.192,
+   0.201,
+   0.208,
+   0.207,
+   0.206,
+   0.189,
+   0.168,
+   0.192,
+   0.203,
+   0.202,
+   0.203,
+   0.203,
+   0.199,
+   0.159,
+   15.616,
+   0.233,
+   0.233,
+   0.232,
+   0.221,
+   0.164,
+   0.246,
+   0.242,
+   0.252,
+   0.237,
+   0.224,
+   0.164,
+   0.229,
+   0.229,
+   0.233,
+   0.252,
+   0.221,
+   0.162,
+   0.226,
+   0.214,
+   0.237,
+   0.2,
+   0.165,
+   0.21,
+   0.21,
+   0.228,
+   0.206,
+   0.212,
+   0.211,
+   0.162,
+   0.214,
+   0.207,
+   0.214,
+   0.238,
+   0.223,
+   0.203,
+   0.179,
+   0.222,
+   0.223,
+   0.225,
+   0.207,
+   0.164,
+   0.213,
+   0.202,
+   0.225,
+   0.206,
+   0.211,
+   0.193,
+   0.175,
+   0.206,
+   0.205,
+   0.233,
+   0.207,
+   0.225,
+   0.192,
+   0.182,
+   0.197,
+   0.204,
+   0.214,
+   0.208,
+   0.224,
+   0.195,
+   0.215,
+   0.244,
+   0.238,
+   0.266,
+   0.246,
+   0.222,
+   0.167,
+   0.239,
+   0.252,
+   0.254,
+   0.259,
+   0.242,
+   0.167,
+   0.202,
+   0.206,
+   0.213,
+   0.202,
+   0.21,
+   0.201,
+   0.198,
+   0.23,
+   0.227,
+   0.232,
+   0.204,
+   0.169,
+   0.225,
+   0.246,
+   0.263,
+   0.255,
+   0.218,
+   0.168,
+   0.262,
+   0.232,
+   0.244,
+   0.273,
+   0.257,
+   0.16,
+   0.23,
+   0.238,
+   0.236,
+   0.238,
+   0.217,
+   0.188,
+   0.211,
+   0.211,
+   0.213,
+   0.21,
+   0.227,
+   0.21,
+   0.18,
+   0.19,
+   0.199,
+   0.222,
+   0.2,
+   0.24,
+   0.196,
+   0.165,
+   0.193,
+   0.214,
+   0.21,
+   0.202,
+   0.208,
+   0.2,
+   18.377,
+   1.021,
+   0.202,
+   0.213,
+   0.206,
+   0.229,
+   0.198,
+   0.173,
+   0.192,
+   0.215,
+   0.209,
+   0.202,
+   0.218,
+   0.204,
+   0.189,
+   0.195,
+   0.5,
+   0.222,
+   0.204,
+   0.211,
+   0.195,
+   0.196,
+   0.23,
+   0.236,
+   0.23,
+   0.254,
+   0.247,
+   0.171,
+   0.225,
+   0.23,
+   0.231,
+   0.252,
+   0.218,
+   0.198,
+   0.224,
+   0.234,
+   0.259,
+   0.254,
+   0.237,
+   0.18,
+   0.233,
+   0.251,
+   0.247,
+   0.231,
+   0.234,
+   0.159,
+   0.225,
+   0.245,
+   0.231,
+   0.242,
+   0.214,
+   0.162,
+   0.245,
+   0.234,
+   0.234,
+   0.243,
+   0.22,
+   0.163,
+   0.235,
+   0.229,
+   0.229,
+   0.244,
+   0.223,
+   0.159,
+   0.237,
+   0.243,
+   0.283,
+   0.23,
+   0.172,
+   0.217,
+   0.209,
+   0.22,
+   0.207,
+   0.164,
+   0.245,
+   0.219,
+   0.224,
+   0.199,
+   0.16,
+   0.228,
+   0.217,
+   0.224,
+   0.207,
+   0.16,
+   0.23,
+   0.22,
+   0.225,
+   0.199,
+   0.168,
+   0.228,
+   0.221,
+   0.221,
+   0.204,
+   0.163,
+   0.243,
+   0.228,
+   0.215,
+   0.199,
+   0.197,
+   0.203,
+   0.612,
+   0.213,
+   0.193,
+   0.159,
+   0.231,
+   0.225,
+   0.227,
+   0.208,
+   0.154,
+   0.25,
+   0.236,
+   0.243,
+   0.247,
+   0.163,
+   0.217,
+   0.228,
+   0.226,
+   0.242,
+   0.176,
+   0.229,
+   0.225,
+   0.238,
+   0.231,
+   0.167,
+   0.2,
+   0.201,
+   0.206,
+   0.212,
+   14.369,
+   0.192,
+   0.173,
+   0.23,
+   0.229,
+   0.241,
+   0.246,
+   0.169,
+   0.246,
+   0.231,
+   0.249,
+   0.231,
+   0.172,
+   0.232,
+   0.228,
+   0.232,
+   0.239,
+   0.227,
+   0.164,
+   0.225,
+   0.252,
+   0.644,
+   0.244,
+   0.169,
+   0.199,
+   0.201,
+   0.213,
+   0.202,
+   0.208,
+   0.171,
+   0.239,
+   0.235,
+   0.266,
+   0.234,
+   0.167,
+   0.232,
+   0.241,
+   0.228,
+   0.234,
+   0.169,
+   0.463,
+   0.239,
+   0.225,
+   0.241,
+   0.519,
+   0.158,
+   0.217,
+   0.207,
+   0.531,
+   0.479,
+   0.16,
+   0.232,
+   0.222,
+   0.516,
+   0.371,
+   0.183,
+   0.206,
+   0.204,
+   0.226,
+   0.211,
+   0.224,
+   0.204,
+   0.164,
+   0.235,
+   0.247,
+   0.282,
+   0.252,
+   0.219,
+   0.178,
+   0.243,
+   0.203,
+   0.218,
+   0.208,
+   0.207,
+   0.195,
+   0.392,
+   0.216,
+   0.228,
+   0.224,
+   0.21,
+   0.167,
+   0.256,
+   0.217,
+   0.23,
+   0.204,
+   0.172,
+   0.227,
+   0.245,
+   0.248,
+   0.242,
+   0.216,
+   0.17,
+   0.242,
+   0.245,
+   0.242,
+   0.251,
+   0.252,
+   0.157,
+   0.225,
+   0.228,
+   0.244,
+   0.234,
+   0.211,
+   0.172,
+   0.221,
+   0.246,
+   0.245,
+   0.237,
+   0.249,
+   0.175,
+   0.223,
+   0.229,
+   0.243,
+   0.23,
+   0.226,
+   0.172,
+   0.197,
+   0.212,
+   0.224,
+   0.199,
+   0.235,
+   0.186,
+   0.178,
+   0.199,
+   0.213,
+   17.194,
+   0.227,
+   0.209,
+   0.189
+  ],
+  "text_bytes": 3279962,
+  "disk_bytes": 4861952
+ },
+ "labels": {
+  "rows": [
+   {
+    "step": "route",
+    "text": "What's on my calendar tomorrow?",
+    "want": "daily_assistant",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "daily_assistant",
+    "error": null,
+    "secs": 2.013
+   },
+   {
+    "step": "route",
+    "text": "Remind me to call Dave Miller about the radon kit on Thursday.",
+    "want": "daily_assistant",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "daily_assistant",
+    "error": null,
+    "secs": 2.049
+   },
+   {
+    "step": "route",
+    "text": "Search my email for the invoice from Centerpoint last month.",
+    "want": "daily_assistant",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "daily_assistant",
+    "error": null,
+    "secs": 2.147
+   },
+   {
+    "step": "route",
+    "text": "Log today's job: 6 hours labor at 75/hr plus 300 in materials for Talon.",
+    "want": "daily_assistant",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "daily_assistant",
+    "error": null,
+    "secs": 2.047
+   },
+   {
+    "step": "route",
+    "text": "What's a good gift for my mom's 60th birthday?",
+    "want": "daily_assistant",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "daily_assistant",
+    "error": null,
+    "secs": 2.128
+   },
+   {
+    "step": "route",
+    "text": "Summarize this PDF rebate form for me.",
+    "want": "daily_assistant",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "daily_assistant",
+    "error": null,
+    "secs": 1.99
+   },
+   {
+    "step": "route",
+    "text": "Turn the living room lights to 30 percent.",
+    "want": "daily_assistant",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "daily_assistant",
+    "error": null,
+    "secs": 2.029
+   },
+   {
+    "step": "route",
+    "text": "How far is it from Spanish Fork to Provo?",
+    "want": "daily_assistant",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "daily_assistant",
+    "error": null,
+    "secs": 2.062
+   },
+   {
+    "step": "route",
+    "text": "Put together a quote for 2,400 sqft of R-30 attic insulation.",
+    "want": "daily_assistant",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "daily_assistant",
+    "error": null,
+    "secs": 2.11
+   },
+   {
+    "step": "route",
+    "text": "Connect my Gmail so you can read my email.",
+    "want": "daily_assistant",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "daily_assistant",
+    "error": null,
+    "secs": 1.993
+   },
+   {
+    "step": "route",
+    "text": "Help me link my Google Calendar to the assistant.",
+    "want": "daily_assistant",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "daily_assistant",
+    "error": null,
+    "secs": 2.015
+   },
+   {
+    "step": "route",
+    "text": "Set up Nango so you can use my accounts.",
+    "want": "daily_assistant",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "daily_assistant",
+    "error": null,
+    "secs": 2.0
+   },
+   {
+    "step": "route",
+    "text": "My Slack connection stopped working, can you reconnect it?",
+    "want": "daily_assistant",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "daily_assistant",
+    "error": null,
+    "secs": 2.011
+   },
+   {
+    "step": "route",
+    "text": "Refactor this FastAPI route to use dependency injection.",
+    "want": "high_end_dev",
+    "options": 5,
+    "own": "high_end_dev",
+    "judge": "high_end_dev",
+    "error": null,
+    "secs": 2.009
+   },
+   {
+    "step": "route",
+    "text": "Why does my Python script throw KeyError: 'id' when the JSON is empty?",
+    "want": "high_end_dev",
+    "options": 5,
+    "own": "high_end_dev",
+    "judge": "high_end_dev",
+    "error": null,
+    "secs": 2.043
+   },
+   {
+    "step": "route",
+    "text": "Write a PowerShell script that backs up my Documents folder nightly.",
+    "want": "high_end_dev",
+    "options": 5,
+    "own": "high_end_dev",
+    "judge": "high_end_dev",
+    "error": null,
+    "secs": 1.956
+   },
+   {
+    "step": "route",
+    "text": "Set up a SQLite schema for storing customer jobs and invoices.",
+    "want": "high_end_dev",
+    "options": 5,
+    "own": "high_end_dev",
+    "judge": "high_end_dev",
+    "error": null,
+    "secs": 1.947
+   },
+   {
+    "step": "route",
+    "text": "Review this pull request diff for bugs.",
+    "want": "high_end_dev",
+    "options": 5,
+    "own": "high_end_dev",
+    "judge": "high_end_dev",
+    "error": null,
+    "secs": 1.984
+   },
+   {
+    "step": "route",
+    "text": "My vLLM server OOMs on startup with a 27B model, how do I fix it?",
+    "want": "high_end_dev",
+    "options": 5,
+    "own": "high_end_dev",
+    "judge": "high_end_dev",
+    "error": null,
+    "secs": 2.007
+   },
+   {
+    "step": "route",
+    "text": "Build a small web app where customers can book appointments, with a nice modern UI.",
+    "want": "high_end_dev",
+    "options": 5,
+    "own": "high_end_dev",
+    "judge": "high_end_dev",
+    "error": null,
+    "secs": 2.088
+   },
+   {
+    "step": "route",
+    "text": "Build a landing page for my insulation business with a custom hero illustration.",
+    "want": "front_end_designer",
+    "options": 5,
+    "own": "front_end_designer",
+    "judge": "front_end_designer",
+    "error": null,
+    "secs": 2.031
+   },
+   {
+    "step": "route",
+    "text": "Design a dark-mode dashboard layout for my payroll numbers.",
+    "want": "front_end_designer",
+    "options": 5,
+    "own": "front_end_designer",
+    "judge": "front_end_designer",
+    "error": null,
+    "secs": 2.137
+   },
+   {
+    "step": "route",
+    "text": "Pick a color palette and typography for my company website.",
+    "want": "front_end_designer",
+    "options": 5,
+    "own": "front_end_designer",
+    "judge": "front_end_designer",
+    "error": null,
+    "secs": 2.043
+   },
+   {
+    "step": "route",
+    "text": "Make the buttons on this page look more modern and accessible.",
+    "want": "front_end_designer",
+    "options": 5,
+    "own": "front_end_designer",
+    "judge": "front_end_designer",
+    "error": null,
+    "secs": 1.987
+   },
+   {
+    "step": "route",
+    "text": "Mock up the home screen for a habit tracking app.",
+    "want": "front_end_designer",
+    "options": 5,
+    "own": "daily_assistant",
+    "judge": "front_end_designer",
+    "error": null,
+    "secs": 2.145
+   },
+   {
+    "step": "route",
+    "text": "Make me a 4 day upper/lower split for strength.",
+    "want": "fitness_coach",
+    "options": 5,
+    "own": "fitness_coach",
+    "judge": "fitness_coach",
+    "error": null,
+    "secs": 2.178
+   },
+   {
+    "step": "route",
+    "text": "How should I progress my bench press, I've stalled at 80kg?",
+    "want": "fitness_coach",
+    "options": 5,
+    "own": "fitness_coach",
+    "judge": "fitness_coach",
+    "error": null,
+    "secs": 2.024
+   },
+   {
+    "step": "route",
+    "text": "My knees hurt when I squat, what should I change?",
+    "want": "fitness_coach",
+    "options": 5,
+    "own": "fitness_coach",
+    "judge": "fitness_coach",
+    "error": null,
+    "secs": 2.236
+   },
+   {
+    "step": "route",
+    "text": "How much protein should I eat to build muscle at 85kg?",
+    "want": "fitness_coach",
+    "options": 5,
+    "own": "fitness_coach",
+    "judge": "fitness_coach",
+    "error": null,
+    "secs": 2.24
+   },
+   {
+    "step": "route",
+    "text": "Plan a deload week for me.",
+    "want": "fitness_coach",
+    "options": 5,
+    "own": "fitness_coach",
+    "judge": "fitness_coach",
+    "error": null,
+    "secs": 2.217
+   },
+   {
+    "step": "route",
+    "text": "I want an app to look at my workouts and track my progress over time.",
+    "want": "fitness_coach",
+    "options": 5,
+    "own": "fitness_coach",
+    "judge": "high_end_dev",
+    "error": null,
+    "secs": 2.148
+   },
+   {
+    "step": "route",
+    "text": "Build me a web dashboard that charts my lifts and bodyweight.",
+    "want": "fitness_coach",
+    "options": 5,
+    "own": "high_end_dev",
+    "judge": "high_end_dev",
+    "error": null,
+    "secs": 2.284
+   },
+   {
+    "step": "route",
+    "text": "Generate a hero image of mountains at sunset, 16:9.",
+    "want": "comfyui_manager",
+    "options": 5,
+    "own": "comfyui_manager",
+    "judge": "comfyui_manager",
+    "error": null,
+    "secs": 2.121
+   },
+   {
+    "step": "route",
+    "text": "Upscale this photo to 4K.",
+    "want": "comfyui_manager",
+    "options": 5,
+    "own": "comfyui_manager",
+    "judge": "comfyui_manager",
+    "error": null,
+    "secs": 2.146
+   },
+   {
+    "step": "route",
+    "text": "Make a 5 second video of waves crashing on rocks.",
+    "want": "comfyui_manager",
+    "options": 5,
+    "own": "comfyui_manager",
+    "judge": "comfyui_manager",
+    "error": null,
+    "secs": 2.275
+   },
+   {
+    "step": "route",
+    "text": "Turn this product photo into a 3D model.",
+    "want": "comfyui_manager",
+    "options": 5,
+    "own": "comfyui_manager",
+    "judge": "comfyui_manager",
+    "error": null,
+    "secs": 2.237
+   },
+   {
+    "step": "route",
+    "text": "Edit this image to remove the background and make it blue.",
+    "want": "comfyui_manager",
+    "options": 5,
+    "own": "comfyui_manager",
+    "judge": "comfyui_manager",
+    "error": null,
+    "secs": 2.367
+   },
+   {
+    "step": "skills",
+    "text": "Put together a quote for 2,400 sqft of R-30 insulation in a Spanish Fork home, including two exhaust fans and an air-sealing package, with the Enbridge rebate applied.",
+    "want": "eco-insulation-quotes",
+    "options": 16,
+    "own": "eco-insulation-quotes",
+    "judge": "eco-insulation-quotes",
+    "error": null,
+    "secs": 2.481
+   },
+   {
+    "step": "skills",
+    "text": "Log the job I did today: 6 hours of labor at 75 an hour plus 300 in materials, pay it to Talon, and add it to this week's payroll batch.",
+    "want": "payroll-tracker",
+    "options": 16,
+    "own": "payroll-tracker",
+    "judge": "payroll-tracker",
+    "error": null,
+    "secs": 2.362
+   },
+   {
+    "step": "skills",
+    "text": "Pull the Insulation Specialists payroll ledger for last month and check the totals before I send it to Kristopher.",
+    "want": "insulation-specialists-payroll",
+    "options": 16,
+    "own": "insulation-specialists-payroll",
+    "judge": "insulation-specialists-payroll",
+    "error": null,
+    "secs": 2.451
+   },
+   {
+    "step": "skills",
+    "text": "Add an appointment: Thursday 2pm, customer Dave Miller, 430 Cleveland St, phone 435-555-0199, bring the radon kit.",
+    "want": "appointment-scheduling",
+    "options": 16,
+    "own": "appointment-scheduling",
+    "judge": "appointment-scheduling",
+    "error": null,
+    "secs": 2.394
+   },
+   {
+    "step": "skills",
+    "text": "What's on my calendar for the rest of the week? Check the inspections and installs calendars too, not just the main one.",
+    "want": "google-workspace-multi-calendar",
+    "options": 16,
+    "own": "google-workspace-multi-calendar",
+    "judge": "google-workspace-multi-calendar",
+    "error": null,
+    "secs": 2.469
+   },
+   {
+    "step": "skills",
+    "text": "Search my Gmail for the 1099 Justin Pacheco sent me last year and tell me what the total was.",
+    "want": "email-search",
+    "options": 16,
+    "own": "email-search",
+    "judge": "email-search",
+    "error": null,
+    "secs": 2.397
+   },
+   {
+    "step": "skills",
+    "text": "Download the contract attachment from the email Kris sent this morning.",
+    "want": "gmail-attachments",
+    "options": 16,
+    "own": "gmail-attachments",
+    "judge": "gmail-attachments",
+    "error": null,
+    "secs": 2.505
+   },
+   {
+    "step": "skills",
+    "text": "Send a follow-up email to the customer from the meeting this morning, signed from the Salt Lake office.",
+    "want": "google-workspace",
+    "options": 16,
+    "own": "google-workspace",
+    "judge": "google-workspace",
+    "error": null,
+    "secs": 2.383
+   },
+   {
+    "step": "skills",
+    "text": "The gws CLI is throwing a weird error when I send an attachment - walk through the known traps.",
+    "want": "gws-cli",
+    "options": 16,
+    "own": "gws-cli",
+    "judge": "gws-cli",
+    "error": null,
+    "secs": 2.444
+   },
+   {
+    "step": "skills",
+    "text": "Run the image-to-video workflow on this reference image, 5 seconds, MiniMax H3.",
+    "want": "comfyui",
+    "options": 15,
+    "own": "comfyui",
+    "judge": "comfyui",
+    "error": null,
+    "secs": 2.422
+   },
+   {
+    "step": "skills",
+    "text": "Drive the live Blender GUI and set up a three-point lighting rig over the car model in the scene.",
+    "want": "blender-mcp",
+    "options": 13,
+    "own": "blender-mcp",
+    "judge": "blender-mcp",
+    "error": null,
+    "secs": 2.26
+   },
+   {
+    "step": "skills",
+    "text": "Procedurally build a low-poly rocket ship model in Blender from primitives.",
+    "want": "blender-3d-modeling",
+    "options": 13,
+    "own": "blender-3d-modeling",
+    "judge": "blender-3d-modeling",
+    "error": null,
+    "secs": 2.292
+   },
+   {
+    "step": "skills",
+    "text": "Render the current scene from the command line in Cycles, 200 samples, frames 1 through 48.",
+    "want": "blender-render-automation",
+    "options": 13,
+    "own": "blender-render-automation",
+    "judge": "blender-render-automation",
+    "error": null,
+    "secs": 2.42
+   },
+   {
+    "step": "skills",
+    "text": "Turn off all the living room lights and set the bedroom to 40 percent warm.",
+    "want": "openhue",
+    "options": 16,
+    "own": "openhue",
+    "judge": "openhue",
+    "error": null,
+    "secs": 2.512
+   },
+   {
+    "step": "skills",
+    "text": "Switch the living room Roku to HDMI input 2 using the ECP script.",
+    "want": "roku-ecp",
+    "options": 16,
+    "own": "roku-ecp",
+    "judge": "roku-ecp",
+    "error": null,
+    "secs": 2.499
+   },
+   {
+    "step": "skills",
+    "text": "Set up the redscript mod so the input loader XML gets picked up by the game.",
+    "want": "cyberpunk-2077-modding",
+    "options": 13,
+    "own": "cyberpunk-2077-modding",
+    "judge": "cyberpunk-2077-modding",
+    "error": null,
+    "secs": 2.406
+   },
+   {
+    "step": "skills",
+    "text": "Inject the DLSS 5 NR preset into the game using RenoDX and confirm it's active.",
+    "want": "dlss5-game-injection",
+    "options": 13,
+    "own": "dlss5-game-injection",
+    "judge": "dlss5-game-injection",
+    "error": null,
+    "secs": 2.407
+   },
+   {
+    "step": "skills",
+    "text": "Stand up a Minecraft modpack server from a CurseForge pack with a whitelist of three players.",
+    "want": "minecraft-modpack-server",
+    "options": 13,
+    "own": "minecraft-modpack-server",
+    "judge": "minecraft-modpack-server",
+    "error": null,
+    "secs": 2.345
+   },
+   {
+    "step": "skills",
+    "text": "Send my Pikachu to attack with Thunderbolt in the Pokemon battle.",
+    "want": "pokemon-player",
+    "options": 16,
+    "own": "pokemon-player",
+    "judge": "pokemon-player",
+    "error": null,
+    "secs": 2.425
+   },
+   {
+    "step": "skills",
+    "text": "Quiz me on radon: what's the difference between a can test and a stack test and when do you use each?",
+    "want": "radon-mitigation-study",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "radon-mitigation-study",
+    "error": null,
+    "secs": 2.463
+   },
+   {
+    "step": "skills",
+    "text": "Quiz me on radon: what's the difference between a can test and a stack test?",
+    "want": "radon-mitigation-study",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "radon-mitigation-study",
+    "error": null,
+    "secs": 2.482
+   },
+   {
+    "step": "skills",
+    "text": "Update my training log: bench press went up to 225 for five reps this week.",
+    "want": "fitness-tracker",
+    "options": 15,
+    "own": "fitness-tracker",
+    "judge": "fitness-tracker",
+    "error": null,
+    "secs": 2.468
+   },
+   {
+    "step": "skills",
+    "text": "Delegate the failing test on the Kaisen branch to Claude Code and have it open a PR when it passes.",
+    "want": "claude-code",
+    "options": 13,
+    "own": "claude-code",
+    "judge": "claude-code",
+    "error": null,
+    "secs": 2.203
+   },
+   {
+    "step": "skills",
+    "text": "Configure this Hermes agent: add a new MCP server to the config and make sure the tools register.",
+    "want": "hermes-agent",
+    "options": 13,
+    "own": "hermes-agent",
+    "judge": "hermes-agent",
+    "error": null,
+    "secs": 2.207
+   },
+   {
+    "step": "skills",
+    "text": "Build a local dashboard web app that pulls my payroll data and serves it on the tailnet.",
+    "want": "hermes-local-web-apps",
+    "options": 15,
+    "own": "hermes-local-web-apps",
+    "judge": "hermes-local-web-apps",
+    "error": null,
+    "secs": 2.386
+   },
+   {
+    "step": "skills",
+    "text": "Delegate the refactor to Prime Agent in WSL and watch it make progress.",
+    "want": "prime-agent",
+    "options": 13,
+    "own": "prime-agent",
+    "judge": "prime-agent",
+    "error": null,
+    "secs": 2.273
+   },
+   {
+    "step": "skills",
+    "text": "Open a PR on the texas-insulation-calculator repo, wait for CI, and merge it once green.",
+    "want": "github-pr-workflow",
+    "options": 13,
+    "own": "github-pr-workflow",
+    "judge": "github-pr-workflow",
+    "error": null,
+    "secs": 2.263
+   },
+   {
+    "step": "skills",
+    "text": "Add the blender MCP server to my OpenCode config and verify the tools show up.",
+    "want": "native-mcp",
+    "options": 13,
+    "own": "native-mcp",
+    "judge": "native-mcp",
+    "error": null,
+    "secs": 2.221
+   },
+   {
+    "step": "skills",
+    "text": "Research the history of radon mitigation standards and build a sourced timeline.",
+    "want": "web-research-workflow",
+    "options": 16,
+    "own": "web-research-workflow",
+    "judge": "web-research-workflow",
+    "error": null,
+    "secs": 2.377
+   },
+   {
+    "step": "skills",
+    "text": "Deep-dive investigation: fact-check the claims in this article about Douglas Arfman and build a sourced timeline.",
+    "want": "journalist",
+    "options": 16,
+    "own": "web-research-workflow",
+    "judge": "journalist",
+    "error": null,
+    "secs": 2.538
+   },
+   {
+    "step": "skills",
+    "text": "Pick a local LLM that fits the 4080's 16GB and set it up for serving.",
+    "want": "local-ai-models",
+    "options": 13,
+    "own": "local-ai-models",
+    "judge": "local-ai-models",
+    "error": null,
+    "secs": 2.328
+   },
+   {
+    "step": "skills",
+    "text": "Extract frames from this security camera clip and tell me what happened between 2 and 3am.",
+    "want": "video-analysis",
+    "options": 15,
+    "own": "video-analysis",
+    "judge": "video-analysis",
+    "error": null,
+    "secs": 2.398
+   },
+   {
+    "step": "skills",
+    "text": "Geocode 430 Cleveland St Orem and give me the driving route from Spanish Fork.",
+    "want": "maps",
+    "options": 16,
+    "own": "maps",
+    "judge": "maps",
+    "error": null,
+    "secs": 2.307
+   },
+   {
+    "step": "skills",
+    "text": "Search Google Images for photos of attics with R-30 insulation and return the image URLs.",
+    "want": "serpapi-image-search",
+    "options": 16,
+    "own": "serpapi-image-search",
+    "judge": "serpapi-image-search",
+    "error": null,
+    "secs": 2.382
+   },
+   {
+    "step": "skills",
+    "text": "Extract text out of this scanned PDF, OCR it, and fill in the signature field.",
+    "want": "document-tools",
+    "options": 16,
+    "own": "document-tools",
+    "judge": "document-tools",
+    "error": null,
+    "secs": 2.454
+   },
+   {
+    "step": "skills",
+    "text": "Automate the desktop app: take a screenshot, find the button visually, and click it.",
+    "want": "desktop-gui-automation",
+    "options": 13,
+    "own": "desktop-gui-automation",
+    "judge": "desktop-gui-automation",
+    "error": null,
+    "secs": 2.26
+   },
+   {
+    "step": "skills",
+    "text": "Add a registry key and an autostart entry for the new service, from git-bash.",
+    "want": "windows-system-admin",
+    "options": 13,
+    "own": "windows-system-admin",
+    "judge": "windows-system-admin",
+    "error": null,
+    "secs": 2.291
+   },
+   {
+    "step": "skills",
+    "text": "Build a judgment tool on the local openjev model that scores whether a claim is supported by a document.",
+    "want": "openjev-judgment-tools",
+    "options": 13,
+    "own": "openjev-judgment-tools",
+    "judge": "openjev-judgment-tools",
+    "error": null,
+    "secs": 2.265
+   },
+   {
+    "step": "skills",
+    "text": "Check that the local openjev NLI server is up and which model it's serving.",
+    "want": "openjev",
+    "options": 13,
+    "own": "openjev",
+    "judge": "openjev",
+    "error": null,
+    "secs": 2.193
+   },
+   {
+    "step": "skills",
+    "text": "Wire Koe-no-Hashi TTS into the voice dashboard and test a phrase.",
+    "want": "koe-no-hashi-voice-dashboard",
+    "options": 13,
+    "own": "koe-no-hashi-voice-dashboard",
+    "judge": "koe-no-hashi-voice-dashboard",
+    "error": null,
+    "secs": 2.435
+   },
+   {
+    "step": "skills",
+    "text": "Debug why a TUI slash command crashes on the gateway - check the Python side and the Ink UI.",
+    "want": "debugging-hermes-tui-commands",
+    "options": 13,
+    "own": "debugging-hermes-tui-commands",
+    "judge": "debugging-hermes-tui-commands",
+    "error": null,
+    "secs": 2.32
+   },
+   {
+    "step": "skills",
+    "text": "I want the assistant to be able to read my Gmail. Walk me through connecting it.",
+    "want": "nango-setup",
+    "options": 16,
+    "own": "nango-setup",
+    "judge": "nango-setup",
+    "error": null,
+    "secs": 2.354
+   },
+   {
+    "step": "skills",
+    "text": "Connect my Google Calendar so you can see my schedule.",
+    "want": "nango-setup",
+    "options": 16,
+    "own": "nango-setup",
+    "judge": "nango-setup",
+    "error": null,
+    "secs": 2.369
+   },
+   {
+    "step": "skills",
+    "text": "Help me link my GitHub account to the assistant.",
+    "want": "nango-setup",
+    "options": 16,
+    "own": "nango-setup",
+    "judge": "nango-setup",
+    "error": null,
+    "secs": 2.358
+   },
+   {
+    "step": "skills",
+    "text": "My Gmail connection stopped working, I think the login expired. Reconnect it.",
+    "want": "nango-setup",
+    "options": 16,
+    "own": "nango-setup",
+    "judge": "nango-setup",
+    "error": null,
+    "secs": 2.401
+   },
+   {
+    "step": "skills",
+    "text": "Set up Nango on this PC so you can use my accounts.",
+    "want": "nango-setup",
+    "options": 16,
+    "own": "nango-setup",
+    "judge": "nango-setup",
+    "error": null,
+    "secs": 2.408
+   },
+   {
+    "step": "skills",
+    "text": "I'd like you to be able to post in my Slack. How do I connect it?",
+    "want": "nango-setup",
+    "options": 16,
+    "own": "nango-setup",
+    "judge": "nango-setup",
+    "error": null,
+    "secs": 2.392
+   },
+   {
+    "step": "skills",
+    "text": "Hook up my Todoist account to the assistant.",
+    "want": "nango-setup",
+    "options": 16,
+    "own": "nango-setup",
+    "judge": "nango-setup",
+    "error": null,
+    "secs": 2.378
+   },
+   {
+    "step": "skills",
+    "text": "What is OAuth and why do apps ask for a redirect URL?",
+    "want": "none_of_these",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.367
+   },
+   {
+    "step": "skills",
+    "text": "Make me a 4 day upper/lower split for strength.",
+    "want": "workout-programming",
+    "options": 15,
+    "own": "workout-programming",
+    "judge": "workout-programming",
+    "error": null,
+    "secs": 2.467
+   },
+   {
+    "step": "skills",
+    "text": "Plan a deload week, I've stalled on bench for three sessions.",
+    "want": "workout-programming",
+    "options": 15,
+    "own": "workout-programming",
+    "judge": "workout-programming",
+    "error": null,
+    "secs": 2.47
+   },
+   {
+    "step": "skills",
+    "text": "Design a landing page for my insulation business with a clean modern look.",
+    "want": "frontend-design",
+    "options": 15,
+    "own": "frontend-design",
+    "judge": "frontend-design",
+    "error": null,
+    "secs": 2.25
+   },
+   {
+    "step": "skills",
+    "text": "Pick a color palette and type scale for the company website.",
+    "want": "frontend-design",
+    "options": 15,
+    "own": "frontend-design",
+    "judge": "frontend-design",
+    "error": null,
+    "secs": 2.258
+   },
+   {
+    "step": "skills",
+    "text": "Make a pixel-art NES-style sprite of a hard hat.",
+    "want": "pixel-art",
+    "options": 15,
+    "own": "pixel-art",
+    "judge": "pixel-art",
+    "error": null,
+    "secs": 2.296
+   },
+   {
+    "step": "skills",
+    "text": "Make a short educational comic explaining how attic insulation works.",
+    "want": "baoyu-comic",
+    "options": 15,
+    "own": "baoyu-comic",
+    "judge": "baoyu-comic",
+    "error": null,
+    "secs": 2.437
+   },
+   {
+    "step": "skills",
+    "text": "Generate a hero image of mountains at sunset with Qwen Image.",
+    "want": "comfyui",
+    "options": 15,
+    "own": "comfyui",
+    "judge": "comfyui",
+    "error": null,
+    "secs": 2.532
+   },
+   {
+    "step": "skills",
+    "text": "Build a simple single-page calculator tool for R-value estimates my customers can use.",
+    "want": "simple-web-app-build",
+    "options": 15,
+    "own": "simple-web-app-build",
+    "judge": "simple-web-app-build",
+    "error": null,
+    "secs": 2.35
+   },
+   {
+    "step": "skills",
+    "text": "What's 17 percent of 2,340?",
+    "want": "none_of_these",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.392
+   },
+   {
+    "step": "skills",
+    "text": "What year did the US get the moon landing?",
+    "want": "none_of_these",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.349
+   },
+   {
+    "step": "skills",
+    "text": "What's a good way to describe the weather in a short story without using the word 'cold'?",
+    "want": "none_of_these",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.497
+   },
+   {
+    "step": "skills",
+    "text": "Is a 27B local model worth the GPU hassle over just using an API key?",
+    "want": "none_of_these",
+    "options": 13,
+    "own": "local-ai-models",
+    "judge": "local-ai-models",
+    "error": null,
+    "secs": 2.321
+   },
+   {
+    "step": "skills",
+    "text": "Explain how a blower door test works for a customer who has never heard of one.",
+    "want": "none_of_these",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.35
+   },
+   {
+    "step": "skills",
+    "text": "Translate 'we'll be there by nine' into Spanish.",
+    "want": "none_of_these",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.323
+   },
+   {
+    "step": "skills",
+    "text": "Write a polite email subject line for a request to reschedule a meeting.",
+    "want": "none_of_these",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.376
+   },
+   {
+    "step": "skills",
+    "text": "What's the capital of Utah?",
+    "want": "none_of_these",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.338
+   },
+   {
+    "step": "skills",
+    "text": "What's the difference between a list and a tuple in Python?",
+    "want": "none_of_these",
+    "options": 13,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.17
+   },
+   {
+    "step": "skills",
+    "text": "What should I pack for a three-day trip to Moab in September?",
+    "want": "none_of_these",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.394
+   },
+   {
+    "step": "skills",
+    "text": "How tall is Mount Rushmore?",
+    "want": "none_of_these",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.386
+   },
+   {
+    "step": "skills",
+    "text": "Tell me a dad joke about insulation.",
+    "want": "none_of_these",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.483
+   },
+   {
+    "step": "skills",
+    "text": "How much protein should I eat a day at 85kg?",
+    "want": "none_of_these",
+    "options": 15,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.464
+   },
+   {
+    "step": "skills",
+    "text": "Quick gut check: is navy or charcoal the better accent for a roofing company?",
+    "want": "none_of_these",
+    "options": 15,
+    "own": "none_of_these",
+    "judge": "none_of_these",
+    "error": null,
+    "secs": 2.375
+   },
+   {
+    "step": "skills",
+    "text": "Write a full pytest suite for this Python project, run it and tell me the exact pass and fail counts.",
+    "want": "learned-build-run-report-pytest-suite",
+    "options": 13,
+    "own": "learned-build-run-report-pytest-suite",
+    "judge": "learned-build-run-report-pytest-suite",
+    "error": null,
+    "secs": 2.3
+   },
+   {
+    "step": "skills",
+    "text": "Go through all my Gmail from the last 3 days and summarize it.",
+    "want": "learned-check-recent-gmail-messages",
+    "options": 16,
+    "own": "learned-check-recent-gmail-messages",
+    "judge": "learned-check-recent-gmail-messages",
+    "error": null,
+    "secs": 2.399
+   },
+   {
+    "step": "skills",
+    "text": "My app only listens on 127.0.0.1, how do I reach it from my other Tailscale machine?",
+    "want": "learned-expose-local-app-over-tailscale",
+    "options": 13,
+    "own": "learned-expose-local-app-over-tailscale",
+    "judge": "learned-expose-local-app-over-tailscale",
+    "error": null,
+    "secs": 2.321
+   },
+   {
+    "step": "skills",
+    "text": "The static site is finished, wrap it up and open it in my browser.",
+    "want": "learned-finish-open-local-website",
+    "options": 15,
+    "own": "learned-finish-open-local-website",
+    "judge": "learned-finish-open-local-website",
+    "error": null,
+    "secs": 2.388
+   },
+   {
+    "step": "skills",
+    "text": "Make another 10x4 banner for the company using the photos on our website.",
+    "want": "learned-make-event-banner",
+    "options": 15,
+    "own": "learned-make-event-banner",
+    "judge": "learned-make-event-banner",
+    "error": null,
+    "secs": 2.375
+   },
+   {
+    "step": "skills",
+    "text": "Give my phone access to the dashboard over Tailscale.",
+    "want": "learned-pair-phone-to-dashboard",
+    "options": 16,
+    "own": "learned-pair-phone-to-dashboard",
+    "judge": "learned-pair-phone-to-dashboard",
+    "error": null,
+    "secs": 2.566
+   },
+   {
+    "step": "skills",
+    "text": "Show me the gas rebate table from that energy rebate PDF.",
+    "want": "learned-show-rebate-page",
+    "options": 16,
+    "own": "learned-show-rebate-page",
+    "judge": "learned-show-rebate-page",
+    "error": null,
+    "secs": 2.471
+   },
+   {
+    "step": "skills",
+    "text": "Set up alerts for whenever a big lab releases a new AI model.",
+    "want": "learned-track-ai-model-releases",
+    "options": 16,
+    "own": "learned-track-ai-model-releases",
+    "judge": "learned-track-ai-model-releases",
+    "error": null,
+    "secs": 2.494
+   },
+   {
+    "step": "skills",
+    "text": "I'm moving into my own place, make me a list and add it all to my online cart.",
+    "want": "learned-store-move-in-cart",
+    "options": 16,
+    "own": "learned-store-move-in-cart",
+    "judge": "learned-store-move-in-cart",
+    "error": null,
+    "secs": 2.551
+   },
+   {
+    "step": "skills",
+    "text": "Do you remember the plan we made for the garage last week?",
+    "want": "learned-recall-remembered-info",
+    "options": 16,
+    "own": "none_of_these",
+    "judge": "learned-recall-remembered-info",
+    "error": null,
+    "secs": 2.693
+   },
+   {
+    "step": "skills",
+    "text": "Look at my last few screenshots and tell me what they show.",
+    "want": "learned-inspect-recent-screenshots",
+    "options": 13,
+    "own": "learned-inspect-recent-screenshots",
+    "judge": "learned-inspect-recent-screenshots",
+    "error": null,
+    "secs": 2.473
+   },
+   {
+    "step": "skills",
+    "text": "Buff the vehicles in that racing game again and refill my coins and gems.",
+    "want": "learned-buff-game-vehicles",
+    "options": 13,
+    "own": "learned-buff-game-vehicles",
+    "judge": "learned-buff-game-vehicles",
+    "error": null,
+    "secs": 3.233
+   }
+  ],
+  "judge": {
+   "judged": 120,
+   "unusable": 0,
+   "too_big": 0,
+   "turns": 0,
+   "stopped": "",
+   "seconds": 277.2
+  },
+  "model": "qwen3.8-flash-next-iq3_s"
+ }
+}

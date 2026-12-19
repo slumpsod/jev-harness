@@ -97,7 +97,7 @@ hooks only run where the verifier does (`persona.code` and `verify.enabled`).
 **Where hooks live.** Built-in hooks that change the harness for everyone are tracked in
 `hooks/`. Yours and learned ones go in `~/.jevh/hooks/` (`learned/` for the router's), by the same
 rule as skills (AGENTS.md): add `hooks_dirs` next to `skills_dirs` (`config.py:86`, `PATH_LISTS`),
-and teach `jevh home` and `home.py` to move `hooks/learned` there. A name in `~/.jevh/hooks/`
+and teach `paragon home` and `home.py` to move `hooks/learned` there. A name in `~/.jevh/hooks/`
 replaces a built-in one.
 
 **Shadow mode.** A hook with `draft: true` runs at the gate but never bounces: it emits a

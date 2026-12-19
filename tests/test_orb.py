@@ -52,6 +52,17 @@ def test_it_settles_against_the_nearer_side():
     assert x < MARGIN and y == 1040 - 100                               # left half, and back above the taskbar
 
 
+def test_an_orb_saved_on_a_monitor_that_is_gone_comes_back_onto_one_that_is_there():
+    from jevh.orb_art import on_screen
+    laptop = [(0, 0, 1920, 1032)]
+    assert on_screen(1780, 400, 150, 126, laptop) == (1780, 400)                    # on screen: left where it was
+    x, y = on_screen(7516, 432, 150, 126, laptop)                                  # saved beside a big monitor (live, 2026-11-28)
+    assert 1920 - 150 <= x + 75 <= 1920 and y == 432                                # the right edge of the laptop's screen
+    x, y = on_screen(-3000, 5000, 150, 126, [(0, 0, 1920, 1032), (1920, 0, 4480, 1400)])
+    assert x < 200 and y == 1032 - 126                                              # the nearer screen, above the taskbar
+    assert on_screen(5, 5, 150, 126, []) == (5, 5)                                  # (no screens known: as it was)
+
+
 def rules(k, q, s):
     if k == "persona":
         return choice_ans("daily_assistant", 0.9, q["criteria"])
@@ -146,7 +157,7 @@ def test_the_bubble_follows_the_conversation():
     c.sent("17 times 23?")
     assert c.bubble["kind"] == "waiting" and c.bubble_open
     c.update({"busy": True, "last": {"id": 5, "message": "17 times 23?", "status": "running", "persona": "daily_assistant"}})
-    assert c.bubble["status"] == "Working (daily assistant)"
+    assert c.bubble["status"] == "Working" and c.bubble["who"] == "daily assistant"
     q = {"id": "q1", "question": "Go ahead?", "options": ["Yes", "No"], "secret": False}
     assert c.update({"busy": True, "last": {"id": 5, "status": "running"}, "question": q}) is True
     assert c.bubble["kind"] == "question" and c.bubble["options"] == ["Yes", "No"]
@@ -199,11 +210,11 @@ def test_more_glass_shows_more_of_what_is_behind_frosted():
 def test_the_glass_level_reaches_the_orb_with_the_conversation(cfg):
     from pathlib import Path
     page = (Path(__file__).resolve().parents[1] / "jevh" / "web" / "static" / "orb.html").read_text(encoding="utf-8")
-    assert "glass: st.appearance" in page and '"appearance"]' in page        # reported with the state; the event refreshes it
+    assert "glass: ap.orb_glass" in page and '"appearance"]' in page         # reported with the state; the event refreshes it
     def factory(on_event, session=None):
         return Harness(cfg, jev=Jev(cfg, FakeSystemOne(rules)), llm_factory=lambda p: ScriptedLLM([]), on_event=on_event)
     c = TestClient(create_app(cfg, port=8740, harness_factory=factory, token="tok"), base_url="http://127.0.0.1:8740")
-    assert c.get("/api/state", headers={"X-Jevh-Token": "tok"}).json()["appearance"] == {"orb_glass": 10}
+    assert c.get("/api/state", headers={"X-Jevh-Token": "tok"}).json()["appearance"] == {"orb_glass": 10, "orb_hotkey": "Alt+Win+J"}
 
 
 def test_what_the_assistant_says_mid_task_pops_out_of_the_orb():
@@ -211,15 +222,16 @@ def test_what_the_assistant_says_mid_task_pops_out_of_the_orb():
     the task runs; the finished answer replaces it."""
     from jevh.orb_chat import ChatState
     c = ChatState()
-    running = {"busy": True, "last": {"id": 3, "message": "find the primes", "status": "running"}}
+    running = {"busy": True, "turns": [{"id": 3, "message": "find the primes", "status": "running"}]}
     assert c.update({**running, "told": {"seq": 5, "text": "an old one"}}) is False      # the first look: not news
     c.sent("which computer is this on?")
+    c.delivered({"interjected": {"outcome": "corrected"}})                              # it joined the running task
     assert c.update({**running, "told": {"seq": 9, "text": "On DESKTOP-AUIDSM2.", "persona": "high_end_dev"}}) is True
     assert c.bubble["text"] == "On DESKTOP-AUIDSM2." and c.bubble_open
     assert c.update({**running, "told": {"seq": 9, "text": "On DESKTOP-AUIDSM2."}}) is False
     assert c.bubble["text"] == "On DESKTOP-AUIDSM2."                                      # not swapped for "Working"
     done = {"busy": False, "told": {"seq": 9, "text": "On DESKTOP-AUIDSM2."},
-            "last": {"id": 3, "message": "find the primes", "status": "done", "answer": "25,997 primes."}}
+            "turns": [{"id": 3, "message": "find the primes", "status": "done", "answer": "25,997 primes."}]}
     assert c.update(done) is True and c.bubble["text"] == "25,997 primes."
 
 

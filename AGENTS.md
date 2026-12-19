@@ -15,7 +15,7 @@ be thorough:
 - **Live models, no fakes.** It talks to the real Jev backend and real worker models through the
   harness's own code paths, the way `evals/*_cases.py` and `evals/bench/` do. Say which models it was
   designed for and what it needs (LM Studio, the hosted Jev, a browser, Nango).
-- **Real cases, not toy ones.** Take inputs from real runs where there are any (`jevh failures export out.jsonl`,
+- **Real cases, not toy ones.** Take inputs from real runs where there are any (`paragon failures export out.jsonl`,
   saved sessions). Include the cases that should fire, the ones that look similar and must not (false
   positives are how a gate breaks working tasks), and the hard or borderline ones. Add a **held-out
   split** (`--holdout`) so you can't tune to the cases you wrote, and a `--offline` re-sweep of saved raw
@@ -35,7 +35,7 @@ be thorough:
   and re-sweep from `out.read(path)`. A live run then lands in `workspace/evals/<jev backend>/` (outside
   git; `--out DIR` / `JEVH_EVAL_OUT` to choose), `--offline` re-sweeps the committed copy, and only
   `--save-committed` replaces it: a run on another machine or backend must not rewrite the numbers the
-  README quotes, or dirty the checkout (`jevh update` would have to stash it). Commit a run's results on
+  README quotes, or dirty the checkout (`paragon update` would have to stash it). Commit a run's results on
   purpose, with `--save-committed`, when they become the new reference.
 - **Say what you could not run.** If you could not run the bench yourself (you usually can't from the
   cloud), say so in the commit message and the PR, list the thresholds and numbers that are untuned
@@ -51,9 +51,9 @@ until then, mark the feature as unverified in its docs.
   belong in their home folder (`~/.jevh`, or `JEVH_HOME`), not in tracked files. Put a setting in
   `~/.jevh/config.yaml` (only the keys that change), a persona in `~/.jevh/personas/`, and a skill in
   `~/.jevh/skills/`. A file there with a built-in persona's or skill's name replaces it. Run
-  `jevh home` to see what is where. See [docs/your-data.md](docs/your-data.md).
+  `paragon home` to see what is where. See [docs/your-data.md](docs/your-data.md).
 - Edit tracked files (`config.yaml`, `personas/`, `skills/`, `jevh/`) only to change the harness for
-  everyone. Updates (`jevh update`) carry local edits along, but an edit can clash with an update and
+  everyone. Updates (`paragon update`) carry local edits along, but an edit can clash with an update and
   block it.
 - Run the tests with `python -m pytest -q`. They run offline with a fake Jev and scripted models.
   A push to `main` becomes `stable`, the default update channel, only after

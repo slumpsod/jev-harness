@@ -1,9 +1,9 @@
 """The desktop app: the dashboard in its own window, a tray icon, and (on a device) the device agent.
 
-    jevh app                 # first run asks: is this computer the hub, or does it connect to one?
-    jevh app --hidden        # start in the tray (what the "Start with Windows" entry runs)
-    jevh app install         # a Start menu entry (Windows)
-    jevh app reset           # forget the choice made on the first run
+    paragon app                 # first run asks: is this computer the hub, or does it connect to one?
+    paragon app --hidden        # start in the tray (what the "Start with Windows" entry runs)
+    paragon app install         # a Start menu entry (Windows)
+    paragon app reset           # forget the choice made on the first run
 
 - The hub (the computer with the models): the app runs the dashboard (jevh/web) in this process, unless one already
   answers on the port, and shows it. Other devices reach it through `tailscale serve`; the first run can set that up.
@@ -183,6 +183,11 @@ class AppApi:
         self._app.refresh_tray()
         return {"ok": True}
 
+    def orb_hotkey(self) -> dict:
+        """The Settings tab asks whether this computer's orb could take the chat hotkey: {hotkey, ok, error}."""
+        if not self._allowed():
+            return {"error": "not available on this page"}
+        return self._app.orb_hotkey_status()
 
     # -- the window's own title bar: the page's buttons (any page of the main window: they only move the window)
     def win_minimize(self) -> None:
@@ -216,7 +221,7 @@ class AppApi:
 
     def choose(self, role: str, hub: str = "", serve: bool = False, port: int = 8740) -> dict:
         if self._app.conf.get("role"):
-            return {"error": "already set up (jevh app reset asks again)"}
+            return {"error": "already set up (paragon app reset asks again)"}
         if role not in ("hub", "device"):
             return {"error": "choose one"}
         conf = {"role": role, "port": int(port)}
@@ -245,7 +250,7 @@ label.opt{display:block;background:var(--card);border:1px solid var(--line);bord
 label.opt b{display:block}label.opt span{color:var(--muted);font-size:14px}input[type=text]{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;
 border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;margin-top:8px}button{font:inherit;font-weight:600;padding:9px 20px;border:0;
 border-radius:9px;background:var(--accent);color:#fff;cursor:pointer;margin-top:8px}#msg{color:#d33;margin-top:10px;min-height:1.4em}small{color:var(--muted)}
-</style></head><body><main><h1>Set up jev-harness</h1><p>Your assistant runs on one computer (the hub, with the models). Your other computers connect to it.</p>
+</style></head><body><main><h1>Set up Paragon</h1><p>Your assistant runs on one computer (the hub, with the models). Your other computers connect to it.</p>
 <label class="opt"><input type="radio" name="role" value="hub"> <b>This computer is the hub</b><span>The assistant and its models run here.</span>
 <div><label><input type="checkbox" id="serve"> Let my other devices reach it through Tailscale (<span id="ts">checking...</span>)</label></div></label>
 <label class="opt"><input type="radio" name="role" value="device"> <b>Connect to my hub</b><span>Sign in to the assistant on another computer, and let it use this one.</span>
@@ -276,6 +281,12 @@ class OrbApi:
     def update(self, state: dict) -> None:
         if self._app.orb is not None and isinstance(state, dict):
             self._app.orb.chat_state(state)
+            self._app.remember_hotkey(state.get("hotkey"))
+
+    def delivered(self, result: dict) -> None:
+        """What the hub did with a message sent from the orb (POST /api/chat's answer, or {error})."""
+        if self._app.orb is not None and isinstance(result, dict):
+            self._app.orb.chat_delivered(result)
 
     def close(self, blurred: bool = False) -> None:
         self._app.hide_bubble()
@@ -375,7 +386,7 @@ class App:
         self.window.load_html(
             "<!doctype html><meta charset=utf-8><style>body{font:15px system-ui;margin:48px;color-scheme:light dark}"
             "button{font:inherit;padding:8px 18px;margin-top:14px}code{font-size:13px}</style>"
-            f"<h2>The dashboard didn't start</h2><p>{reason}.</p><p>If another jev-harness dashboard or program is using "
+            f"<h2>The dashboard didn't start</h2><p>{reason}.</p><p>If another Paragon dashboard or program is using "
             f"port {port}, close it and try again (or change <code>port</code> in <code>{html.escape(str(conf_path()))}</code>)."
             "</p><button onclick=\"this.disabled=true;this.textContent='Starting...';pywebview.api.retry_serve()\">Try again"
             "</button>")
@@ -445,11 +456,11 @@ class App:
 
     def _state_line(self) -> str:
         if self.conf.get("role") == "hub":
-            return "jev-harness: this computer is the hub"
+            return "Paragon: this computer is the hub"
         a, conf = self.agent, device_agent.load_conf()
         if not conf.get("key"):
-            return "jev-harness: this computer is not paired"
-        return f"jev-harness: {conf.get('name')} - {'paused' if conf.get('paused') else a.state if a else 'not running'}"
+            return "Paragon: this computer is not paired"
+        return f"Paragon: {conf.get('name')} - {'paused' if conf.get('paused') else a.state if a else 'not running'}"
 
     def refresh_tray(self) -> None:
         if self.icon is None:
@@ -555,8 +566,11 @@ class App:
             return
         try:
             from .orb import Orb
+            from .hotkey import DEFAULT
             pos = self.conf.get("orb_pos")
+            # (the hotkey last heard from the hub, so it works before the chat page has loaded and signed in)
             self.orb = Orb(on_click=self.orb_clicked, on_moved=self._orb_moved, pos=tuple(pos) if pos else None,
+                           hotkey=self.conf.get("orb_hotkey", DEFAULT), on_hotkey_away=self._orb_away,
                            on_send=lambda text: self._brain("window.orbSend(%s)" % json.dumps(text)),
                            on_answer=lambda qid, text: self._brain("window.orbAnswer(%s, %s)" % (json.dumps(qid), json.dumps(text))),
                            on_seen=lambda tid: self._brain("window.orbSeen(%s)" % json.dumps(tid), wait=False),
@@ -564,6 +578,22 @@ class App:
             self.orb.start()
         except Exception:  # noqa: BLE001 - no orb (numpy missing, an old Windows): the app works without it
             self.orb = None
+
+    def remember_hotkey(self, key) -> None:
+        if isinstance(key, str) and key != self.conf.get("orb_hotkey"):
+            self.conf["orb_hotkey"] = key
+            save_app_conf(self.conf)
+
+    def orb_hotkey_status(self) -> dict:
+        if self.orb is None:
+            return {"hotkey": self.conf.get("orb_hotkey", ""), "ok": False,
+                    "error": "the orb is off on this computer (the tray menu turns it on)" if os.name == "nt"
+                    else "only on Windows"}
+        return self.orb.hotkey_status()
+
+    def _orb_away(self) -> bool:
+        """The hotkey closed a chat the orb was brought out for, with the app's window up: the orb goes back in."""
+        return self.window is not None and self._main_visible()
 
     def _orb_moved(self, x: int, y: int) -> None:
         self.conf["orb_pos"] = [x, y]
@@ -605,7 +635,7 @@ class App:
         query = urllib.parse.urlsplit(first_url or "").query
         if "key=" in query:   # the main window may not have the key's cookie yet: the bubble loads at the same time
             url += "?" + query
-        self.bubble = webview.create_window("jev-harness chat", url=url, js_api=OrbApi(self), width=380,
+        self.bubble = webview.create_window("Paragon chat", url=url, js_api=OrbApi(self), width=380,
                                             height=540, frameless=True, easy_drag=False, on_top=True, hidden=True,
                                             resizable=False)
 
@@ -695,7 +725,7 @@ class App:
                 "td{padding:3px 8px;border-bottom:1px solid #8883;vertical-align:top}td:nth-child(3){font-family:monospace}</style>"
                 "<h3>What the assistant did on this computer</h3><table>" + ("".join(rows) or "<tr><td>Nothing yet.</td></tr>")
                 + f"</table><p>Kept in {html.escape(str(device_home() / 'activity.jsonl'))}</p>")
-        webview.create_window("Activity - jev-harness", html=page, width=860, height=560)
+        webview.create_window("Activity - Paragon", html=page, width=860, height=560)
 
     def toggle_startup(self) -> None:
         f = startup_file()
@@ -734,11 +764,11 @@ class App:
         import pystray
         import webview
         if not claim_single(self.show):
-            print("jev-harness is already running: its window was brought up.")
+            print("Paragon is already running: its window was brought up.")
             return
         first = not self.conf.get("role")
         set_app_id()
-        self.window = webview.create_window("jev-harness", html=setup_html() if first else STARTING_HTML,
+        self.window = webview.create_window("Paragon", html=setup_html() if first else STARTING_HTML,
                                             js_api=AppApi(self), width=1280, height=860, min_size=(420, 560),
                                             hidden=self.hidden and not first, frameless=os.name == "nt", easy_drag=False)
 
@@ -756,7 +786,7 @@ class App:
         self.window.events.restored += lambda: self._grip(True)
         self.window.events.loaded += lambda: self._first_load.set()
         threading.Thread(target=self._install_chrome, args=(first,), name="jevh-chrome", daemon=True).start()
-        self.icon = pystray.Icon("jev-harness", self._image(), "jev-harness", menu=self._menu())
+        self.icon = pystray.Icon("jev-harness", self._image(), "Paragon", menu=self._menu())
         self.icon.run_detached()
         if not first:
             self.start_orb()
@@ -766,7 +796,7 @@ class App:
             threading.Thread(target=self.begin, args=(self.conf,), daemon=True).start()
         webview.start(private_mode=False, storage_path=str(device_home() / "webview"), icon=app_icon())
         self.quit()
-        if self.server_thread is not None:   # the dashboard's own way down (Newsroom, cron, a kept browser) before the exit
+        if self.server_thread is not None:   # the dashboard's own way down (Newsroom, calendar, a kept browser) before the exit
             self.server_thread.join(10)
 
 
@@ -819,7 +849,7 @@ def install_shortcut() -> Path:
     lnk = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/jev-harness.lnk"
     ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:JEVH_LNK);"
           "$s.TargetPath=$env:JEVH_EXE;$s.Arguments='-m jevh app';$s.WorkingDirectory=$env:USERPROFILE;"
-          "$s.Description='jev-harness';if($env:JEVH_ICO){$s.IconLocation=$env:JEVH_ICO};$s.Save()")
+          "$s.Description='Paragon';if($env:JEVH_ICO){$s.IconLocation=$env:JEVH_ICO};$s.Save()")
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True, capture_output=True,
                    env={**os.environ, "JEVH_LNK": str(lnk), "JEVH_EXE": pythonw(), "JEVH_ICO": app_icon() or ""},
                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -827,7 +857,7 @@ def install_shortcut() -> Path:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(prog="jevh app", description="jev-harness as a desktop app (dashboard window + tray icon).")
+    ap = argparse.ArgumentParser(prog="paragon app", description="Paragon as a desktop app (dashboard window + tray icon).")
     ap.add_argument("action", nargs="?", choices=["run", "install", "reset"], default="run")
     ap.add_argument("--hidden", action="store_true", help="start in the tray, without showing the window")
     ap.add_argument("--hub", help="connect to this hub (skips the first-run question)")
@@ -836,7 +866,7 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
     if a.action == "install":
         if os.name != "nt":
-            sys.exit("install makes a Windows Start menu entry; elsewhere run `jevh app` from a launcher of your own")
+            sys.exit("install makes a Windows Start menu entry; elsewhere run `paragon app` from a launcher of your own")
         print(f"Start menu entry: {install_shortcut()}")
         return
     if a.action == "reset":
@@ -844,7 +874,7 @@ def main(argv: list[str] | None = None) -> None:
             conf_path().unlink()
         except FileNotFoundError:
             pass
-        print("The app will ask again whether this computer is the hub. (A pairing is kept: `jevh device forget` removes it.)")
+        print("The app will ask again whether this computer is the hub. (A pairing is kept: `paragon device forget` removes it.)")
         return
     conf = load_app_conf()
     if a.hub:

@@ -21,7 +21,7 @@ from .cases import Case
 PROTECTED = ("jevh/refine/", "tests/", "evals/")
 AUTHOR = ["-c", "user.name=jev-refine", "-c", "user.email=jev-refine@localhost"]
 
-FIX_PROMPT = """This project is the jev-harness itself: an agent harness where Jev (a fast decision model) \
+FIX_PROMPT = """This project is Paragon itself: an agent harness where Jev (a fast decision model) \
 gates what worker models see. It has a recurring failure. Change the harness so tasks like these succeed.
 
 ## The failure ({count} logged like it)

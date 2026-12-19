@@ -28,6 +28,27 @@ from .errors import Cancelled
 from .lmstudio import gate_for
 
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
+FENCED_RE = re.compile(r"(```.*?(?:```|\Z))", re.DOTALL)
+LEAD_THINK_RE = re.compile(r"\s*<think>.*?</think>\s*", re.DOTALL)
+
+
+def split_thinking(raw: str) -> tuple[str, str]:
+    """(reply without inline thinking, the thinking blocks). Thinking is only taken from outside code
+    fences: a worker writing code that contains the literal tags (a prompt template, a parser) keeps
+    them. Live (2026-11-22): `THINK = "<think>\\n\\n</think>"` in a step reached the sandbox as `THINK = "`,
+    and the model spent the turn guessing what had happened to its string."""
+    text, inline = [], []
+    lead = LEAD_THINK_RE.match(raw)     # the usual shape: one block first, which may itself hold fences
+    if lead:
+        inline.append(lead.group(0))
+        raw = raw[lead.end():]
+    for i, part in enumerate(FENCED_RE.split(raw)):
+        if i % 2:                       # a fenced block: as written
+            text.append(part)
+        else:
+            inline.extend(m.group(0) for m in THINK_RE.finditer(part))
+            text.append(THINK_RE.sub("", part))
+    return "".join(text), "".join(inline)
 
 
 @dataclass
@@ -187,6 +208,7 @@ class OpenAICompat:
         self.context_length = context_length   # config: what to assume the window is (wins over asking the server)
         self.unlimited_thinking = False  # think: unlimited -> no cap, and workers skip the first-step nudge
         self.native_tools = False        # provider/persona native_tools: true -> tools= in chat()
+        self.engine = None               # engine.Engine: a server the harness starts itself when a call finds it down
 
     def window(self) -> Window | None:
         """The model's context window (jevh/context.py): what a llama.cpp server was started with, else what config
@@ -215,10 +237,36 @@ class OpenAICompat:
         `interrupt`: an event that cuts the reply the same way whenever it is set (redirected=True): the
         server stops generating, and what was streamed so far comes back instead of a Cancelled.
         `body_extra`: fields laid over this one request's body (a smaller max_tokens for a quick side question)."""
+        if self.engine is not None:
+            from .engine import EngineError
+            try:
+                self.engine.ensure(cancel)
+            except EngineError as e:
+                raise LLMError(str(e)) from e
+        args = (messages, cancel, tools, live, watch, watch_every, watch_after, interrupt, body_extra)
         if self.gate is None:
-            return self._chat(messages, cancel, tools, live, watch, watch_every, watch_after, interrupt, body_extra)
+            return self._chat_effort(*args)
         with self.gate.use(self.model, cancel):   # (a Stop ends the wait for another model's turn on the GPU too)
-            return self._chat(messages, cancel, tools, live, watch, watch_every, watch_after, interrupt, body_extra)
+            return self._chat_effort(*args)
+
+    def _chat_effort(self, *args) -> LLMResult:
+        """_chat, but a thinking level the server refuses (Qwen4's template has no medium) is swapped for the nearest
+        one it lists, kept for the calls after, and the request sent again."""
+        try:
+            return self._chat(*args)
+        except LLMError as e:
+            m = _EFFORT_REFUSED.search(str(e))
+            sent = (args[8] or {}).get("reasoning_effort", self.extra.get("reasoning_effort"))
+            if not m or m.group(1) != sent:
+                raise
+            swap = nearest_effort(sent, [s.strip() for s in m.group(2).split(",")])
+            if swap is None:
+                raise
+            if args[8] and "reasoning_effort" in args[8]:
+                args = (*args[:8], {**args[8], "reasoning_effort": swap})
+            else:
+                self.extra = {**self.extra, "reasoning_effort": swap}
+            return self._chat(*args)
 
     def _chat(self, messages: list[dict[str, str]], cancel: threading.Event | None = None,
               tools: list[dict] | None = None, live: str | os.PathLike | None = None,
@@ -384,8 +432,8 @@ class OpenAICompat:
             raise Cancelled("stopped by the user while the model was replying")
         usage, finish, chunks, thinking = st["usage"], st["finish"], st["chunks"], st["thinking"]
         raw = "".join(parts)
-        inline = "".join(m.group(0) for m in THINK_RE.finditer(raw))   # models that think inside <think>
-        text = THINK_RE.sub("", raw).strip()
+        text, inline = split_thinking(raw)   # models that think inside <think> (never inside code fences)
+        text = text.strip()
         reasoning = "".join(thought) or inline.replace("<think>", "").replace("</think>", "").strip()
         if finish == "length":
             text += (f"\n[output cut off at max_tokens: ~{thinking} thinking + "
@@ -518,10 +566,25 @@ def see_image(llm: LLM, path: str, question: str) -> str:
 
 
 # How much the worker's model thinks before it answers (config `thinking.level`, the Settings tab). auto sends nothing: the
-# model's own default (Qwen3.8 on Strata: xhigh, its longest). The others go in each request as `reasoning_effort`, which
-# Strata, vLLM, llama.cpp and OpenAI's reasoning models read (Strata: none, low, medium, high = xhigh); for a Claude model
-# they set its effort, and none turns its thinking off.
-THINKING_LEVELS = ("auto", "none", "low", "medium", "high")
+# model's own default (Qwen3.8 on Strata: xhigh, its longest; Qwen4 on llama.cpp: high). The others go in each request as
+# `reasoning_effort`, which Strata, vLLM, llama.cpp and OpenAI's reasoning models read; for a Claude model they set its
+# effort (xhigh: max), and none turns its thinking off. Models take different sets (Strata: none, low, medium, high;
+# Qwen4's template: off, low, high, xhigh): a level a server refuses is swapped for its nearest one (OpenAICompat.chat).
+THINKING_LEVELS = ("auto", "none", "low", "medium", "high", "xhigh")
+_EFFORT_ORDER = ("none", "off", "minimal", "low", "medium", "high", "xhigh", "max")
+# llama.cpp: reasoning_effort "medium" is not supported by the chat template, supported levels: low, high, xhigh
+_EFFORT_REFUSED = re.compile(r'reasoning_effort \\?"([a-z]+)\\?" is not supported.*?supported levels: ([a-z, ]+)')
+
+
+def nearest_effort(level: str, supported: list[str]) -> str | None:
+    """The supported level closest to `level` in _EFFORT_ORDER (a tie goes to the higher one), None if none is known."""
+    if level not in _EFFORT_ORDER:
+        return None
+    known = [s for s in supported if s in _EFFORT_ORDER and s != level]
+    if not known:
+        return None
+    i = _EFFORT_ORDER.index(level)
+    return min(known, key=lambda s: (abs(_EFFORT_ORDER.index(s) - i), -_EFFORT_ORDER.index(s)))
 _LOCAL_URL = re.compile(r"https?://(127\.0\.0\.1|localhost|\[::1\])[:/]")
 
 
@@ -543,7 +606,7 @@ def with_thinking(block: dict[str, Any], level: str, providers: dict[str, dict[s
         if level == "none":
             out.setdefault("thinking", False)
         elif not out.get("effort"):
-            out["effort"] = level
+            out["effort"] = "max" if level == "xhigh" else level
         return out
     if prov.get("type") != "openai":
         return block
@@ -579,6 +642,9 @@ def make_llm(model_cfg: dict[str, Any], providers: dict[str, dict[str, Any]]) ->
             llm.unlimited_thinking = unlimited
             # workers get a real `python` tool (the model's own tool-call format) instead of fenced blocks
             llm.native_tools = bool(cfg.get("native_tools", prov.get("native_tools", False)))
+            if prov.get("engine"):
+                from .engine import for_provider
+                llm.engine = for_provider(pname, prov, providers)
             return llm
         if prov["type"] == "anthropic":
             return AnthropicLLM(model=cfg.get("model", "claude-opus-5"),

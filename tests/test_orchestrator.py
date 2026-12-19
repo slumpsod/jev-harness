@@ -72,6 +72,7 @@ def test_a_finished_answer_survives_a_memory_or_usage_store_that_fails(cfg):
 
 
 def test_fitness_app_pulls_in_dev_and_designer(cfg):
+    cfg.limits["collab_suggest"] = 1   # (off by default since 2026-11-17: evals/bench/jev_trim.py)
     events = []
     scripts = {
         "fitness_coach": [py(
@@ -590,3 +591,84 @@ def test_a_new_topic_starts_with_a_fresh_repl(cfg):
     h.turn("let's play chess")
     assert h.turn("what's the capital of Peru?").answer == "False"
     assert not any("This follows your previous turn" in str(m["content"]) for m in llm.seen[1])
+
+
+def test_the_worker_is_told_its_budget_up_front_and_when_half_of_it_is_gone(cfg):
+    """Steps used to be announced only at 2 left: a worker planned blind and was cut off mid-step."""
+    scripts = {"high_end_dev": [py("print('working')")] * 40}
+    h, llms = harness(cfg, team_rules("high_end_dev"), scripts)
+    h.personas["high_end_dev"].max_steps = 12
+    h.turn("build a page")
+    msgs = llms["high_end_dev"].seen[-1]
+    first = next(m["content"] for m in msgs if m["role"] == "user")
+    assert "Budget: up to 12 steps" in first and f"{int(cfg.limits['repl_timeout'])} s" in first
+    later = [m["content"] for m in msgs if m["role"] == "user"]
+    assert any("6 of 12 steps left" in c for c in later) and any("4 of 12 steps left" in c for c in later)
+    assert sum("of 12 steps left" in c for c in later) == 2          # (only twice, then the usual 2-left and last-step notes)
+    assert any("2 steps left" in c for c in later)
+
+
+def test_a_short_task_gets_no_half_way_note(cfg):
+    scripts = {"high_end_dev": [py("print('working')")] * 40}
+    h, llms = harness(cfg, team_rules("high_end_dev"), scripts)
+    h.personas["high_end_dev"].max_steps = 8
+    h.turn("build a page")
+    later = [m["content"] for m in llms["high_end_dev"].seen[-1] if m["role"] == "user"]
+    assert not any("steps left: plan to call final" in c for c in later) and any("Budget: up to 8 steps" in c for c in later)
+
+
+def test_the_worker_is_pointed_at_a_folder_that_outlives_sessions_and_at_the_last_sessions_folder(cfg):
+    from jevh.worker import describe_ctx
+    sessions = cfg.workspace / "sessions"
+    old, newer, empty = sessions / "s-old", sessions / "s-newer", sessions / "s-empty"
+    for d in (old, newer, empty):
+        d.mkdir(parents=True)
+    (old / "a.txt").write_text("a", encoding="utf-8")
+    (newer / "b.txt").write_text("b", encoding="utf-8")
+    import os
+    os.utime(old, (1, 1))
+    os.utime(newer, (2000, 2000))
+    h, llms = harness(cfg, team_rules("daily_assistant"), {"daily_assistant": [py("print(ctx['folders'])\nfinal('ok')")]})
+    got = h._folders()
+    assert got == {"keep": str(cfg.workspace / "keep"), "ideas": str(cfg.workspace / "feature-ideas.md"),
+                   "last_session": str(newer)}     # (an empty folder is not "last")
+    assert (cfg.workspace / "keep").is_dir() and (old / "a.txt").read_text(encoding="utf-8") == "a"   # nothing moved or removed
+    said = describe_ctx({"request": "x", "folders": got})
+    assert str(cfg.workspace / "keep") in said and str(newer) in said and "stays between sessions" in said
+    r = h.turn("tell me where the folders are")
+    assert r.answer == "ok"
+    first = next(m["content"] for m in llms["daily_assistant"].seen[-1] if m["role"] == "user")
+    assert "ctx['folders']['keep']" in first
+
+
+def test_every_worker_is_pointed_at_the_harness_ideas_file_and_it_is_never_overwritten(cfg):
+    from jevh.worker import describe_ctx
+    h, llms = harness(cfg, team_rules("daily_assistant"), {"daily_assistant": [py("final('ok')")]})
+    ideas = cfg.workspace / "feature-ideas.md"
+    assert h._folders()["ideas"] == str(ideas)
+    assert "## FRICTION" in ideas.read_text(encoding="utf-8")                 # made with its sections when missing
+    ideas.write_text("# mine\n- 2026-12-18: an idea\n", encoding="utf-8")
+    h._folders()
+    assert ideas.read_text(encoding="utf-8") == "# mine\n- 2026-12-18: an idea\n"   # an existing file is left alone
+    said = describe_ctx({"request": "x", "folders": h._folders()})
+    assert str(ideas) in said and "FRICTION" in said and "never rewrite" in said
+    h.turn("say hi")
+    first = next(m["content"] for m in llms["daily_assistant"].seen[-1] if m["role"] == "user")
+    assert "ctx['folders']['ideas']" in first and str(ideas) in first
+    cfg.raw["ideas_file"] = ""                                                # off
+    assert "ideas" not in h._folders()
+
+
+def test_a_step_limit_from_settings_or_a_team_replaces_the_personas_own(cfg):
+    replies = [py("print(1)")] * 6 + [py("final('ok')")]
+    h, llms = harness(cfg, team_rules("daily_assistant"), {"daily_assistant": list(replies)})
+    cfg.limits["max_steps"] = 3                                     # Settings > Limits: Assistant steps
+    r = h.turn("count")
+    first = next(m["content"] for m in llms["daily_assistant"].seen[0] if m["role"] == "user")
+    assert "up to 3 steps" in first and "step limit (3)" in r.answer
+    cfg.limits.pop("max_steps")
+    h2, llms2 = harness(cfg, team_rules("daily_assistant"), {"daily_assistant": [py("final('ok')")]})
+    h2.step_limit = 7                                               # a Blueprint team's worker steps
+    h2.turn("count")
+    first = next(m["content"] for m in llms2["daily_assistant"].seen[0] if m["role"] == "user")
+    assert "up to 7 steps" in first

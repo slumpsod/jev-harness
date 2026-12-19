@@ -114,7 +114,7 @@ window. 0.8 without `measure` is not safe (the live comparison: [05](05-stamina.
 
 ## Where it shows
 
-- `jevh context` (`--json`, `--model provider:model`): what LM Studio has loaded and what each model the config puts to work
+- `paragon context` (`--json`, `--model provider:model`): what LM Studio has loaded and what each model the config puts to work
   will do. On this machine (2026-10-04, when compact_at was 0.6; at 0.8 the Qwen line says 75,072):
 
   ```
@@ -140,7 +140,7 @@ window. 0.8 without `measure` is not safe (the live comparison: [05](05-stamina.
 - The prompt size is the server's count of the previous prompt plus an estimate of what changed since (`context.measure`);
   the first step of a task, and a server that reports no `input_tokens`, use the 3.2-characters-a-token estimate.
 - `context_length` in config changes what the harness assumes, not what LM Studio loads. A model the harness loads itself
-  (a swap) gets LM Studio's default context for it, which `jevh context` shows once it is loaded.
+  (a swap) gets LM Studio's default context for it, which `paragon context` shows once it is loaded.
 - Only the worker's compaction uses the window. Session review and refine send what they send (`max_tokens` 32768 and
   65536) without looking at it.
 
@@ -155,7 +155,7 @@ marked "used by the harness" when the config's models run on it; LM Studio's car
 
 - `tests/test_context.py` (55 tests, `tests/lmstudio_models.json` is a real answer): the parsing (two instances, ties, junk values,
   embedding models, an older LM Studio without the config), the cache and its failure modes, config beating asking, the
-  fallback pairs, the limit for each window, the worker following a window that changes mid-task, `jevh context`, the status
+  fallback pairs, the limit for each window, the worker following a window that changes mid-task, `paragon context`, the status
   endpoint and the CLI warning. Each of four deliberate breakages (a parser crash, a fallback sizing an unloaded model, the
   worker ignoring the window, the reply's room forgotten) made its test fail, and the browser test of the popover fails
   when the line is left out.

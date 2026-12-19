@@ -72,6 +72,14 @@ Runs on a background thread after a turn that ended in `final` or `plain`. It us
 just ran the task, which is already loaded, so there's no LM Studio swap. A new turn sets
 `learner.cancel`, and any learning call in progress is dropped (`Cancelled`).
 
+In light Jev mode the worker decides, whatever `jev.light.checks` says (`jevh/light.py` `worker_learns`;
+`jev.light.learning: checks` makes learning follow `checks` again): it says in `final(worth_a_skill=True)` whether the work
+is worth a skill, and keeps facts with `remember()`. With `checks: off` learning used to be skipped, and nothing was learned
+for 124 turns. It is not a question of its own because Strata has one slot: any other call replaces the worker's prompt, so
+its next turn reads all of it again, whether the question came on its own or at the end of the same conversation (0 of
+18,518 tokens reused; 55 s and a RAM dip at 124k tokens). Writing a skill the worker asked for does cost that once.
+Bench: `evals/bench/notebook_fixes.py --stage learn --stage e2e`.
+
 ```mermaid
 sequenceDiagram
   participant H as Harness._learn

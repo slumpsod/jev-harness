@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Jev Harness</title>
+<title>Paragon</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%239af23a'/%3E%3Cstop offset='1' stop-color='%231fd2f2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M26 6v17a9 9 0 0 1-18 0' fill='none' stroke='url(%23g)' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
 <script>/* Appearance: theme, accent and layout preferences. Kept in this browser (localStorage), applied before first paint
    so a saved theme never flashes the default one. */
@@ -401,6 +401,17 @@ button.stline:hover:not(:disabled) { color: var(--text); background: none !impor
 .ask .opts { display: flex; flex-wrap: wrap; gap: 6px; }
 .ask .opts button { border-radius: var(--pill); }
 .qa { font-size: 12.5px; color: var(--muted); margin: 4px 0; }
+.enhance { margin: 2px 0 calc(8px * var(--space)); padding: 6px 10px 8px; border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: var(--r); font-size: 12.5px; color: var(--muted); }
+.enhance summary { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 12.5px; cursor: pointer; }
+.enhance summary svg.ic { width: 13px; height: 13px; color: var(--accent); }
+.enhance summary b { font-weight: 600; }
+.enhance .badge { margin-left: 6px; }
+.enrow { display: grid; grid-template-columns: 92px 1fr; gap: 4px 8px; margin-top: 5px; }
+.enrow span { color: var(--faint); font-size: 11px; letter-spacing: .04em; padding-top: 2px; }
+.enrow p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.enq { margin: 6px 0 0 18px; }
+.enq li { margin-top: 3px; }
+.enq small { color: var(--faint); }
 .say { font-size: 13.5px; margin: 6px 0; padding: 7px 10px; border-left: 3px solid var(--line2); background: color-mix(in srgb, var(--accent) 5%, var(--surface)); border-radius: 0 var(--r-sm) var(--r-sm) 0; }
 .saywho { font-weight: 600; margin-right: 4px; }
 .saytag { font-size: 11px; padding: 1px 7px; border-radius: var(--pill); border: 1px solid var(--line); color: var(--muted); margin-left: 6px; white-space: nowrap; }
@@ -416,9 +427,10 @@ button.stline:hover:not(:disabled) { color: var(--text); background: none !impor
 .queuebar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 8px 6px; font-size: 12px; color: var(--muted); }
 .qchip { padding: 1px 8px; border-radius: var(--pill); border: 1px solid var(--line); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .tfoot { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin-top: calc(10px * var(--space)); font-size: 12px; color: var(--faint); }
-.tfoot .artlink { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border: 1px solid var(--line2); border-radius: var(--pill); color: var(--text); text-decoration: none; font-size: 12px; background: var(--surface); }
-.tfoot .artlink:hover { border-color: var(--accent); color: var(--accent); }
-.tfoot .artlink svg { width: 13px; height: 13px; color: var(--accent); }
+.tfoot .artlink, .toldfiles .artlink { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border: 1px solid var(--line2); border-radius: var(--pill); color: var(--text); text-decoration: none; font-size: 12px; background: var(--surface); }
+.tfoot .artlink:hover, .toldfiles .artlink:hover { border-color: var(--accent); color: var(--accent); }
+.tfoot .artlink svg, .toldfiles .artlink svg { width: 13px; height: 13px; color: var(--accent); }
+.toldfiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; margin-top: 6px; }
 .tfoot button { height: 26px; padding: 0 11px; font-size: 12px; border-radius: var(--pill); background: transparent; }
 
 .hello { margin: auto; text-align: center; padding: 8vh 12px 4vh; max-width: 560px; }
@@ -612,9 +624,27 @@ button.stline:hover:not(:disabled) { color: var(--text); background: none !impor
 .art.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .art .n { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; } .art .m { font-size: 11.5px; color: var(--muted); }
 .preview { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); min-height: 420px; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
-.preview .bar2 { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.preview .bar2 { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.preview .pvname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview .pvlinks { display: flex; gap: 12px; flex: none; }
+#pv { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: auto; }
 .preview iframe { flex: 1; border: 0; width: 100%; min-height: 560px; background: #fff; }
-.preview img, .preview video { max-width: 100%; margin: 10px auto; display: block; }
+.preview img, .preview video { max-width: 100%; height: auto; margin: 10px auto; display: block; }
+.preview .docpages { display: flex; flex-direction: column; gap: 10px; padding: 10px; background: var(--code); }
+.preview img.docpage { width: 100%; margin: 0; background: #fff; min-height: 120px; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.preview .pvnote { padding: 8px 12px; }
+.preview .pvmd { padding: 4px 14px 14px; overflow-wrap: anywhere; }
+.preview .pvtable { overflow: auto; }
+.preview .pvtable table { border-collapse: collapse; font-size: 12.5px; min-width: 100%; }
+.preview .pvtable th, .preview .pvtable td { border-bottom: 1px solid var(--line); padding: 6px 10px; text-align: left; white-space: nowrap; }
+.preview .pvtable th { position: sticky; top: 0; background: var(--surface); }
+.preview .ziplist > div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 12px; border-bottom: 1px solid var(--line); font-size: 12.5px; overflow-wrap: anywhere; }
+.preview .ziplist .kv { flex: none; }
+.preview .nopreview { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px 16px; text-align: center; }
+.preview .nopreview svg { width: 34px; height: 34px; color: var(--muted); }
+.preview .nopreview .npname { font-weight: 600; overflow-wrap: anywhere; }
+.preview .nopreview .dl { margin-top: 6px; padding: 8px 18px; border: 1px solid var(--line2); border-radius: var(--pill); text-decoration: none; color: var(--text); }
+.preview audio { width: calc(100% - 24px); margin: 18px auto; display: block; }
 .preview pre { margin: 0; padding: 12px; overflow: auto; flex: 1; font: 12.5px/1.55 var(--font-mono); background: var(--code); color: var(--codetext); }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-bottom: 14px; }
 .grid2 .card { margin-bottom: 0; }
@@ -688,6 +718,11 @@ th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: u
   display: flex; align-items: center; padding: 0 18px; color: #e8eef6; font-size: 14px;
   border: 1px solid rgba(110, 205, 255, var(--rim)); background: linear-gradient(rgba(255,255,255,var(--sheen)), rgba(255,255,255,0) 55%),
   rgba(19, 25, 35, var(--tint)); backdrop-filter: blur(var(--blur)) saturate(var(--sat)); -webkit-backdrop-filter: blur(var(--blur)) saturate(var(--sat)); }
+#p-settings .keyrow { display: flex; align-items: center; gap: 8px; flex: 0 1 26em; min-width: 0; justify-content: flex-end; }
+#p-settings .keycap { min-width: 11em; text-align: center; font: 500 13px/1.2 ui-monospace, Consolas, monospace; padding: 7px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel, transparent); cursor: pointer; }
+#p-settings .keycap.listening { border-color: #40aaf5; box-shadow: 0 0 0 3px rgba(64, 170, 245, .25); }
+#p-settings .keycap.off { color: var(--muted); font-style: italic; }
 #p-settings .setbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 2px 0 10px; }
 /* devices */
 #p-devices .setbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0 2px; }
@@ -703,33 +738,132 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
   #p-settings .arow select, #p-settings .arow input, #p-devices .arow input { max-width: 100%; width: 100%; }
 }
 
-/* cron */
-.crgrid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); align-items: start; }
-.crc { margin: 0; padding: 12px 14px; min-width: 0; }
-.crc.paused { opacity: .72; }
-.crh { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.crh h3 { flex: 1; min-width: 0; margin: 0; font: 650 14px/1.3 var(--font-display); overflow-wrap: anywhere; }
-.crh .n { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--grad); color: var(--on-accent); }
-.crwhen { font-size: 13px; } .crwhen code { font-size: 11.5px; color: var(--muted); margin-left: 6px; }
-.crstat { font-size: 12px; color: var(--muted); margin: 3px 0 6px; overflow-wrap: anywhere; } .crstat.err { color: var(--bad-ink); }
-.crprompt { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.crruns { margin-top: 8px; border-top: 1px solid var(--line); }
-.crrun { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; overflow-wrap: anywhere; }
-.crrun:last-child { border-bottom: 0; }
-.crrun .m { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 11.5px; }
-.crrun pre { white-space: pre-wrap; margin: 6px 0 0; font: inherit; max-height: 220px; overflow: auto; }
-.crrun.unseen .m::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+/* calendar */
+.calwrap { display: grid; gap: 14px; align-items: start; }
+@media (min-width: 980px) { .calwrap { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); } }
+.calright { display: grid; gap: 14px; align-content: start; }
+.caltb { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.caltb .mo { font: 650 16px/1.2 var(--font-display); min-width: 170px; text-align: center; }
+.caltb .grow { flex: 1; }
+.caltb > button { padding: 4px 12px; }
+.calgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.calhead { font-size: 10.5px; font-weight: 700; color: var(--muted); text-align: center; padding: 2px 0 4px; text-transform: uppercase; letter-spacing: .05em; }
+.calcell { position: relative; min-height: 76px; padding: 4px 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer;
+  display: flex; flex-direction: column; gap: 3px; overflow: hidden; text-align: left; font: inherit; color: inherit; }
+.calcell:hover { border-color: var(--accent); }
+.calcell.dim { opacity: .45; }
+.calcell.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.calcell.today .dn { color: var(--accent); }
+.calcell.sel { outline: 2px solid var(--accent); outline-offset: -1px; }
+.calcell .dn { font-size: 12px; font-weight: 650; color: var(--muted); }
+.calev { display: block; font-size: 11px; line-height: 1.4; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calev.done { background: var(--surface3); color: var(--muted); text-decoration: line-through; }
+.calev.failed, .calev.missed { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad-ink); }
+.calev.running { background: color-mix(in srgb, var(--warn) 20%, transparent); }
+.calev.off { background: var(--surface3); color: var(--muted); }
+.calev .tm { color: var(--muted); font-weight: 650; margin-right: 4px; }
+.calmore { font-size: 10.5px; color: var(--muted); padding-left: 2px; }
+@media (max-width: 560px) { .calcell { min-height: 54px; } .caltb .mo { min-width: 0; } }
+.ceph { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.ceph h2, .ceph h3 { flex: 1; min-width: 0; margin: 0; font: 650 15px/1.3 var(--font-display); overflow-wrap: anywhere; }
+.ceph .grow { flex: 1; }
+.cec { margin: 0 0 10px; padding: 12px 14px; min-width: 0; }
+.cec:last-child { margin-bottom: 0; }
+.cec.off { opacity: .72; }
+.ceph .ic { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.ceph .n { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--grad); color: var(--on-accent); }
+.cewhen { font-size: 13px; }
+.cestat { font-size: 12px; color: var(--muted); margin: 3px 0 6px; overflow-wrap: anywhere; } .cestat.err { color: var(--bad-ink); }
+.ceprompt { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.calruns { margin-top: 8px; border-top: 1px solid var(--line); }
+.calrun { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; overflow-wrap: anywhere; }
+.calrun:last-child { border-bottom: 0; }
+.calrun .m { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 11.5px; }
+.calrun pre { white-space: pre-wrap; margin: 6px 0 0; font: inherit; max-height: 220px; overflow: auto; }
+.calrun.unseen .m::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.caluprow { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.caluprow:last-child { border-bottom: 0; }
+.caluprow .grow { flex: 1; }
 .badge.ok { background: var(--grad); border-color: transparent; color: var(--on-accent); }
 .badge.error, .badge.interrupted { background: color-mix(in srgb, var(--bad) 14%, transparent); border-color: color-mix(in srgb, var(--bad) 40%, transparent); color: var(--bad-ink); }
-.badge.queued, .badge.missed, .badge.skipped, .badge.off { background: var(--surface3); color: var(--muted); }
-.crdlg.dlg { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; }
-.crdlg form { display: grid; gap: 10px; }
-.crdlg.dlg form label { display: grid; gap: 4px; margin: 0; font-size: 12.5px; color: var(--muted); }
-.crdlg.dlg form label.inl { display: flex; align-items: center; gap: 8px; }
-.crdlg input[type=text], .crdlg select, .crdlg textarea { width: 100%; }
-.crdlg textarea { min-height: 96px; }
-.crsay { font-size: 12.5px; min-height: 1.4em; overflow-wrap: anywhere; } .crsay.err { color: var(--bad-ink); }
-.crex { display: flex; gap: 6px; flex-wrap: wrap; } .crex button { border-radius: var(--pill); font-size: 12px; padding: 3px 10px; text-align: left; }
+.badge.queued, .badge.missed, .badge.skipped, .badge.off, .badge.scheduled { background: var(--surface3); color: var(--muted); }
+.caldlg.dlg { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; }
+.caldlg form { display: grid; gap: 10px; }
+.caldlg.dlg form label { display: grid; gap: 4px; margin: 0; font-size: 12.5px; color: var(--muted); }
+.caldlg input[type=text], .caldlg input[type=date], .caldlg input[type=time], .caldlg select, .caldlg textarea { width: 100%; }
+.caldlg input:disabled { opacity: .5; }
+.caldlg textarea { min-height: 96px; }
+.caldlg .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.calsay { font-size: 12.5px; min-height: 1.4em; overflow-wrap: anywhere; } .calsay.err { color: var(--bad-ink); }
+.calex { display: flex; gap: 6px; flex-wrap: wrap; } .calex button { border-radius: var(--pill); font-size: 12px; padding: 3px 10px; text-align: left; }
+/* blueprint */
+.bpwatch { margin-top: 8px; max-height: 260px; overflow: auto; border-top: 1px solid var(--line); padding-top: 6px; font-size: 12.5px; }
+.bpwatch.tall { max-height: 300px; border: 1px solid var(--line); border-radius: var(--card); padding: 6px 10px; background: var(--surface1); }
+.bpwatchhead { margin-top: 12px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
+.bpact { padding: 5px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.bpact:last-child { border-bottom: 0; }
+.bpact .h { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.bpact .t { margin-left: auto; color: var(--muted); font-size: 11px; }
+.bpact.err .h, .bpact.k-question .h { color: var(--bad-ink); }
+.bpact.k-done .h { font-weight: 600; }
+.bpact details { margin-top: 3px; } .bpact summary { cursor: pointer; color: var(--muted); font-size: 11.5px; }
+.bpact pre { white-space: pre-wrap; margin: 4px 0 0; max-height: 200px; overflow: auto; font-size: 11.5px; }
+.bpnow { margin: 0 0 6px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bpcards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); align-items: start; }
+.bpc { margin: 0; padding: 12px 14px; min-width: 0; }
+.bph { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.bph h3 { flex: 1; min-width: 0; margin: 0; font: 650 14px/1.3 var(--font-display); overflow-wrap: anywhere; }
+.bph .blk { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--surface3); border: 1px solid var(--line); color: var(--muted); }
+.bpstat { font-size: 12px; color: var(--muted); margin: 3px 0 6px; overflow-wrap: anywhere; }
+.bpdesc { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.bpruns { margin-top: 8px; border-top: 1px solid var(--line); }
+.bprun { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; overflow-wrap: anywhere; }
+.bprun:last-child { border-bottom: 0; }
+.bprun .m { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 11.5px; }
+.bprun pre { white-space: pre-wrap; margin: 6px 0 0; font: inherit; max-height: 220px; overflow: auto; }
+.badge.running { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent-ink, var(--text)); }
+.badge.cancelled { background: var(--surface3); color: var(--muted); }
+.bpedit { display: flex; gap: 14px; align-items: flex-start; }
+.bpcanvaswrap { flex: 1; min-width: 0; }
+.bpcanvas { position: relative; overflow: auto; height: min(66vh, 640px); border: 1px solid var(--line); border-radius: var(--card);
+  background: radial-gradient(circle, var(--line) 1px, transparent 1px) 0 0/22px 22px, var(--surface2); touch-action: none; }
+.bpsize { position: relative; width: 2200px; height: 1500px; }
+.bpwirelayer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bpwirelayer path { pointer-events: stroke; cursor: pointer; }
+.bpnode { position: absolute; width: 190px; padding: 9px 11px; border: 1.5px solid var(--line); border-radius: 12px;
+  background: var(--surface1); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: grab; user-select: none; }
+.bpnode.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.bpnode.wirefrom { border-color: var(--accent); }
+.bpnode.drag { cursor: grabbing; opacity: .92; }
+.bpnode .t { font: 650 13px/1.25 var(--font-display); overflow-wrap: anywhere; padding-right: 14px; }
+.bpnode .s { font-size: 11px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.bpnode .dot { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--surface3); border: 1px solid var(--line); }
+.bpnode .dot.ok { background: var(--good, #3fb56b); border-color: transparent; }
+.bpnode .bplead { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 1px 5px;
+  border-radius: 4px; background: var(--accent, #6b8afd); color: #fff; vertical-align: 1px; }
+.bpnode .dot.error, .bpnode .dot.cancelled { background: var(--bad, #d05656); border-color: transparent; }
+.bpnode .dot.running { background: var(--accent); border-color: transparent; animation: bppulse 1.1s infinite; }
+@keyframes bppulse { 50% { opacity: .35; } }
+.bpport { position: absolute; top: 50%; width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--muted);
+  background: var(--surface1); transform: translateY(-50%); cursor: crosshair; padding: 0; }
+.bpport.in { left: -8px; } .bpport.out { right: -8px; }
+.bpport:hover, .bpport.on { border-color: var(--accent); background: var(--accent); }
+.bpinsp { width: 300px; flex: none; display: grid; gap: 10px; align-content: start; }
+@media (max-width: 900px) { .bpedit { flex-direction: column; } .bpinsp { width: 100%; } }
+.bpinsp .card { padding: 12px 14px; }
+.bpinsp label { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.bpinsp input[type=text], .bpinsp select, .bpinsp textarea { width: 100%; }
+.bpinsp textarea { min-height: 110px; }
+.bptoolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.bptoolbar .grow { flex: 1; }
+.bphint { font-size: 12px; color: var(--muted); }
+.bprundlg form, .bpdlg form { display: grid; gap: 10px; }
+.bprundlg.dlg, .bpdlg.dlg { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; }
+.bprundlg form label, .bpdlg form label { display: grid; gap: 4px; margin: 0; font-size: 12.5px; color: var(--muted); }
+.bprundlg form label.inl, .bpdlg form label.inl { display: flex; align-items: center; gap: 8px; }
+.bprundlg textarea { min-height: 90px; }
+.bpsay { font-size: 12.5px; min-height: 1.4em; overflow-wrap: anywhere; } .bpsay.err { color: var(--bad-ink); }
 /* newsroom */
 .nr { container-type: inline-size; }
 .nrnotes { margin-bottom: 14px; }
@@ -987,6 +1121,7 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
   /* one column: a list that is a grid row of a fixed-height panel shrinks to nothing, so let the panel scroll instead */
   .arts { grid-template-columns: 1fr; grid-template-rows: auto; flex: none; }
   .artlist { overflow: auto; max-height: 34vh; max-height: 34dvh; }
+  .preview iframe { min-height: 70vh; min-height: 70dvh; }
   .rvrow > input:not([type=checkbox]), .rvrow > select { flex: 1 1 100%; max-width: none; }
   .tl { grid-template-columns: 1fr; row-gap: 4px; } .tl .label { white-space: normal; } .tl .track { margin-bottom: 10px; } .axis { margin-left: 0; }
   .dlg { max-height: calc(100dvh - 32px); overflow: auto; }
@@ -1073,6 +1208,8 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+  <symbol id="i-nodes" viewBox="0 0 24 24"><circle cx="5.5" cy="6" r="2.6"/><circle cx="5.5" cy="18" r="2.6"/><circle cx="18.5" cy="12" r="2.6"/><path d="M7.8 7.2 16.2 11M7.8 16.8 16.2 13"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M8 2.5V6.5M16 2.5V6.5M3.5 10h17M8 13.5h2.5M13.5 13.5H16M8 17h2.5M13.5 17H16"/></symbol>
   <symbol id="i-news" viewBox="0 0 24 24"><path d="M5 4h11a2 2 0 0 1 2 2v13.5a1.5 1.5 0 0 0 3 0V9h-3M5 4v13.5A2.5 2.5 0 0 0 7.5 20H18M8.5 8h6M8.5 11.5h6M8.5 15h3.5"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.2L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.2l1.7-1.7M20 20v-4.5h-4.5"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0"/></symbol>
@@ -1096,7 +1233,8 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
       <button class="rbtn" data-tab="notebook" data-tip="Notebook: ideas and problems to come back to" aria-label="Notebook"><svg class="ic"><use href="#i-book"/></svg><i class="count" id="nbcount" hidden></i></button>
       <i class="rsep" aria-hidden="true"></i>
       <button class="rbtn" data-page="newsroom" data-tip="Newsroom: tiles that follow news and posts and notify you. Ask in the chat to add one" aria-label="Newsroom"><svg class="ic"><use href="#i-news"/></svg><i class="count" id="nrcount" hidden></i></button>
-      <button class="rbtn" data-page="cron" data-tip="Cron: jobs the assistant does on a schedule" aria-label="Cron"><svg class="ic"><use href="#i-clock"/></svg><i class="count" id="crcount" hidden></i></button>
+      <button class="rbtn" data-page="calendar" data-tip="Calendar: tasks the assistant does on a day" aria-label="Calendar"><svg class="ic"><use href="#i-cal"/></svg><i class="count" id="calcount" hidden></i></button>
+      <button class="rbtn" data-page="blueprint" data-tip="Blueprint: workflows of assistants, drawn as a node graph" aria-label="Blueprint"><svg class="ic"><use href="#i-nodes"/></svg></button>
     </div>
     <div class="grow"></div>
     <button class="rbtn" data-page="settings" id="setbtn" data-tip="Settings: models and search, devices, status and updates" aria-label="Settings"><svg class="ic"><use href="#i-sliders"/></svg><i class="count" id="updcount" hidden></i></button>
@@ -1127,8 +1265,9 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
           <label class="cchip" title="Which model tier to use. Jev decides unless you pin it."><svg class="ic"><use href="#i-bolt"/></svg>
             <select id="tier" aria-label="Model tier"><option value="auto">Jev decides</option><option value="fast">fast</option><option value="strong">strong</option></select><svg class="ic caret"><use href="#i-caret"/></svg></label>
           <label class="cchip think" title="Thinking: how long the model thinks before it answers. Less is faster; more helps hard problems. Auto leaves it to the model (Qwen on Strata thinks the most). Saved at once, for every device; a task already running keeps its level."><svg class="ic"><use href="#i-brain"/></svg>
-            <select id="thinking" aria-label="Thinking level"><option value="auto">auto</option><option value="none">none</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select><svg class="ic caret"><use href="#i-caret"/></svg></label>
+            <select id="thinking" aria-label="Thinking level"><option value="auto">auto</option><option value="none">none</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option><option value="xhigh">xhigh</option></select><svg class="ic caret"><use href="#i-caret"/></svg></label>
           <span class="cbreak" aria-hidden="true"></span>
+          <label class="cchip tog" title="Enhance: before the task starts, the model that will do it takes one look at your message - a clear message goes to it untouched, a vague one is rewritten from what the conversation already says, and a request that could be two different things is asked about first. What you typed stays what the turn records, the queue and history show. * before a message skips this once. Costs one extra model call per turn."><svg class="ic"><use href="#i-spark"/></svg><span class="lbl">Enhance</span> <input type="checkbox" id="enhance"></label>
           <label class="cchip tog" title="Show the browser tool in the Browser panel, with the element Jev picks outlined before each action - click and type into it to take over. Applies from the next task."><svg class="ic"><use href="#i-browser"/></svg><span class="lbl">Watch browser</span> <input type="checkbox" id="watch"></label>
           <label class="cchip proj" title="A folder the project tool may read, edit and run commands in (dev and designer). Empty = none."><svg class="ic"><use href="#i-folder"/></svg>
             <input id="project" placeholder="Project folder" aria-label="Project folder"></label>
@@ -1192,13 +1331,21 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
     </header>
     <div class="pagebody"><div class="pagewrap nr" id="nr"></div></div>
   </main>
-  <main class="page" id="page-cron" aria-labelledby="crtitle" hidden>
+  <main class="page" id="page-calendar" aria-labelledby="caltitle" hidden>
     <header class="pagehead">
       <button type="button" class="back" data-back title="Back to the chat (Esc)"><svg class="ic"><use href="#i-back"/></svg><span>Chat</span></button>
-      <div class="ptitle"><h1 id="crtitle" tabindex="-1">Cron</h1><span class="psub">Jobs the assistant does on a schedule, each in a session of its own</span></div>
-      <div class="pageacts" id="cracts"></div>
+      <div class="ptitle"><h1 id="caltitle" tabindex="-1">Calendar</h1><span class="psub">Tasks the assistant does on a day, each in a session of its own</span></div>
+      <div class="pageacts" id="calacts"></div>
     </header>
-    <div class="pagebody"><div class="pagewrap" id="cr"></div></div>
+    <div class="pagebody"><div class="pagewrap" id="cal"></div></div>
+  </main>
+  <main class="page" id="page-blueprint" aria-labelledby="bptitle" hidden>
+    <header class="pagehead">
+      <button type="button" class="back" data-back title="Back to the chat (Esc)"><svg class="ic"><use href="#i-back"/></svg><span>Chat</span></button>
+      <div class="ptitle"><h1 id="bptitle" tabindex="-1">Blueprint</h1><span class="psub">Workflows of assistants: place them, describe their part, wire the order, run the team</span></div>
+      <div class="pageacts" id="bpacts"></div>
+    </header>
+    <div class="pagebody"><div class="pagewrap" id="bp"></div></div>
   </main>
   <main class="page" id="page-settings" aria-labelledby="settitle" hidden>
     <header class="pagehead">
@@ -1249,19 +1396,40 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
     <div class="btnrow"><button type="button" id="nrcancel">Cancel</button><button class="primary" type="submit" id="nrok">Add widget</button></div>
   </form>
 </dialog>
-<dialog class="dlg crdlg" id="crdlg" aria-labelledby="crdlgh">
-  <form id="crform" autocomplete="off">
-    <h3 id="crdlgh">Add a cron job</h3>
-    <label>Name <input type="text" name="name" maxlength="80" placeholder="Morning mail"></label>
-    <label>What should the assistant do each time? <textarea name="prompt" placeholder="Summarize my unread mail and list anything that needs a reply today"></textarea></label>
-    <label>When <input type="text" name="schedule" list="crwhens" placeholder="weekdays at 8:30, every 15 minutes, 30 8 * * 1-5"></label>
-    <datalist id="crwhens"><option value="every 30 minutes"><option value="hourly"><option value="daily at 9am"><option value="weekdays at 8:30"><option value="every monday at 9am"><option value="monthly on the 1st at 9am"></datalist>
-    <div class="crsay" id="crsay" aria-live="polite"></div>
+<dialog class="dlg caldlg" id="caldlg" aria-labelledby="caldlgh">
+  <form id="calform" autocomplete="off">
+    <h3 id="caldlgh">Add a task</h3>
+    <label>Title <input type="text" name="name" maxlength="80" placeholder="Morning mail"></label>
+    <label>What should the assistant do? <textarea name="prompt" placeholder="Summarize my unread mail and list anything that needs a reply"></textarea></label>
+    <div class="row2">
+      <label>Day <input type="date" name="on"></label>
+      <label>Time <input type="time" name="at"></label>
+    </div>
+    <label>Repeat <input type="text" name="repeat" list="calreps" placeholder="does not repeat, daily, weekdays at 8:30, every monday at 2pm"></label>
+    <datalist id="calreps"><option value="daily"><option value="daily at 6:30pm"><option value="weekdays at 9am"><option value="every monday at 9am"><option value="monthly on the 1st at 9am"></datalist>
+    <div class="calsay" id="calsay" aria-live="polite"></div>
     <label>Assistant <select name="persona"></select></label>
-    <label class="inl"><input type="checkbox" name="enabled" checked> On: run it on schedule</label>
-    <div class="kv">Runs while the dashboard is open, in local time. A run waits while you are mid-turn, and nobody is there to answer its questions.</div>
-    <div class="rverr" id="crerr" hidden></div>
-    <div class="btnrow"><button type="button" id="crcancel">Cancel</button><button class="primary" type="submit" id="crok">Add job</button></div>
+    <div class="kv">Runs while the dashboard is open, in local time. No time: the whole day (due at 9, runs by its end). A run waits while you are mid-turn, and nobody is there to answer its questions.</div>
+    <div class="rverr" id="calerr" hidden></div>
+    <div class="btnrow"><button type="button" id="calcancel">Cancel</button><button class="primary" type="submit" id="calok">Add task</button></div>
+  </form>
+</dialog>
+<dialog class="dlg bprundlg" id="bprundlg" aria-labelledby="bprunh">
+  <form id="bprunform" autocomplete="off">
+    <h3 id="bprunh">Run a blueprint</h3>
+    <div class="kv" id="bprunteam"></div>
+    <label>What should the team work on? <textarea name="request" placeholder="Ship the landing page: research it, build it, test it"></textarea></label>
+    <div class="kv">The whole team runs in one session of its own, each worker a turn of it, in the order the wires say. Nobody is there to answer their questions.</div>
+    <div class="rverr" id="bprunerr" hidden></div>
+    <div class="btnrow"><button type="button" id="bpruncancel">Cancel</button><button class="primary" type="submit" id="bprunok">Run the team</button></div>
+  </form>
+</dialog>
+<dialog class="dlg bpdlg" id="bpnewdlg" aria-labelledby="bpnewh">
+  <form id="bpnewform" autocomplete="off">
+    <h3 id="bpnewh">New blueprint</h3>
+    <label>Name <input type="text" name="name" maxlength="80" placeholder="Ship the landing page"></label>
+    <label>What is this team for? <textarea name="description" placeholder="Research, build and test a page, in that order"></textarea></label>
+    <div class="btnrow"><button type="button" id="bpnewcancel">Cancel</button><button class="primary" type="submit" id="bpnewok">Create and draw it</button></div>
   </form>
 </dialog>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
@@ -1295,6 +1463,12 @@ function attachHtml(files, cls = "") {
   return `<div class="attach ${cls}">${files.map((p) => SHOWN_IMG.test(p)
     ? `<a class="athumb" href="${esc(fileUrl(p))}" target="_blank" rel="noopener" title="${esc(attachName(p))}"><img src="${esc(fileUrl(p))}" alt="${esc(attachName(p))}" loading="lazy"></a>`
     : `<a class="achip" href="${esc(fileUrl(p))}" target="_blank" rel="noopener" title="${esc(attachName(p))}">${ico("file")}<span>${esc(attachName(p))}</span></a>`).join("")}</div>`;
+}
+function sentFiles(files) {   // files the task sent into the chat while it works: a picture is shown, the rest open in the Artifacts panel
+  if (!(files || []).length) return "";   // (href: where the panel doesn't list it, a click opens the file itself)
+  return `<div class="toldfiles">${files.map((p) => SHOWN_IMG.test(p)
+    ? `<a class="athumb" href="${esc(fileUrl(p))}" target="_blank" rel="noopener" data-art="${esc(p)}" title="${esc(baseName(p))}"><img src="${esc(fileUrl(p))}" alt="${esc(baseName(p))}" loading="lazy"></a>`
+    : `<a class="artlink" href="${esc(fileUrl(p))}" target="_blank" rel="noopener" data-art="${esc(p)}">${ico("file")}${esc(baseName(p))}</a>`).join("")}</div>`;
 }
 function plainAttach(text) {   // one line for small places (the queue, a question's answer): the text, then "+ 2 files"
   const a = splitAttach(text);
@@ -1367,7 +1541,7 @@ function md(src) {
 }
 
 // ---- state ----
-const S = { turns: new Map(), order: [], selected: null, lastSeq: 0, personas: {}, thresholds: {}, live: {}, tab: null, view: "chat", back: null, arts: [], artSel: null, open: new Map(), stick: true, queued: [] };
+const S = { turns: new Map(), order: [], selected: null, lastSeq: 0, personas: {}, thresholds: {}, live: {}, tab: null, view: "chat", back: null, similar: null, arts: [], artSel: null, open: new Map(), stick: true, queued: [] };
 function turn(id) {
   if (!S.turns.has(id)) { S.turns.set(id, {id, tasks: new Map(), decisions: new Map(), activity: [], swaps: [], questions: new Map(), status: "running"}); S.order.push(id); }
   return S.turns.get(id);
@@ -1389,10 +1563,12 @@ function handle(e) {
   if (e.kind === "reset") { S.turns.clear(); S.order = []; S.selected = null; S.live = {}; S.ctx = null; $("sess").textContent = `session ${d.session}`; S.open.clear(); S.stick = true; resetChat(); refreshReviews(); if (d.loaded) refreshArtifacts(); if (S.tab === "history") { H.open = null; H.detail = null; refreshHistory(); } return; }
   if (e.kind.startsWith("review_")) { reviewEvent(e.kind, d); return; }
   if (e.kind === "newsroom" || e.kind === "newsroom_alert") { newsroomEvent(e); return; }
-  if (e.kind === "cron" || e.kind === "cron_done") { cronEvent(e); return; }
+  if (e.kind === "calendar" || e.kind === "calendar_done") { calEvent(e); return; }
+  if (e.kind === "blueprint" || e.kind === "blueprint_step" || e.kind === "blueprint_done") { blueprintEvent(e); return; }
   if (e.kind === "history") { if (S.tab === "history") refreshHistory(); return; }
   if (e.kind === "devices") { refreshDevices(); return; }
   if (e.kind === "thinking") { $("thinking").value = $("thinking").dataset.saved = d.level; return; }   // (chosen here or on another device)
+  if (e.kind === "enhance") { if (!ENH.saving) $("enhance").checked = !!d.enabled; return; }   // (tapped here or on another device; while this page saves, its own last reply decides)
   if (e.turn == null) return;
   const t = turn(e.turn);
   if (d.task) upsertTask(t, d.task);
@@ -1405,6 +1581,7 @@ function handle(e) {
       break;
     }
     case "route": t.route = d.decision; break;
+    case "enhanced": t.enhance = d; break;   // (jevh/enhance.py: what the worker was asked, above its reply)
     case "learned": {
       const L = d.learned || {};
       t.learned = L;
@@ -1423,7 +1600,7 @@ function handle(e) {
     }
     case "persona_proposal": t.activity.push({ts: e.ts, kind: "learn", text: `no persona fits this request (${d.similar + 1}/${d.needed} similar ones gathered for a new persona)`}); if (S.tab === "memory") refreshMemory(); break;
     case "persona_skipped": t.activity.push({ts: e.ts, kind: "learn", text: `persona not created: ${d.reason}`}); break;
-    case "question": t.questions.set(d.question.id, {...d.question, state: "waiting"}); focusAnswer(); break;
+    case "question": t.questions.set(d.question.id, {...d.question, state: "waiting"}); if (d.question.kind !== "location") focusAnswer(); break;   // (a phone's keyboard would cover the Share button)
     case "answered": { const q = t.questions.get(d.question.id); if (q) { q.state = "answered"; q.answer = d.answer; } break; }
     case "question_timeout": { const q = t.questions.get(d.question.id); if (q) q.state = "timed out"; break; }
     case "cancel": {
@@ -1435,13 +1612,18 @@ function handle(e) {
       }
       break;
     }
+    case "interject_pending": (t.said = t.said || []).push({ts: e.ts, text: d.text, outcome: "pending", kind: "", answer: "", aside: ""}); break;   // (shown now; sorted next)
     case "interject": {   // a message sent while the task ran (jevh/interject.py)
-      (t.said = t.said || []).push({ts: e.ts, text: d.text, kind: d.kind, outcome: d.outcome, replaces: !!d.replaces, answer: d.answer || "", asking: !!d.aside, aside: ""});
+      const item = {ts: e.ts, text: d.text, kind: d.kind, outcome: d.outcome, replaces: !!d.replaces, answer: d.answer || "", asking: !!d.aside, aside: ""};
+      const said = t.said = t.said || [];
+      const was = said.findIndex((x) => x.outcome === "pending" && x.text === d.text);
+      if (was >= 0) said[was] = {...item, ts: said[was].ts}; else said.push(item);   // (sorted now: in place of "sending")
       if (d.outcome === "queued") S.queued = d.queue || S.queued;
       break;
     }
-    case "aside": { const it = [...(t.said || [])].reverse().find((x) => x.outcome === "status" && !x.aside); if (it) { it.aside = d.answer; it.source = d.source; it.seconds = d.seconds; } break; }
-    case "say": (t.told = t.told || []).push({ts: e.ts, text: d.text, persona: d.persona, narration: !!d.narration}); break;
+    case "aside": { const it = [...(t.said || [])].reverse().find((x) => x.outcome === "status" && !x.aside && x.asking); if (it) { it.aside = d.answer; it.source = d.source; it.seconds = d.seconds; it.asking = false; } break; }
+    case "work": { const it = [...(t.said || [])].reverse().find((x) => x.outcome === "status"); if (it) { it.files = [...(it.files || []), ...(d.files || [])]; } refreshArtifacts(); break; }   // what the task has made so far (jevh/show_work.py)
+    case "say": (t.told = t.told || []).push({ts: e.ts, text: d.text, persona: d.persona, narration: !!d.narration, files: d.files || []}); if ((d.files || []).length) refreshArtifacts(); break;
     case "resuming": t.activity.push({ts: e.ts, kind: "learn", text: `continuing the turn that was cut off at step ${d.step}: ${d.task}`}); break;
     case "steer": t.activity.push({ts: e.ts, kind: "learn", text: `${d.persona}: heard you at step ${d.step} - "${d.text}"`}); break;
     case "redirect": t.activity.push({ts: e.ts, kind: "warn", text: `${d.persona}: cut the model's reply at step ${d.step} to hear you (nothing in it ran)`}); break;
@@ -1509,9 +1691,9 @@ function renderQueue() {   // requests sent while a turn runs: they start by the
 function saidHtml(t) {   // what you said while it worked, what became of it, and what the assistant told you meanwhile (say())
   const told = (t.told || []).map((s) => ({...s, told: true}));
   return [...(t.said || []), ...told].sort((a, b) => (a.ts || 0) - (b.ts || 0)).map((s) => {
-    if (s.told) return `<div class="say told${s.narration ? " narr" : ""}"><span class="saywho">${esc(s.persona || "assistant")}</span> <div class="toldtext">${md(s.text)}</div></div>`;
-    const tag = s.outcome === "corrected" && s.replaces ? "swapping the task" : {corrected: "added to the task", queued: "queued for after", status: "quick reply", stopped: "stopped"}[s.outcome] || s.outcome;
-    const reply = s.outcome === "status" ? `<div class="sayrep">${esc(s.aside || s.answer)}${!s.aside && s.asking ? ' <span class="saywait">(the task\'s own answer is coming...)</span>' : ""}</div>` : "";
+    if (s.told) return `<div class="say told${s.narration ? " narr" : ""}"><span class="saywho">${esc(s.persona || "assistant")}</span> ${s.text ? `<div class="toldtext">${md(s.text)}</div>` : ""}${sentFiles(s.files)}</div>`;
+    const tag = s.outcome === "corrected" && s.replaces ? "swapping the task" : {corrected: "added to the task", queued: "queued for after", status: "quick reply", stopped: "stopped", pending: "sending..."}[s.outcome] || s.outcome;
+    const reply = s.outcome === "status" ? `<div class="sayrep">${esc(s.aside || s.answer)}${s.asking ? ' <span class="saywait">(the task\'s own answer is coming...)</span>' : ""}${sentFiles(s.files)}</div>` : "";
     const sent = splitAttach(s.text);
     return `<div class="say"><span class="saywho">You</span> ${esc(sent.text)}${attachHtml(sent.files, "insay")} <span class="saytag ${esc(s.outcome)}">${esc(tag)}</span>${reply}</div>`;
   }).join("");
@@ -1530,7 +1712,7 @@ function render() {
     : q ? `Answer ${q.persona}: ${q.question}`
     : busy ? (matchMedia("(max-width: 700px)").matches ? "Add to the task (/queue, /stop)" : "Add to the running task's prompt (/queue to run it after, /stop)")
     : matchMedia("(max-width: 700px)").matches ? "Message" : "Message (Enter to send, Shift+Enter for a new line)";
-  document.title = busy ? "\u25cf Working - Jev Harness" : "Jev Harness";
+  document.title = busy ? "\u25cf Working - Paragon" : "Paragon";
   renderQueue();
   renderCtx();
   renderTps(busy);
@@ -1867,10 +2049,30 @@ function workHtml(t, id, running, persona, waiting) {
 // ---- the conversation ----
 function tierOf(t, taskId) { const x = t.decisions.get(taskId); return x && x.tier ? x.tier.tier : null; }
 const clock = (ts) => new Date(ts * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+function shareLocation(id, btn) {   // only from a tap on Share: the browser asks too, the first time
+  const send = (answer) => api("/api/answer", {method: "POST", body: JSON.stringify({id, answer})}).catch((e) => alert(e.message));
+  if (!window.isSecureContext || !navigator.geolocation) return send("unavailable: the browser gives a location only on an https link, and this page isn't on one");
+  btn.disabled = true; btn.textContent = "Getting your location...";
+  navigator.geolocation.getCurrentPosition(
+    (p) => send(JSON.stringify({lat: p.coords.latitude, lon: p.coords.longitude, accuracy_m: p.coords.accuracy})),
+    (e) => send(`unavailable: ${e.code === 1 ? "the browser's location permission is off for this site" : e.message || "the device couldn't get a position"}`),
+    {enableHighAccuracy: true, timeout: 20000, maximumAge: 60000});
+}
 function askHtml(q) {
+  if (q.kind === "location") return `<div class="ask"><div class="q">${esc(q.persona)} asks: ${esc(q.question)}</div>
+    <div class="opts"><button data-loc="${esc(q.id)}">Share my location</button>${q.options.map((o) => `<button data-q="${esc(q.id)}" data-a="${esc(o)}">${esc(o)}</button>`).join("")}</div>
+    <div class="kv" style="margin-top:6px">Sent once, from this device, only if you tap Share. Or type a place below.</div></div>`;
   return `<div class="ask"><div class="q">${esc(q.persona)} asks: ${esc(q.question)}</div>
     ${q.options.length ? `<div class="opts">${q.options.map((o) => `<button data-q="${esc(q.id)}" data-a="${esc(o)}">${esc(o)}</button>`).join("")}</div>` : ""}
     <div class="kv" style="margin-top:6px">${q.secret ? "Type it below: it is hidden, and not kept in the conversation." : q.options.length ? "or type" : "Type"}${q.secret ? "" : " your answer below."}</div></div>`;
+}
+function enhHtml(x) {   // jevh/enhance.py: the request the worker was given, folded under what you typed
+  if (!x) return "";
+  const qs = (x.questions || []).map((q) => `<li>${esc(q.q)}${q.options && q.options.length ? `<small> (${q.options.map(esc).join(" · ")})</small>` : ""}</li>`).join("");
+  return `<details class="enhance" ${x.open === false ? "" : "open"}><summary>${ico("spark")}<b>Enhanced prompt</b>${x.action === "ask" ? `<span class="badge">asked first</span>` : ""}</summary>
+    <div class="enrow"><span>you wrote</span><p>${esc(x.original || "")}</p></div>
+    <div class="enrow"><span>the task was asked</span><p>${esc(x.text || "")}</p></div>
+    ${x.why ? `<div class="enrow"><span>why</span><p>${esc(x.why)}</p></div>` : ""}${qs ? `<ul class="enq">${qs}</ul>` : ""}</details>`;
 }
 function turnHtml(id) {
   const t = S.turns.get(id);
@@ -1891,7 +2093,7 @@ function turnHtml(id) {
         <span class="when">${t.started ? clock(t.started) : ""}${!running && t.seconds != null ? `${t.started ? " · " : ""}${secs(t.seconds)}` : ""}</span>
         ${t.status === "error" ? '<span class="badge failed">error</span>' : ""}${t.status === "cancelled" ? '<span class="badge cancelled">stopped</span>' : ""}
         <span class="spacer"></span>${!running ? `<button type="button" class="flagturn ${flagged ? "on" : ""}" data-flagturn="${id}" title="Flag this session for review, with a note about this turn">${FLAG_IC}${flagged ? "flagged" : "flag"}</button>` : ""}</div>
-        ${qa}${saidHtml(t)}${workHtml(t, id, running, persona, waiting.length > 0)}${waiting.map(askHtml).join("")}
+        ${enhHtml(t.enhance)}${qa}${saidHtml(t)}${workHtml(t, id, running, persona, waiting.length > 0)}${waiting.map(askHtml).join("")}
         ${running ? "" : `<div class="answer">${md(t.answer || "(empty)")}</div>`}
         ${!running && (arts || usage || resume) ? `<div class="tfoot">${arts}${usage}${resume}</div>` : ""}</div></div></article>`;
 }
@@ -2180,13 +2382,24 @@ async function refreshMemory() {
     <button data-persona="${esc(p.name)}" data-act="delete" title="Delete personas/learned/${esc(p.name)}.yaml; its skills go back to being offered as before">delete</button></span></div>`).join("");
   const pending = (m.persona_pending || []).map((p) => `<div class="kv">${esc(p.text)}</div>`).join("");
   const lessons = m.lessons.map((s) => `<div class="kv"><b>${esc(s.name)}</b>: ${s.entries} lesson note(s)</div>`).join("");
+  // learned skills that say they are for the same job: the consolidator's dry run (jevh/consolidate.py), asked for
+  // by the button below; its answer stays on the card until you ask again
+  const sim = simHtml();
   $("p-memory").innerHTML = `<div class="card"><h3>Remembered facts <span class="kv">${m.facts.length} active | ${m.turns} past turns searchable</span></h3>
       ${facts || '<div class="kv">None yet. Tell an assistant something lasting (e.g. "my gym is closed on Sundays") and it is kept here.</div>'}</div>
     <div class="card"><h3>Learned skills</h3>${skills || '<div class="kv">None yet. After a multi-step task that needed fixes or non-obvious steps, a how-to is written to skills/learned/.</div>'}</div>
     <div class="card"><h3>Created personas <button data-forge="1" title="Check every learned skill that has no owner for one no persona wants">check learned skills</button></h3>
       ${drafts || '<div class="kv">None yet. When no persona fits a request, or a learned skill fits none, one is drafted here. Drafts are live (routable) until you approve or delete them.</div>'}
       ${pending ? `<h4>Requests no persona fit, waiting for similar ones</h4>${pending}` : ""}</div>
+    <div class="card"><h3>Skills that are one job <button data-sim="1" title="Ask the model which of these learned skills are really the same job: one call per group, so this takes a while">Find similar skills</button></h3>
+      ${sim || '<div class="kv">Not looked at yet. Learned skills pile up one per run, and many are the same job written twice; this groups the ones that say they are, and each group can be merged into one guide. Nothing is deleted: a merge moves its originals to skills/learned/_merged/.</div>'}</div>
     <div class="card"><h3>Lessons added to existing skills</h3>${lessons || '<div class="kv">None yet.</div>'}</div>`;
+}
+
+function simHtml() {
+  return ((S.similar || {}).groups || []).map((g) => `<div class="prob"><span class="name" style="white-space:normal">
+    ${(g.same || []).map((c) => `<b>${esc(c.members.join(" + "))}</b>${c.why ? " - " + esc(c.why) : ""}<button data-merge="${esc(c.members.join("|"))}" title="Merge these into one guide; its originals move to skills/learned/_merged">Merge</button>`).join("")}
+    ${(g.apart || []).length ? `<span class="kv">kept apart: ${esc(g.apart.join(", "))}</span>` : ""}</span></div>`).join("");
 }
 
 // ---- artifacts ----
@@ -2194,22 +2407,102 @@ async function refreshArtifacts() {
   try { S.arts = await api("/api/artifacts"); } catch { S.arts = []; }
   if (S.tab === "artifacts") renderArtifacts();
 }
+function artListHtml(sel) {
+  return S.arts.map((a) => `<div class="art ${a.path === sel.path ? "on" : ""}" data-path="${esc(a.path)}"><div class="n">${esc(a.name)}${a.draft ? ' <span class="kv">draft</span>' : ""}</div>
+    <div class="m">${sizeOf(a.bytes)} | ${new Date(a.mtime * 1000).toLocaleTimeString()}</div></div>`).join("");
+}
+const sizeOf = (n) => n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : n < 1024 ** 3 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`;
 function renderArtifacts() {
   const el = $("p-artifacts");
-  if (!S.arts.length) { el.innerHTML = `<div class="empty">Files the assistants produce in this session show up here, with live previews.</div>`; return; }
-  const sel = S.arts.find((a) => a.path === S.artSel) || S.arts[0];
+  if (!S.arts.length) { S.artKey = null; releaseMedia(el); el.innerHTML = `<div class="empty">Files the assistants produce in this session show up here, with live previews.</div>`; return; }
+  const sel = S.arts.find((a) => a.path === S.artSel) || S.arts.find((a) => a.name === baseName(S.artSel || "")) || S.arts[0];
   S.artSel = sel.path;
-  const list = S.arts.map((a) => `<div class="art ${a.path === sel.path ? "on" : ""}" data-path="${esc(a.path)}"><div class="n">${esc(a.name)}</div>
-    <div class="m">${(a.bytes / 1024).toFixed(1)} KB | ${new Date(a.mtime * 1000).toLocaleTimeString()}</div></div>`).join("");
-  el.innerHTML = `<div class="arts"><div class="artlist">${list}</div><div class="preview" id="preview"><div class="bar2"><span>${esc(sel.name)}</span>
-    <a href="${fileUrl(sel.path)}" target="_blank" rel="noopener">open in new tab</a></div><div id="pv" style="flex:1;display:flex;flex-direction:column"></div></div></div>`;
-  const pv = $("pv"), type = sel.type || "", url = fileUrl(sel.path);
-  const textLike = /^text\/|json|javascript|xml|markdown/.test(type) || /\.(py|md|txt|csv|log|yaml|yml|js|css|json)$/i.test(sel.name);
-  if (type === "text/html") pv.innerHTML = `<iframe sandbox="allow-scripts allow-forms" src="${url}"></iframe>`;
-  else if (type.startsWith("image/")) pv.innerHTML = `<img src="${url}" alt="${esc(sel.name)}">`;
-  else if (type.startsWith("video/")) pv.innerHTML = `<video src="${url}" controls></video>`;
-  else if (textLike || !/\./.test(sel.name)) fetch(url).then((r) => r.text()).then((txt) => { pv.innerHTML = `<pre>${esc(txt.slice(0, 200000))}</pre>`; });
-  else pv.innerHTML = `<div class="empty">No preview for ${esc(type)} - use "open in new tab".</div>`;
+  const key = `${sel.path}|${sel.mtime}|${sel.bytes}`, list = el.querySelector(".artlist");
+  if (S.artKey === key && list && $("pv")) {   // the same file: the list changes, and what is playing or scrolled does not
+    const top = list.scrollTop;
+    list.innerHTML = artListHtml(sel);
+    list.scrollTop = top;
+    return;
+  }
+  const top = list ? list.scrollTop : 0;
+  releaseMedia(el);
+  S.artKey = key;
+  const open = sel.view || fileUrl(sel.path);
+  el.innerHTML = `<div class="arts"><div class="artlist">${artListHtml(sel)}</div><div class="preview" id="preview"><div class="bar2"><span class="pvname">${esc(sel.name)}</span>
+    <span class="pvlinks"><a href="${esc(open)}" target="_blank" rel="noopener">open</a>${sel.download ? `<a class="dl" href="${esc(sel.download)}" download="${esc(sel.name)}">download</a>` : ""}</span></div><div id="pv"></div></div></div>`;
+  el.querySelector(".artlist").scrollTop = top;
+  showPreview(sel, open);
+}
+function releaseMedia(el) {   // a removed video keeps its connection until it is collected, and a browser has six per host:
+  el.querySelectorAll("video,audio").forEach((m) => { m.pause(); m.removeAttribute("src"); m.load(); });   // (after a few, previews stall)
+}
+function noPreview(sel, why) {   // always something to do with a file: what it is, and a way to get it
+  releaseMedia($("pv"));
+  $("pv").innerHTML = `<div class="nopreview">${ico("file")}<div class="npname">${esc(sel.name)}</div><div class="kv">${esc(why)} (${sizeOf(sel.bytes)})</div>
+    ${sel.download ? `<a class="dl" href="${esc(sel.download)}" download="${esc(sel.name)}">Download</a>` : `<a href="${esc(fileUrl(sel.path))}" target="_blank" rel="noopener">Open</a>`}</div>`;
+}
+function csvRows(text, delim) {   // quotes, commas in quotes, and line breaks in quotes
+  const rows = []; let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c; }
+    else if (c === '"') quoted = true;
+    else if (c === delim) { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell.replace(/\r$/, "")); rows.push(row); row = []; cell = ""; if (rows.length > ART_ROWS) break; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+const ART_TEXT = 200000, ART_ROWS = 500;
+async function artText(sel) {   // the start of a file, however big it is
+  const r = await fetch(sel.view || fileUrl(sel.path), {headers: {Range: `bytes=0-${ART_TEXT - 1}`}});
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return (await r.text()).slice(0, ART_TEXT);
+}
+async function showPreview(sel, open) {
+  const pv = $("pv"), key = S.artKey, still = () => S.artKey === key, cut = sel.bytes > ART_TEXT ? `<div class="kv pvnote">The first ${sizeOf(ART_TEXT)} of ${sizeOf(sel.bytes)}. Download it for the rest.</div>` : "";
+  const failed = (why) => { if (still()) noPreview(sel, why); };
+  try {
+    if (sel.kind === "image") {
+      pv.innerHTML = `<img src="${esc(open)}" alt="${esc(sel.name)}">`;
+      pv.firstChild.onerror = () => failed("This browser can't show this picture");
+    } else if (sel.kind === "video" || sel.kind === "audio") {
+      pv.innerHTML = sel.kind === "video" ? `<video src="${esc(open)}" controls playsinline preload="metadata"></video>` : `<audio src="${esc(open)}" controls preload="metadata"></audio>`;
+      pv.firstChild.onerror = () => failed(`This browser can't play this ${sel.kind}`);
+    } else if (sel.kind === "html") {
+      pv.innerHTML = `<iframe sandbox="allow-scripts allow-forms" src="${esc(open)}" title="${esc(sel.name)}"></iframe>`;
+    } else if (sel.kind === "document") {
+      pv.innerHTML = `<div class="empty">Reading it...</div>`;
+      const info = await (await fetch(`${open}?as=pages`)).json();
+      if (!still()) return;
+      if (!info.pages) return failed("This file can't be previewed here");
+      const w = Math.min(2000, Math.round(Math.max(pv.clientWidth, 320) * Math.min(window.devicePixelRatio || 1, 3)));
+      const shown = Math.min(info.pages, info.shown);
+      pv.innerHTML = `<div class="docpages">${Array.from({length: shown}, (_, n) => `<img class="docpage" loading="lazy" src="${esc(open)}?as=page&n=${n}&w=${w}" alt="page ${n + 1} of ${info.pages}">`).join("")}</div>${shown < info.pages ? `<div class="kv pvnote">The first ${shown} of ${info.pages} pages. Download it for the rest.</div>` : ""}`;
+      const first = pv.querySelector("img.docpage");
+      if (first) first.onerror = () => failed("This file can't be previewed here");
+    } else if (sel.kind === "archive") {
+      const r = await fetch(`${open}?as=listing`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const list = await r.json();
+      if (!still()) return;
+      pv.innerHTML = `<div class="kv pvnote">${list.total} files inside</div><div class="ziplist">${list.entries.map((x) => `<div><span>${esc(x.name)}</span><span class="kv">${sizeOf(x.bytes)}</span></div>`).join("")}</div>`;
+    } else if (sel.kind === "markdown") {
+      const txt = await artText(sel);
+      if (still()) pv.innerHTML = `${cut}<div class="pvmd">${md(txt)}</div>`;
+    } else if (sel.kind === "table") {
+      const txt = await artText(sel);
+      if (!still()) return;
+      const rows = csvRows(txt, /\.tsv$/i.test(sel.name) ? "\t" : ","), body = rows.slice(1, ART_ROWS + 1);
+      pv.innerHTML = `${cut}<div class="pvtable"><table><thead><tr>${(rows[0] || []).map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${rows.length > ART_ROWS ? `<div class="kv pvnote">The first ${ART_ROWS} rows.</div>` : ""}`;
+    } else if (sel.kind === "text") {
+      const txt = await artText(sel);
+      if (still()) pv.innerHTML = `${cut}<pre>${esc(txt)}</pre>`;
+    } else {
+      noPreview(sel, "No preview for this kind of file");
+    }
+  } catch (e) { failed("This file can't be previewed here"); }
 }
 
 // ---- review: flag a session with notes; a model reads it against them and says whether it failed ----
@@ -2693,132 +2986,724 @@ $("nrform").addEventListener("submit", async (ev) => {
   await refreshNewsroom(true);
 });
 
-// ---- cron: jobs the assistant does on a schedule (jevh/cron.py) ----
-const CR = {data: null, rev: -1, open: new Set(), runs: {}, editing: null, busy: new Set(), boot: Date.now()};
-const crPost = (path, body) => api(path, {method: "POST", body: JSON.stringify(body || {})});
-const CR_EXAMPLES = ["Every weekday at 8:30, summarize my unread mail", "Every Sunday evening, check what changed in my projects this week", "Every hour, check that my server is up and tell me if not"];
-async function refreshCron(force = false) {
+// ---- calendar: tasks the assistant does on a day (jevh/calendar.py) ----
+const CAL = {data: null, rev: -1, month: null, sel: null, open: new Set(), runs: {}, editing: null, busy: new Set(), boot: Date.now()};
+const calPost = (path, body) => api(path, {method: "POST", body: JSON.stringify(body || {})});
+const CAL_EXAMPLES = [
+  {name: "Morning mail", prompt: "Summarize my unread mail and list anything that needs a reply today", on: "tomorrow", at: "08:30"},
+  {name: "Project backup", prompt: "Back up the project folders and check the copy is complete", on: "", at: "20:00"},
+  {name: "CI check", prompt: "Check that the CI runs are green and tell me if any failed", repeat: "weekdays at 09:00"},
+];
+const calYMD = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const calTodayYMD = () => calYMD(new Date());
+const calMonthOf = (d = new Date()) => calYMD(d).slice(0, 7);
+async function refreshCalendar(force = false) {
   let d;
-  try { d = await api(`/api/cron?rev=${force ? -1 : CR.rev}`); } catch { return; }
-  crBadge(d.unseen);
+  try { d = await api(`/api/calendar?rev=${force ? -1 : CAL.rev}`); } catch { return; }
+  calBadge(d.unseen);
   if (d.unchanged) return;
-  CR.data = d; CR.rev = d.rev;
-  if (S.view === "cron" && !CR.editing) renderCron();
-  for (const id of CR.open) crLoadRuns(id);
+  CAL.data = d; CAL.rev = d.rev;
+  if (!CAL.month) CAL.month = calMonthOf();
+  if (!CAL.sel) CAL.sel = calTodayYMD();
+  if (S.view === "calendar" && !CAL.editing) renderCalendar();
+  for (const id of CAL.open) calLoadRuns(id);
 }
-function crBadge(n) { $("crcount").textContent = n; $("crcount").hidden = !n; }
-function cronEvent(e) {
+function calBadge(n) { $("calcount").textContent = n; $("calcount").hidden = !n; }
+function calEvent(e) {
   const d = e.data || {};
-  if (e.kind === "cron_done" && e.ts * 1000 > CR.boot - 1500 && d.status !== "cancelled") {
+  if (e.kind === "calendar_done" && e.ts * 1000 > CAL.boot - 1500 && d.status !== "cancelled") {
     const t = document.createElement("div"); t.className = "toast";
-    t.innerHTML = `<b>${esc(d.job)}: ${esc(d.status)}</b>${esc(d.error || d.answer || "")}`;
-    t.addEventListener("click", () => { t.remove(); showPage("cron"); });
+    t.innerHTML = `<b>${esc(d.task)}: ${esc(d.status)}</b>${esc(d.error || d.answer || "")}`;
+    t.addEventListener("click", () => { t.remove(); showPage("calendar"); });
     $("toasts").appendChild(t); setTimeout(() => t.remove(), 9000);
   }
-  refreshCron();
+  refreshCalendar();
 }
-const crWhen = (ts) => { if (!ts) return ""; const d = new Date(ts * 1000), diff = ts - Date.now() / 1000;
+const calWhen = (ts) => { if (!ts) return ""; const d = new Date(ts * 1000), diff = ts - Date.now() / 1000;
   const day = d.toLocaleDateString(undefined, {weekday: "short", day: "numeric", month: "short"}), hm = d.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
   return diff > 0 && diff < 3600 ? `in ${Math.max(1, Math.round(diff / 60))} min` : new Date().toDateString() === d.toDateString() ? `today ${hm}` : `${day} ${hm}`; };
-const crDur = (s) => s >= 90 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`;
-function crCard(j) {
-  const last = j.last, state = j.running ? "running" : !j.enabled ? "off" : last ? last.status : "";
-  const stat = j.running ? "running now" : !j.enabled ? "paused" : `next ${crWhen(j.next_run)}`;
-  const lastLine = last ? `last: ${last.status}${last.finished ? " " + agoOf(last.finished) : ""}${last.seconds ? ` · ${crDur(last.seconds)}` : ""}${last.error ? ` · ${last.error}` : ""}` : "never run";
-  const open = CR.open.has(j.id), bad = last && ["error", "interrupted"].includes(last.status) && !j.running;
-  return `<section class="card crc ${j.enabled ? "" : "paused"}" data-crj="${j.id}">
-    <div class="crh">${ico("clock")}<h3>${esc(j.name)}</h3>${state ? `<span class="badge ${esc(state)}">${esc(state)}</span>` : ""}${j.unseen ? `<i class="n" title="runs you have not looked at">${j.unseen}</i>` : ""}</div>
-    <div class="crwhen">${esc(j.human)}<code>${esc(j.schedule)}</code></div>
-    <div class="crstat ${bad ? "err" : ""}">${esc(stat)} · ${esc(lastLine)}${j.persona ? ` · as ${esc(j.persona)}` : ""}</div>
-    <p class="crprompt">${esc(j.prompt)}</p>
-    <div class="rvrow">
-      ${j.running ? `<button type="button" data-cract="stop">Stop</button>` : `<button type="button" data-cract="run" ${CR.busy.has(j.id) ? "disabled" : ""}>Run now</button>`}
-      <button type="button" data-cract="toggle">${j.enabled ? "Pause" : "Resume"}</button>
-      <button type="button" data-cract="edit">Edit</button>
-      <button type="button" data-cract="delete">Delete</button><span class="grow"></span>
-      <button type="button" data-cract="runs" aria-expanded="${open}">${open ? "Hide runs" : "Runs"}</button></div>
-    ${open ? `<div class="crruns">${crRuns(j.id)}</div>` : ""}</section>`;
+const calDur = (s) => s >= 90 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`;
+const calHM = (t) => { if (!t) return "all day"; const [h, m] = t.split(":").map(Number); const d = new Date(); d.setHours(h, m);
+  return d.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}); };
+
+function calChip(e) {
+  const st = e.running ? "running" : e.status;
+  return `<span class="calev ${esc(st)}" title="${esc(e.name)} — ${esc(e.human)}"><span class="tm">${e.time ? esc(calHM(e.time)) : "·"}</span>${esc(e.name)}</span>`;
 }
-function crRuns(id) {
-  const runs = CR.runs[id]; if (!runs) return '<div class="kv" style="padding:8px 0">Loading...</div>';
+function calCard(e) {
+  const last = e.last, state = e.running ? "running" : e.status;
+  const lastLine = last ? `last: ${last.status}${last.finished ? " " + agoOf(last.finished) : ""}${last.seconds ? ` · ${calDur(last.seconds)}` : ""}${last.error ? ` · ${last.error}` : ""}` : "never run";
+  const open = CAL.open.has(e.id), bad = last && ["error", "interrupted"].includes(last.status) && !e.running;
+  const stat = e.running ? "running now" : e.status === "off" ? "paused" : e.status === "scheduled" && e.due ? `due ${calWhen(e.due)}` : "";
+  return `<section class="card cec ${e.status === "off" ? "off" : ""}" data-cale="${e.id}">
+    <div class="ceph">${ico("cal")}<h3>${esc(e.name)}</h3><span class="badge ${esc(state)}">${esc(state)}</span>${e.unseen ? `<i class="n" title="runs you have not looked at">${e.unseen}</i>` : ""}</div>
+    <div class="cewhen">${esc(e.human)}</div>
+    <div class="cestat ${bad ? "err" : ""}">${esc(stat ? `${stat} · ` : "")}${esc(lastLine)}${e.persona ? ` · as ${esc(e.persona)}` : ""}</div>
+    <p class="ceprompt">${esc(e.prompt)}</p>
+    <div class="rvrow">
+      ${e.running ? `<button type="button" data-calact="stop">Stop</button>` : `<button type="button" data-calact="run" ${CAL.busy.has(e.id) ? "disabled" : ""}>Run now</button>`}
+      ${e.status === "done" ? `<button type="button" data-calact="undone">Undo done</button>` : `<button type="button" data-calact="done">Done</button>`}
+      ${e.status === "off" ? `<button type="button" data-calact="resume">Resume</button>` : e.status === "scheduled" ? `<button type="button" data-calact="pause">Pause</button>` : ""}
+      <button type="button" data-calact="edit">Edit</button>
+      <button type="button" data-calact="delete">Delete</button><span class="grow"></span>
+      <button type="button" data-calact="runs" aria-expanded="${open}">${open ? "Hide runs" : "Runs"}</button></div>
+    ${open ? `<div class="calruns">${calRuns(e.id)}</div>` : ""}</section>`;
+}
+function calRuns(id) {
+  const runs = CAL.runs[id]; if (!runs) return '<div class="kv" style="padding:8px 0">Loading...</div>';
   if (!runs.length) return '<div class="kv" style="padding:8px 0">No runs yet.</div>';
-  return runs.map((r) => `<div class="crrun ${r.seen ? "" : "unseen"}" data-crrun="${r.id}"><div class="m"><span class="badge ${esc(r.status)}">${esc(r.status)}</span>
+  return runs.map((r) => `<div class="calrun ${r.seen ? "" : "unseen"}" data-calrun="${r.id}"><div class="m"><span class="badge ${esc(r.status)}">${esc(r.status)}</span>
       <span>${esc(new Date((r.started || r.due) * 1000).toLocaleString(undefined, {weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"}))}</span>
-      ${r.seconds ? `<span>${crDur(r.seconds)}</span>` : ""}${r.trigger === "manual" ? "<span>run by hand</span>" : ""}<span class="grow"></span>
-      ${/^\d{8}-\d{6}-[0-9a-f]{4}$/.test(r.session || "") ? `<button type="button" data-cract="session" data-session="${esc(r.session)}" title="Carry on this run's session in the chat">Open in chat</button>` : ""}</div>
+      ${r.seconds ? `<span>${calDur(r.seconds)}</span>` : ""}${r.trigger === "manual" ? "<span>run by hand</span>" : ""}<span class="grow"></span>
+      ${/^\d{8}-\d{6}-[0-9a-f]{4}$/.test(r.session || "") ? `<button type="button" data-calact="session" data-session="${esc(r.session)}" title="Carry on this run's session in the chat">Open in chat</button>` : ""}</div>
       ${r.error ? `<pre class="rverr">${esc(r.error)}</pre>` : ""}${r.answer ? `<pre>${esc(r.answer)}</pre>` : ""}</div>`).join("");
 }
-async function crLoadRuns(id) {
-  try { CR.runs[id] = (await api(`/api/cron/runs?id=${id}&limit=20`)).runs; } catch { CR.runs[id] = []; }
-  if (S.view === "cron" && !CR.editing) renderCron();
+async function calLoadRuns(id) {
+  try { CAL.runs[id] = (await api(`/api/calendar/runs?id=${id}&limit=20`)).runs; } catch { CAL.runs[id] = []; }
+  if (S.view === "calendar" && !CAL.editing) renderCalendar();
 }
-function renderCron() {
-  const d = CR.data;
-  $("cracts").innerHTML = `<button type="button" class="primary" data-cract="add" aria-label="Add job">${ico("plus")}<span class="lbl">Add job</span></button>`;
-  if (!d) { $("cr").innerHTML = '<div class="empty">Loading...</div>'; return; }
-  const seen = d.unseen ? `<div class="rvrow" style="margin-bottom:10px"><button type="button" data-cract="seenall">Mark ${d.unseen} new run${d.unseen > 1 ? "s" : ""} as seen</button></div>` : "";
-  $("cr").innerHTML = `${d.running ? "" : '<p class="kv">Cron is switched off (cron.enabled in config.yaml): jobs are listed but do not run.</p>'}${seen}
-    ${d.jobs.length ? `<div class="crgrid">${d.jobs.map(crCard).join("")}</div>`
-      : `<div class="empty" style="padding:24px 8px"><b>No cron jobs yet.</b><br>A job is a request the assistant carries out on a schedule. Start from an example, or add your own:
-        <div class="crex" style="margin-top:8px">${CR_EXAMPLES.map((x) => `<button type="button" data-cract="example">${esc(x)}</button>`).join("")}</div></div>`}`;
+function calCells(monthStr) {   // the 42 days of the 6-week grid showing this month, Sunday first
+  const [y, m] = monthStr.split("-").map(Number);
+  const first = new Date(y, m - 1, 1), start = new Date(y, m - 1, 1 - first.getDay());
+  return Array.from({length: 42}, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
 }
-function crOpenDialog(j, prompt) {
-  CR.editing = j ? j.id : 0;
-  const f = $("crform");
-  $("crdlgh").textContent = j ? "Edit cron job" : "Add a cron job"; $("crok").textContent = j ? "Save" : "Add job";
-  f.name.value = j ? j.name : ""; f.prompt.value = j ? j.prompt : (prompt || ""); f.schedule.value = j ? j.schedule : ""; f.enabled.checked = j ? j.enabled : true;
+function renderCalendar() {
+  const d = CAL.data;
+  $("calacts").innerHTML = `<button type="button" class="primary" data-calact="add" aria-label="Add task">${ico("plus")}<span class="lbl">Add task</span></button>`;
+  if (!d) { $("cal").innerHTML = '<div class="empty">Loading...</div>'; return; }
+  const evs = d.events || [];
+  const byDate = {};
+  for (const e of evs) (byDate[e.date] = byDate[e.date] || []).push(e);
+  for (const k of Object.keys(byDate)) byDate[k].sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99") || a.id - b.id);
+  const today = calTodayYMD();
+  const [yy, mm] = CAL.month.split("-").map(Number);
+  const moLabel = new Date(yy, mm - 1, 1).toLocaleDateString(undefined, {month: "long", year: "numeric"});
+  const cells = calCells(CAL.month).map((dt) => {
+    const ymd = calYMD(dt), list = byDate[ymd] || [];
+    const cls = ["calcell"];
+    if (ymd.slice(0, 7) !== CAL.month) cls.push("dim");
+    if (ymd === today) cls.push("today");
+    if (ymd === CAL.sel) cls.push("sel");
+    const chips = list.slice(0, 3).map(calChip).join("");
+    const more = list.length > 3 ? `<span class="calmore">+${list.length - 3} more</span>` : "";
+    return `<button type="button" class="${cls.join(" ")}" data-cald="${ymd}" aria-label="${ymd}${list.length ? `, ${list.length} task${list.length > 1 ? "s" : ""}` : ", nothing"}">
+      <span class="dn">${dt.getDate() === 1 ? dt.toLocaleDateString(undefined, {month: "short", day: "numeric"}) : dt.getDate()}</span>${chips}${more}</button>`;
+  }).join("");
+  const selList = byDate[CAL.sel] || [];
+  const selLabel = CAL.sel === today ? "Today" : new Date(CAL.sel + "T12:00:00").toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric", year: "numeric"});
+  const upcoming = evs.filter((e) => ["scheduled", "running", "off"].includes(e.status) && e.date >= today)
+    .sort((a, b) => (a.due || 0) - (b.due || 0) || a.id - b.id).slice(0, 8);
+  const examples = evs.length ? "" : `<div class="card" style="margin-bottom:14px"><b>Nothing on the calendar yet.</b><br>
+    A task is something the assistant does on a day, in a session of its own while the dashboard is open. Start from an example, or add your own:
+    <div class="calex" style="margin-top:8px">${CAL_EXAMPLES.map((x, i) => `<button type="button" data-calact="example" data-i="${i}">${esc(x.name)}</button>`).join("")}</div></div>`;
+  $("cal").innerHTML = `${examples}<div class="calwrap">
+    <section class="card calmonth">
+      <div class="caltb">
+        <button type="button" data-calact="prev" aria-label="Previous month">&lsaquo;</button>
+        <span class="mo">${esc(moLabel)}</span>
+        <button type="button" data-calact="next" aria-label="Next month">&rsaquo;</button>
+        <button type="button" data-calact="today">Today</button>
+        <span class="grow"></span>
+        ${d.running ? "" : '<span class="kv">The calendar is switched off (calendar.enabled in config.yaml): tasks are listed but do not run.</span>'}
+        ${d.unseen ? `<button type="button" class="linkbtn" data-calact="seenall">Mark all seen</button>` : ""}
+      </div>
+      <div class="calgrid">
+        ${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((w) => `<span class="calhead">${w}</span>`).join("")}
+        ${cells}
+      </div>
+    </section>
+    <div class="calright">
+      <section class="card calday">
+        <div class="ceph"><h2>${esc(selLabel)}</h2><span class="grow"></span><button type="button" data-calact="add-day">Add task</button></div>
+        ${selList.length ? selList.map(calCard).join("") : `<div class="kv" style="padding:6px 0">Nothing on this day.</div>`}
+      </section>
+      <section class="card calup">
+        <div class="ceph"><h3>Upcoming</h3></div>
+        ${upcoming.length ? upcoming.map((e) => `<div class="caluprow"><b style="min-width:52px">${esc(e.date === today ? "Today" : e.date.slice(5))}</b>
+          <span class="kv">${esc(e.time ? calHM(e.time) : "all day")}</span><span class="grow"></span>
+          <span class="badge ${esc(e.running ? "running" : e.status)}">${esc(e.status)}</span> ${esc(e.name)}</div>`).join("")
+        : `<div class="kv" style="padding:6px 0">Nothing scheduled.</div>`}
+      </section>
+    </div>
+  </div>`;
+}
+
+function calRepeatToggle() {
+  const f = $("calform"), rep = f.repeat.value.trim();
+  f.on.disabled = !!rep; f.at.disabled = !!rep;
+  const why = rep ? "a repeating task follows its repeat" : "";
+  f.on.title = f.at.title = why;
+}
+function calOpenDialog(ev, prefill) {
+  const f = $("calform");
+  CAL.editing = ev ? ev.id : 0;
+  $("caldlgh").textContent = ev ? "Edit task" : "Add a task";
+  $("calok").textContent = ev ? "Save" : "Add task";
+  const p = prefill || {};
+  f.name.value = ev ? ev.name : (p.name || "");
+  f.prompt.value = ev ? ev.prompt : (p.prompt || "");
+  f.on.value = ev ? ev.date : (p.on || CAL.sel || calTodayYMD());
+  f.at.value = ev ? (ev.time || "") : (p.at || "");
+  f.repeat.value = ev ? (ev.recur || "") : (p.repeat || "");
+  calRepeatToggle();
   f.persona.innerHTML = `<option value="">Let Jev choose, as for any request</option>` + Object.entries(S.personas || {}).filter(([, p]) => !p.draft)
-    .map(([n]) => `<option value="${esc(n)}" ${j && j.persona === n ? "selected" : ""}>${esc(n)}</option>`).join("");
-  $("crerr").hidden = true; $("crsay").textContent = ""; $("crsay").className = "crsay"; $("crok").disabled = false;
-  if (j) crCheck();
-  $("crdlg").showModal(); f.name.focus();
+    .map(([n]) => `<option value="${esc(n)}" ${ev && ev.persona === n ? "selected" : ""}>${esc(n)}</option>`).join("");
+  $("calerr").hidden = true; $("calsay").textContent = ""; $("calsay").className = "calsay"; $("calok").disabled = false;
+  if (ev) calCheck();
+  $("caldlg").showModal(); f.name.focus();
 }
-let crTimer = null;
-function crCheck() {
-  clearTimeout(crTimer);
-  const text = $("crform").schedule.value.trim(), say = $("crsay");
-  if (!text) { say.textContent = ""; say.className = "crsay"; return; }
-  crTimer = setTimeout(async () => {
+let calTimer = null;
+function calCheck() {
+  clearTimeout(calTimer);
+  const f = $("calform"), say = $("calsay");
+  const on = f.on.value, at = f.at.value, rep = f.repeat.value.trim();
+  if (!on && !at && !rep) { say.textContent = ""; say.className = "calsay"; return; }
+  calTimer = setTimeout(async () => {
     try {
-      const c = await crPost("/api/cron/check", {schedule: text}); if ($("crform").schedule.value.trim() !== text) return;
-      say.className = "crsay"; say.textContent = `${c.human} · next ${crWhen(c.next)}`;
-    } catch (e) { if ($("crform").schedule.value.trim() === text) { say.className = "crsay err"; say.textContent = e.message; } }
+      const c = await calPost("/api/calendar/check", {on, at, repeat: rep});
+      if ($("calform").on.value !== on || $("calform").repeat.value.trim() !== rep) return;   // (typed on since)
+      say.className = "calsay";
+      say.textContent = c.repeat ? `${c.human} · next ${calWhen(c.due)}` : c.human;
+    } catch (e) { if ($("calform").on.value === on) { say.className = "calsay err"; say.textContent = e.message; } }
   }, 250);
 }
-$("crform").schedule.addEventListener("input", crCheck);
-$("crcancel").addEventListener("click", () => $("crdlg").close());
-$("crdlg").addEventListener("close", () => { CR.editing = null; renderCron(); });
-$("crform").addEventListener("submit", async (ev) => {
+$("calform").repeat.addEventListener("input", () => { calRepeatToggle(); calCheck(); });
+$("calform").on.addEventListener("input", calCheck);
+$("calform").at.addEventListener("input", calCheck);
+$("calcancel").addEventListener("click", () => $("caldlg").close());
+$("caldlg").addEventListener("close", () => { CAL.editing = null; renderCalendar(); });
+$("calform").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const f = $("crform"); $("crerr").hidden = true; $("crok").disabled = true;
-  const body = {name: f.name.value, prompt: f.prompt.value, schedule: f.schedule.value, persona: f.persona.value || null, enabled: f.enabled.checked};
+  const f = $("calform"); $("calerr").hidden = true; $("calok").disabled = true;
+  const body = {name: f.name.value, prompt: f.prompt.value, persona: f.persona.value || null};
+  if (CAL.editing) {   // (only what changed: an edit that keeps the day and time does not reschedule)
+    const old = ((CAL.data || {}).events || []).find((x) => x.id === CAL.editing) || {};
+    if (f.on.value !== old.date || f.at.value !== (old.time || "") || f.repeat.value.trim() !== (old.recur || "")) {
+      body.on = f.on.value; body.at = f.at.value; body.repeat = f.repeat.value;
+    }
+  } else {
+    body.on = f.on.value; body.at = f.at.value; body.repeat = f.repeat.value;
+  }
   try {
-    if (CR.editing) await crPost("/api/cron/update", {id: CR.editing, ...body}); else await crPost("/api/cron/add", body);
-  } catch (e) { $("crerr").textContent = e.message; $("crerr").hidden = false; $("crok").disabled = false; return; }
-  $("crok").disabled = false; $("crdlg").close();
-  await refreshCron(true);
+    if (CAL.editing) await calPost("/api/calendar/update", {id: CAL.editing, ...body}); else await calPost("/api/calendar/add", body);
+  } catch (e) { $("calerr").textContent = e.message; $("calerr").hidden = false; $("calok").disabled = false; return; }
+  $("calok").disabled = false; $("caldlg").close();
+  if (!CAL.editing && body.on) CAL.sel = body.on;
+  await refreshCalendar(true);
 });
-$("page-cron").addEventListener("click", async (ev) => {
-  const b = ev.target.closest("button[data-cract]"); if (!b) return;
-  const act = b.dataset.cract, card = b.closest("[data-crj]"), id = card ? Number(card.dataset.crj) : null;
-  const j = id ? CR.data.jobs.find((x) => x.id === id) : null;
+$("page-calendar").addEventListener("click", async (ev) => {
+  const cell = ev.target.closest("[data-cald]");
+  if (cell) {
+    CAL.sel = cell.dataset.cald;
+    if (CAL.sel.slice(0, 7) !== CAL.month) CAL.month = CAL.sel.slice(0, 7);
+    renderCalendar(); return;
+  }
+  const b = ev.target.closest("button[data-calact]"); if (!b) return;
+  const act = b.dataset.calact;
+  if (act === "prev" || act === "next" || act === "today") {
+    if (act === "today") { CAL.month = calMonthOf(); CAL.sel = calTodayYMD(); }
+    else {
+      const [y, m] = CAL.month.split("-").map(Number);
+      CAL.month = calMonthOf(new Date(y, m - 1 + (act === "next" ? 1 : -1), 1));
+    }
+    renderCalendar(); return;
+  }
+  if (act === "add") return calOpenDialog(null);
+  if (act === "add-day") return calOpenDialog(null, {on: CAL.sel});
+  if (act === "example") return calOpenDialog(null, CAL_EXAMPLES[Number(b.dataset.i)]);
+  const card = b.closest("[data-cale]"), id = card ? Number(card.dataset.cale) : null;
+  const e = id ? ((CAL.data || {}).events || []).find((x) => x.id === id) : null;
   try {
-    if (act === "add") return crOpenDialog(null);
-    if (act === "example") return crOpenDialog(null, b.textContent);
-    if (act === "edit") return crOpenDialog(j);
     if (act === "runs") {
-      if (CR.open.has(id)) CR.open.delete(id); else { CR.open.add(id); crLoadRuns(id); crPost("/api/cron/seen", {id}); }
-      renderCron(); return;
+      if (CAL.open.has(id)) CAL.open.delete(id); else { CAL.open.add(id); calLoadRuns(id); calPost("/api/calendar/seen", {id}); }
+      renderCalendar(); return;
     }
     if (act === "session") { await api(`/api/history/${encodeURIComponent(b.dataset.session)}/load`, {method: "POST"}); showChat(false); return; }
-    if (act === "run") { CR.busy.add(id); renderCron(); await crPost("/api/cron/run", {id}); }
-    else if (act === "stop") await crPost("/api/cron/stop", {id});
-    else if (act === "toggle") await crPost("/api/cron/update", {id, enabled: !j.enabled});
-    else if (act === "delete") { if (!confirm(`Delete "${j.name}" and its runs?`)) return; await crPost("/api/cron/delete", {id}); CR.open.delete(id); }
-    else if (act === "seenall") await crPost("/api/cron/seen", {});
+    if (!e) return;
+    if (act === "run") { CAL.busy.add(id); renderCalendar(); await calPost("/api/calendar/run", {id}); }
+    else if (act === "stop") await calPost("/api/calendar/stop", {id});
+    else if (act === "done") await calPost("/api/calendar/update", {id, status: "done"});
+    else if (act === "undone") await calPost("/api/calendar/update", {id, status: "scheduled"});
+    else if (act === "pause") await calPost("/api/calendar/update", {id, status: "off"});
+    else if (act === "resume") await calPost("/api/calendar/update", {id, status: "scheduled"});
+    else if (act === "edit") return calOpenDialog(e);
+    else if (act === "delete") { if (!confirm(`Delete "${e.name}" and its runs?`)) return; await calPost("/api/calendar/delete", {id}); CAL.open.delete(id); }
+    else if (act === "seenall") await calPost("/api/calendar/seen", {});
+  } catch (e2) { alert(e2.message); }
+  finally { CAL.busy.clear(); }
+  await refreshCalendar(true);
+});
+
+// ---- blueprint: workflows of assistants as a node graph (jevh/blueprint.py) ----
+const BP = {data: null, rev: -1, open: new Set(), runs: {}, editing: null, sel: null, wireFrom: null,
+            nodeStates: {}, busy: new Set(), boot: Date.now(), drag: null,
+            feed: {}, watch: new Set(), feedLoaded: new Set()};   // (Watch: what a running team's workers are doing)
+const bpPost = (path, body) => api(path, {method: "POST", body: JSON.stringify(body || {})});
+const bpPersonaLabel = (n) => n.kind === "block" ? `block: blueprint #${n.block}` : (n.persona || "Jev routes it");
+
+async function refreshBlueprint(force = false) {
+  try {
+    const d = await api(`/api/blueprint${force || BP.rev < 0 ? "" : `?rev=${BP.rev}`}`);
+    if (d.unchanged) return;
+    BP.data = d; BP.rev = d.rev;
+    if (S.view === "blueprint") renderBlueprint();
+  } catch { /* the page retries on the next event or poll */ }
+}
+function blueprintEvent(e) {
+  const d = e.data || {};
+  if (e.kind === "blueprint_activity") { bpFeedAdd(d.bp, d); return; }
+  if (e.kind === "blueprint_step" && BP.editing && d.bp === BP.editing) {   // watch the team work, node by node
+    BP.nodeStates[d.id] = d.status;
+    const el = document.querySelector(`.bpnode[data-bpn="${CSS.escape(d.id)}"] .dot`);
+    if (el) el.className = `dot ${d.status === "running" ? "running" : d.status === "ok" ? "ok" : d.status === "error" ? "error" : (d.status === "cancelled" || d.status === "skipped") ? "cancelled" : ""}`;
+    return;
+  }
+  if ((e.kind === "blueprint_done") && e.ts * 1000 > BP.boot - 1500) {
+    const t = document.createElement("div"); t.className = "toast";
+    t.textContent = `Blueprint "${d.bp}" ${d.status === "ok" ? "finished" : d.status}: ${(d.error || d.answer || "").slice(0, 140)}`;
+    $("toasts").append(t); setTimeout(() => t.remove(), 9000);
+  }
+  refreshBlueprint();
+}
+
+// -- the list of blueprints -------------------------------------------------------------------------
+function renderBlueprint() {
+  const acts = $("bpacts");
+  acts.innerHTML = BP.editing
+    ? `<button type="button" data-bpact="back">Done drawing</button>`
+    : `<button class="primary" data-bpact="new">New blueprint</button>`;
+  if (BP.editing) { renderBpEditor(); return; }
+  const d = BP.data || {blueprints: []};
+  const cards = d.blueprints.map(bpCard).join("");
+  $("bp").innerHTML = `
+    ${d.blueprints.length ? `<div class="bpcards">${cards}</div>`
+      : `<div class="empty">No blueprints yet. A blueprint is a team of assistants drawn as a graph: place each
+         worker, write the part it plays, wire the order, and run it with a request. <b>New blueprint</b> to draw one, or ask in the chat to
+         compose one ("spin up a team for X").</div>`}
+    <div class="kv" style="margin-top:12px">Runs happen when you ask: the page runs a team now, or
+      <code>paragon blueprint run &lt;id&gt; "the request"</code> from a terminal. Every run is one session in History.</div>`;
+  for (const b of d.blueprints) if (BP.open.has(b.id) && BP.runs[b.id] === undefined) bpLoadRuns(b.id);
+}
+function bpCard(b) {
+  const open = BP.open.has(b.id);
+  const last = b.last;
+  return `<section class="card bpc" data-bpc="${b.id}">
+    <div class="bph"><h3>${esc(b.name)}</h3>${b.is_block ? `<i class="blk" title="Saved as a block: other blueprints can use this team as one node">block</i>` : ""}
+      ${b.running ? `<span class="badge running">running</span>` : ""}</div>
+    <div class="bpstat">${b.nodes.length} node${b.nodes.length === 1 ? "" : "s"}, ${b.edges.length} wire${b.edges.length === 1 ? "" : "s"}
+      ${last ? ` - last run ${esc(last.status)} ${agoStr(last.finished)}` : " - never run"}</div>
+    ${b.running ? bpNowLine(b.id) : ""}
+    ${b.description ? `<p class="bpdesc">${esc(b.description)}</p>` : ""}
+    <div class="btnrow"><button type="button" data-bpact="edit" data-id="${b.id}">Draw it</button>
+      <button type="button" data-bpact="watch" data-id="${b.id}" aria-expanded="${BP.watch.has(b.id)}"
+        title="See what each worker is doing">${BP.watch.has(b.id) ? "Hide activity" : b.running ? "Watch" : "Activity"}</button>
+      <button type="button" data-bpact="run" data-id="${b.id}" ${b.running ? "disabled" : ""}>Run</button>
+      <button type="button" data-bpact="stop" data-id="${b.id}" ${b.running ? "" : "hidden"}>Stop</button>
+      <button type="button" data-bpact="block" data-id="${b.id}">${b.is_block ? "Un-block" : "Save as block"}</button>
+      <button type="button" data-bpact="delete" data-id="${b.id}">Delete</button><span class="grow"></span>
+      <button type="button" data-bpact="runs" data-id="${b.id}" aria-expanded="${open}">${open ? "Hide runs" : "Runs"}</button></div>
+    ${BP.watch.has(b.id) ? `<div class="bpwatch" data-bpfeed="${b.id}">${bpFeedHtml(b.id, null)}</div>` : ""}
+    ${open ? `<div class="bpruns">${bpRuns(b.id)}</div>` : ""}</section>`;
+}
+
+// -- Watch: what a running team's workers are doing, line by line (blueprint_activity events) ---------------------
+const BP_FEED_MAX = 400;
+async function bpFeedLoad(id) {
+  try { BP.feed[id] = (await api(`/api/blueprint/activity?id=${id}`)).items || []; } catch { BP.feed[id] = BP.feed[id] || []; }
+  BP.feedLoaded.add(id);
+  bpFeedPaint(id);
+}
+function bpFeedAdd(id, item) {
+  const f = BP.feed[id] = BP.feed[id] || [];
+  if (f.length && f[f.length - 1].run !== item.run) f.length = 0;   // (a new run: start clean, as the server does)
+  f.push(item); if (f.length > BP_FEED_MAX) f.splice(0, f.length - BP_FEED_MAX);
+  if (!BP._paint) BP._paint = new Set();
+  BP._paint.add(id);
+  if (!BP._raf) BP._raf = requestAnimationFrame(() => { BP._raf = 0; for (const x of BP._paint) bpFeedPaint(x); BP._paint.clear(); });
+}
+function bpFeedPaint(id) {   // repaint only the feed (and the "now" line), never the canvas being drawn on
+  if (S.view !== "blueprint") return;
+  for (const el of document.querySelectorAll(`[data-bpfeed="${id}"]`)) {
+    const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 40;   // (follow the newest line unless scrolled up)
+    el.innerHTML = bpFeedHtml(id, el.dataset.node || (BP.editing === id ? BP.sel : null));
+    if (stick) el.scrollTop = el.scrollHeight;
+  }
+  const now = document.querySelector(`.bpc[data-bpc="${id}"] .bpnow`);
+  if (now) now.outerHTML = bpNowLine(id);
+}
+function bpWhat(a) {   // one line of activity in words
+  if (a.kind === "code") { const op = parseOps(a.text)[0]; return [op.past + (op.detail ? `: ${op.detail}` : ""), a.text]; }
+  if (a.kind === "output") return [a.error ? "Error" : "Output", a.text];
+  if (a.kind === "question") return ["Asked: " + a.text.slice(0, 200), ""];
+  if (a.kind === "start") return ["Started", ""];
+  if (a.kind === "done") return ["Finished", a.text];
+  return [a.text.slice(0, 300), a.text.length > 300 ? a.text : ""];   // narrate, say
+}
+function bpNowLine(id) {
+  const f = BP.feed[id] || [], a = f[f.length - 1];
+  if (!a) return `<div class="bpnow kv">Working...</div>`;
+  return `<div class="bpnow kv"><b>${esc(a.title || a.persona || "Team")}</b>: ${esc(bpWhat(a)[0].slice(0, 160))}</div>`;
+}
+function bpFeedHtml(id, node) {
+  if (!BP.feedLoaded.has(id)) { bpFeedLoad(id); return '<div class="kv">Loading...</div>'; }
+  let f = BP.feed[id] || [];
+  if (node) f = f.filter((a) => a.node === node);
+  if (!f.length) return `<div class="kv">${node ? "Nothing from this worker yet." : "Nothing yet: start a run, and what each worker does shows up here as it does it."}</div>`;
+  return f.map((a) => {
+    const [head, more] = bpWhat(a);
+    const who = node ? "" : `<span class="badge">${esc(a.title || a.persona || "Team")}</span> `;
+    return `<div class="bpact k-${esc(a.kind)}${a.error ? " err" : ""}"><div class="h">${who}${esc(head)}
+      <span class="t">${new Date(a.ts * 1000).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit", second: "2-digit"})}</span></div>
+      ${more && more !== head ? `<details><summary>${a.kind === "code" ? "code" : "more"}</summary><pre>${esc(more)}</pre></details>` : ""}</div>`;
+  }).join("");
+}
+function bpRuns(id) {
+  const runs = BP.runs[id]; if (!runs) return '<div class="kv" style="padding:8px 0">Loading...</div>';
+  if (!runs.length) return '<div class="kv" style="padding:8px 0">No runs yet.</div>';
+  return runs.map((r) => `<div class="bprun"><div class="m"><span class="badge ${esc(r.status)}">${esc(r.status)}</span>
+      <span>${esc(new Date((r.started || 0) * 1000).toLocaleString(undefined, {weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"}))}</span>
+      ${r.seconds ? `<span>${bpDur(r.seconds)}</span>` : ""}<span class="grow"></span>
+      ${/^\d{8}-\d{6}-[0-9a-f]{4}$/.test(r.session || "") ? `<button type="button" data-bpact="session" data-session="${esc(r.session)}" title="Carry on this run's session in the chat">Open session</button>` : ""}</div>
+      <div class="kv" style="margin:4px 0 0">Request: ${esc(r.request || "")}</div>
+      ${(r.nodes || []).map((s) => `<div class="m" style="margin-top:4px"><span class="badge ${esc(s.status)}">${esc(s.title || s.id)}</span> ${esc((s.error || s.answer || "").slice(0, 160))}</div>`).join("")}
+      ${r.error ? `<pre class="rverr">${esc(r.error)}</pre>` : ""}${r.answer ? `<pre>${esc(r.answer)}</pre>` : ""}</div>`).join("");
+}
+const bpDur = (s) => s >= 90 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`;
+function agoStr(ts) {
+  if (!ts) return "";
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  return s >= 86400 ? `${Math.floor(s / 86400)}d ago` : s >= 3600 ? `${Math.floor(s / 3600)}h ago` : s >= 60 ? `${Math.floor(s / 60)}m ago` : "just now";
+}
+async function bpLoadRuns(id) {
+  try { BP.runs[id] = (await api(`/api/blueprint/runs?id=${id}&limit=20`)).runs; } catch { BP.runs[id] = []; }
+  if (S.view === "blueprint" && !BP.editing) renderBlueprint();
+}
+
+// -- the editor: the canvas --------------------------------------------------------------------------
+function renderBpEditor() {
+  const b = BP.data.blueprints.find((x) => x.id === BP.editing);
+  if (!b) { BP.editing = null; renderBlueprint(); return; }
+  BP.nodeStates = BP.nodeStates || {};
+  const personas = Object.entries(S.personas || {});
+  const blocks = (BP.data.blueprints || []).filter((x) => x.id !== b.id);
+  $("bp").innerHTML = `
+    <div class="bptoolbar">
+      <input type="text" id="bpname" value="${esc(b.name)}" maxlength="80" style="max-width:280px" aria-label="Blueprint name">
+      <input type="text" id="bpdesc" value="${esc(b.description || "")}" maxlength="4000" placeholder="What is this team for?" style="flex:1;min-width:200px" aria-label="Blueprint description">
+      <label class="inl" style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)">
+        <input type="checkbox" id="bpblock" ${b.is_block ? "checked" : ""}> save as block</label>
+      <span class="grow"></span>
+      <button type="button" id="bpaddagent" class="primary">+ Assistant</button>
+      <button type="button" id="bpaddblock" ${blocks.length ? "" : "disabled title='No other blueprint is saved yet to use as a block'"}>+ Block</button>
+      <button type="button" id="bpsave">Save</button>
+      <button type="button" id="bprunbtn">Run</button>
+    </div>
+    <div class="bpedit">
+      <div class="bpcanvaswrap">
+        <div class="bpcanvas" id="bpcanvas"><div class="bpsize" id="bpsize">
+          <svg class="bpwirelayer" id="bpwires"></svg>
+          ${b.nodes.map((n) => bpNodeHtml(n, b, personas, blocks)).join("")}
+        </div></div>
+        <div class="bphint" style="margin-top:6px">Drag nodes to place them. Click a node's right dot, then another
+          node, to wire the order. Click a wire to remove it. Each worker sees the request, its own description and
+          what the nodes wired into it produced.</div>
+        <div class="bpwatchhead"><b>Activity</b> <span class="kv" id="bpwatchwho">${BP.sel ? "this worker (click the canvas for the whole team)" : "the whole team (click a node for one worker)"}</span></div>
+        <div class="bpwatch tall" data-bpfeed="${b.id}">${bpFeedHtml(b.id, BP.sel)}</div>
+      </div>
+      <aside class="bpinsp" id="bpinsp">${bpInspector(b, BP.sel)}</aside>
+    </div>`;
+  bpWireCanvas();
+}
+function bpNodeHtml(n, b, personas, blocks) {
+  const st = BP.nodeStates[n.id];
+  return `<div class="bpnode ${BP.sel === n.id ? "sel" : ""} ${BP.wireFrom === n.id ? "wirefrom" : ""}" data-bpn="${esc(n.id)}"
+      style="left:${n.x}px;top:${n.y}px" title="${esc(bpPersonaLabel(n))}">
+    <span class="dot ${st && st !== "queued" ? st : ""}"></span>
+    <button type="button" class="bpport in" data-port="in" data-n="${esc(n.id)}" title="wired into this node" aria-label="input"></button>
+    <div class="t">${n.lead ? `<span class="bplead" title="Leads the nodes wired into it">leads</span> ` : ""}${esc(n.title || (n.kind === "block" ? `Block #${n.block}` : n.persona || "assistant"))}</div>
+    <div class="s">${bpTeamNote(n, b)}${n.kind === "block" ? `block: blueprint #${n.block}` : esc(n.persona || "Jev routes it")}${n.desc ? ` - ${esc(n.desc.slice(0, 60))}` : ""}</div>
+    <button type="button" class="bpport out" data-port="out" data-n="${esc(n.id)}" title="wire this node into another" aria-label="output"></button>
+  </div>`;
+}
+function bpTeamNote(n, b) {
+  // a node wired into a lead is on its team: it works when the lead gives it a brief, not on its own
+  const lead = b.edges.map((e) => e.from === n.id && b.nodes.find((x) => x.id === e.to && x.lead)).find(Boolean);
+  return lead ? `<em>in ${esc(lead.title || lead.id)}'s team</em> · ` : "";
+}
+function bpInspector(b, sel) {
+  const n = b.nodes.find((x) => x.id === sel);
+  if (!n) return `<div class="card kv">Click a node to describe its part: which assistant plays it, what it should
+    do, and where it sits in the order. Click the canvas background to deselect.</div>${bpOptionsCard(b)}`;
+  const personas = Object.entries(S.personas || {});
+  const blocks = (BP.data.blueprints || []).filter((x) => x.id !== b.id);
+  return `<div class="card" data-bpinsp="${esc(n.id)}">
+    <div class="bph"><h3>${esc(n.title || n.id)}</h3><span class="grow"></span>
+      <button type="button" data-bpact="delnode" data-id="${esc(n.id)}" title="Remove this node">Remove</button></div>
+    <label>Title <input type="text" data-nf="title" value="${esc(n.title)}" maxlength="80" placeholder="${esc(n.kind === "block" ? `Block #${n.block}` : n.persona || "assistant")}"></label>
+    ${n.kind === "agent" ? `<label>Assistant
+      <select data-nf="persona"><option value="">Let Jev choose, as for any request</option>
+      ${personas.map(([pname]) => `<option value="${esc(pname)}" ${pname === n.persona ? "selected" : ""}>${esc(pname)}</option>`).join("")}</select></label>`
+    : `<label>Block (saved blueprint)
+      <select data-nf="block">${blocks.map((x) => `<option value="${x.id}" ${x.id === n.block ? "selected" : ""}>#${x.id} ${esc(x.name)}</option>`).join("")}</select></label>`}
+    ${n.kind === "agent" ? `<label class="inl" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-nf="lead" ${n.lead ? "checked" : ""}>
+      Leads the nodes wired into it (gives them briefs and judges their work, instead of them running on their own)</label>
+      ${n.lead ? `<div class="bphint">Team: ${b.edges.filter((e) => e.to === n.id).map((e) => esc((b.nodes.find((x) => x.id === e.from) || {}).title || e.from)).join(", ") || "nobody yet - wire workers into it"}</div>` : ""}` : ""}
+    <label>Description - the part this worker plays
+      <textarea data-nf="desc" maxlength="4000" placeholder="Research the topic and write down what matters for the next worker">${esc(n.desc)}</textarea></label>
+    <div class="kv">Wired in: ${b.edges.filter((e) => e.to === n.id).map((e) => esc(e.from)).join(", ") || "nothing (it starts the team)"}<br>
+      Wired out: ${b.edges.filter((e) => e.from === n.id).map((e) => esc(e.to)).join(", ") || "nothing"}</div>
+  </div>`;
+}
+
+function bpOptionsCard(b) {
+  // how the team runs (jevh/blueprint.py options): left as "default", a choice follows config.yaml's blueprint: settings
+  const o = b.options || {};
+  const sel = (k, opts) => `<select data-bpopt="${k}">${opts.map(([v, t]) =>
+    `<option value="${esc(v)}" ${String(o[k] ?? "") === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+  const personas = Object.keys(S.personas || {});
+  const lead = (o.mode || "pipeline") === "lead";
+  return `<div class="card" id="bpopts">
+    <div class="bph"><h3>How the team runs</h3></div>
+    <label>Mode ${sel("mode", [["", "Pipeline: the order you drew (default)"], ["lead", "Lead: one assistant plans, briefs and checks the others"]])}</label>
+    <div class="bphint">${lead ? "The lead gives each worker a brief, reads what they made and decides the next round; wires are only a suggested order." :
+      "Each worker runs after the ones wired into it and sees what they produced."}</div>
+    ${lead ? `<label>Lead assistant <select data-bpopt="lead_persona"><option value="">Let Jev choose</option>
+      ${personas.map((p) => `<option value="${esc(p)}" ${o.lead_persona === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+      <label>Rounds at most ${sel("lead_rounds", [["", "default (3)"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["6", "6"]])}</label>` :
+    `<label>When a worker fails ${sel("on_fail", [["", "default (skip what depends on it)"], ["skip", "Skip only what depends on it"], ["stop", "Stop the whole team"]])}</label>
+     <label class="inl" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-bpopt="check" ${o.check === false ? "" : "checked"}>
+       Check the work against the request at the end (and redo a worker once)</label>`}
+    <label>Side by side ${sel("parallel", [["", "default (one at a time)"], ["1", "One worker at a time"], ["2", "Two at once (uses both model slots)"]])}</label>
+    <div class="bphint">Options save with the blueprint.</div>
+  </div>`;
+}
+
+// -- canvas behaviour: drag, wire, select -------------------------------------------------------------
+function bpWireCanvas() {
+  const cv = $("bpcanvas"), size = $("bpsize");
+  if (cv) {
+    cv.addEventListener("pointerdown", (ev) => {
+      const nodeEl = ev.target.closest(".bpnode");
+      const port = ev.target.closest(".bpport");
+      if (port) { bpPortClick(port.dataset.n, port.dataset.port); ev.preventDefault(); return; }
+      if (nodeEl) {
+        const nid = nodeEl.dataset.bpn;
+        BP.sel = nid;
+        size.querySelectorAll(".bpnode").forEach((x) => x.classList.toggle("sel", x.dataset.bpn === nid));
+        $("bpinsp").innerHTML = bpInspector(curBp(), nid);      // (the inspector, not the canvas: the drag keeps going)
+        bpFeedPaint(BP.editing);                                 // (the activity panel follows the selected worker)
+        if ($("bpwatchwho")) $("bpwatchwho").textContent = "this worker (click the canvas for the whole team)";
+        const n = curNode(nid); if (!n) return;
+        BP.drag = {id: nid, cx: ev.clientX - n.x, cy: ev.clientY - n.y, moved: false};
+        nodeEl.classList.add("drag");
+        cv.setPointerCapture(ev.pointerId);
+        ev.preventDefault();
+        return;
+      }
+      BP.sel = null; BP.wireFrom = null; renderBpEditor();
+    });
+    cv.addEventListener("pointermove", (ev) => {
+      if (!BP.drag) return;
+      const n = curNode(BP.drag.id); if (!n) return;
+      n.x = Math.max(0, Math.min(2000, Math.round(ev.clientX - BP.drag.cx)));
+      n.y = Math.max(0, Math.min(1400, Math.round(ev.clientY - BP.drag.cy)));
+      BP.drag.moved = true;
+      const el = size.querySelector(`[data-bpn="${CSS.escape(n.id)}"]`);
+      if (el) { el.style.left = n.x + "px"; el.style.top = n.y + "px"; }
+      bpDrawWires();
+    });
+    const endDrag = (ev) => {
+      if (!BP.drag) return;
+      const el = size.querySelector(`[data-bpn="${CSS.escape(BP.drag.id)}"]`);
+      if (el) el.classList.remove("drag");
+      BP.drag = null;
+      try { cv.releasePointerCapture(ev.pointerId); } catch { /* already gone */ }
+    };
+    cv.addEventListener("pointerup", endDrag);
+    cv.addEventListener("pointercancel", endDrag);
+  }
+  if (size) size.addEventListener("click", (ev) => {
+    const path = ev.target.closest("path[data-bpw]");
+    if (path) { bpRemoveWire(path.dataset.bpw); ev.stopPropagation(); }
+  });
+  bpDrawWires();
+}
+function curNode(id) {
+  const b = BP.data.blueprints.find((x) => x.id === BP.editing);
+  return b ? b.nodes.find((n) => n.id === id) : null;
+}
+function curBp() { return BP.data.blueprints.find((x) => x.id === BP.editing); }
+function bpPortClick(nid, port) {
+  if (port === "out") {
+    BP.wireFrom = BP.wireFrom === nid ? null : nid;
+  } else if (BP.wireFrom && BP.wireFrom !== nid) {
+    const b = curBp();
+    if (b && !b.edges.some((e) => e.from === BP.wireFrom && e.to === nid)) b.edges.push({from: BP.wireFrom, to: nid});
+    BP.wireFrom = null;
+  } else { BP.wireFrom = null; }
+  renderBpEditor();
+}
+function bpRemoveWire(key) {
+  const b = curBp(); if (!b) return;
+  const [from, to] = key.split(">");
+  b.edges = b.edges.filter((e) => !(e.from === from && e.to === to));
+  renderBpEditor();
+}
+function bpDrawWires() {
+  const size = $("bpsize"), svg = $("bpwires");
+  if (!size || !svg) return;
+  const b = curBp(); if (!b) return;
+  const pos = {};
+  for (const n of b.nodes) pos[n.id] = {x: n.x, y: n.y};
+  let out = "";
+  b.edges.forEach((e, i) => {
+    const a = pos[e.from], z = pos[e.to];
+    if (!a || !z) return;
+    const x1 = a.x + 190, y1 = a.y + 34, x2 = z.x, y2 = z.y + 34;
+    const dx = Math.max(40, Math.abs(x2 - x1) / 2);
+    out += `<path data-bpw="${esc(e.from)}>${esc(e.to)}" d="M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}"
+      fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#bparrow)" title="click to remove this wire"/>`;
+  });
+  svg.innerHTML = `<defs><marker id="bparrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>${out}`;
+}
+
+// -- editor actions -----------------------------------------------------------------------------------
+let bpCount = 0;
+function bpAddNode(kind) {
+  const b = curBp(); if (!b) return;
+  const id = `n${++bpCount}${Date.now() % 1000}`;
+  const row = b.nodes.length % 6;
+  b.nodes.push({id, kind, title: "", desc: "", persona: null, block: null, x: 60 + row * 40, y: 60 + row * 90});
+  if (kind === "block") {
+    const others = (BP.data.blueprints || []).filter((x) => x.id !== b.id);
+    if (others.length) b.nodes[b.nodes.length - 1].block = others[0].id;
+  }
+  BP.sel = id;
+  renderBpEditor();
+}
+async function bpSaveEditor() {
+  const b = curBp(); if (!b) return;
+  const name = $("bpname").value.trim(), desc = $("bpdesc").value.trim(), isBlock = $("bpblock").checked;
+  if (!name) { alert("Give the blueprint a name first."); return; }
+  for (const n of b.nodes) if (!n.title && !n.persona && n.kind === "agent") n.title = n.persona || "assistant";
+  try {
+    const r = await bpPost("/api/blueprint/save", {id: b.id, name, description: desc, is_block: isBlock, nodes: b.nodes, edges: b.edges, options: b.options || {}});
+    BP.rev = -1; BP.runs = {};
+    await refreshBlueprint(true);
+    toast(`Blueprint "${r.blueprint.name}" saved.`);
   } catch (e) { alert(e.message); }
-  finally { CR.busy.clear(); }
-  await refreshCron(true);
+}
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  $("toasts").append(t); setTimeout(() => t.remove(), 6000);
+}
+
+// -- run dialog ----------------------------------------------------------------------------------------
+function bpOpenRun(id) {
+  const b = (BP.data.blueprints || []).find((x) => x.id === id); if (!b) return;
+  $("bprunteam").innerHTML = `<b>${esc(b.name)}</b> - ${b.nodes.map((n) => esc(n.title || n.persona || (n.kind === "block" ? `block #${n.block}` : "assistant"))).join(" -> ") || "no nodes yet"}`;
+  $("bprunform").request.value = ""; $("bprunerr").hidden = true;
+  $("bprundlg").dataset.id = id;
+  $("bprundlg").showModal();
+  $("bprunform").request.focus();
+}
+
+// -- the page's clicks ---------------------------------------------------------------------------------
+document.addEventListener("click", async (ev) => {
+  const t = ev.target.closest("[data-bpact]");
+  if (t) {
+    const act = t.dataset.bpact, id = Number(t.dataset.id);
+    if (act === "new") { $("bpnewform").reset(); $("bpnewdlg").showModal(); }
+    else if (act === "edit") { BP.editing = id; BP.sel = null; BP.wireFrom = null; BP.nodeStates = {}; await refreshBlueprint(true); }
+    else if (act === "back") { BP.editing = null; BP.sel = null; BP.wireFrom = null; renderBlueprint(); }
+    else if (act === "run") bpOpenRun(id);
+    else if (act === "stop") { BP.busy.add(id); try { await bpPost("/api/blueprint/stop", {id}); } catch (e) { alert(e.message); } finally { BP.busy.clear(); } refreshBlueprint(true); }
+    else if (act === "block") {
+      const b = (BP.data.blueprints || []).find((x) => x.id === id); if (!b) return;
+      try { await bpPost("/api/blueprint/save", {id, name: b.name, description: b.description, is_block: !b.is_block, nodes: b.nodes, edges: b.edges, options: b.options || {}}); }
+      catch (e) { alert(e.message); }
+      BP.rev = -1; await refreshBlueprint(true);
+    }
+    else if (act === "delete") {
+      const b = (BP.data.blueprints || []).find((x) => x.id === id); if (!b) return;
+      if (!confirm(`Delete the blueprint "${b.name}" and its runs?`)) return;
+      try { await bpPost("/api/blueprint/delete", {id}); } catch (e) { alert(e.message); }
+      if (BP.editing === id) BP.editing = null;
+      BP.rev = -1; await refreshBlueprint(true);
+    }
+    else if (act === "runs") {
+      if (BP.open.has(id)) BP.open.delete(id); else { BP.open.add(id); bpLoadRuns(id); }
+      renderBlueprint();
+    }
+    else if (act === "watch") {
+      if (BP.watch.has(id)) BP.watch.delete(id); else { BP.watch.add(id); BP.feedLoaded.delete(id); }
+      renderBlueprint();
+    }
+    else if (act === "delnode") {
+      const b = curBp(); if (!b) return;
+      b.nodes = b.nodes.filter((n) => n.id !== t.dataset.id);
+      b.edges = b.edges.filter((e) => e.from !== t.dataset.id && e.to !== t.dataset.id);
+      BP.sel = null; renderBpEditor();
+    }
+    else if (act === "session") {
+      try { await api(`/api/history/${encodeURIComponent(t.dataset.session)}/load`, {method: "POST"}); showChat(false); }
+      catch (e) { alert(e.message); }
+    }
+    return;
+  }
+  const el = ev.target.closest("#bpaddagent, #bpaddblock, #bpsave, #bprunbtn");
+  if (el) {
+    if (el.id === "bpaddagent") bpAddNode("agent");
+    else if (el.id === "bpaddblock") bpAddNode("block");
+    else if (el.id === "bpsave") bpSaveEditor();
+    else if (el.id === "bprunbtn") bpOpenRun(BP.editing);
+  }
+});
+document.addEventListener("change", (ev) => {
+  const opt = ev.target.closest("[data-bpopt]");
+  if (opt) {
+    const b = curBp(); if (!b) return;
+    const k = opt.dataset.bpopt;
+    b.options = {...(b.options || {})};
+    if (k === "check") b.options.check = opt.checked;
+    else if (opt.value === "") delete b.options[k];
+    else b.options[k] = (k === "parallel" || k === "lead_rounds") ? Number(opt.value) : opt.value;
+    if (k === "mode") $("bpinsp").innerHTML = bpInspector(b, BP.sel);   // (lead and pipeline show different choices)
+    return;
+  }
+  const f = ev.target.closest("[data-nf]");
+  if (f) {
+    const b = curBp(); if (!b) return;
+    const n = b.nodes.find((x) => x.id === f.closest("[data-bpinsp]").dataset.bpinsp); if (!n) return;
+    const field = f.dataset.nf;
+    if (field === "lead") { if (f.checked) n.lead = true; else delete n.lead; }
+    else n[field] = field === "persona" ? (f.value || null) : field === "block" ? Number(f.value) : f.value;
+    if (field === "persona" || field === "block" || field === "lead") renderBpEditor();   // (the node's subtitle shows it)
+    return;
+  }
+});
+$("bpruncancel").addEventListener("click", () => $("bprundlg").close());
+$("bprunform").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const id = Number($("bprundlg").dataset.id), request = $("bprunform").request.value.trim();
+  const err = $("bprunerr");
+  if (!request) { err.textContent = "Write what the team should work on."; err.hidden = false; return; }
+  err.hidden = true;
+  try { await bpPost("/api/blueprint/run", {id, request}); $("bprundlg").close(); BP.nodeStates = {}; refreshBlueprint(true); }
+  catch (e) { err.textContent = e.message; err.hidden = false; }
+});
+$("bpnewcancel").addEventListener("click", () => $("bpnewdlg").close());
+$("bpnewform").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const name = $("bpnewform").name.value.trim(), description = $("bpnewform").description.value.trim();
+  if (!name) return;
+  try {
+    const r = await bpPost("/api/blueprint/save", {name, description, nodes: [{id: "n1", kind: "agent", title: "", desc: "", persona: null, x: 60, y: 60}], edges: []});
+    $("bpnewdlg").close();
+    BP.rev = -1; await refreshBlueprint(true);
+    BP.editing = r.blueprint.id; BP.sel = "n1"; renderBlueprint();
+  } catch (e) { alert(e.message); }
 });
 
 // ---- status ----
@@ -2838,6 +3723,7 @@ async function refreshStatus() {
   const mine = (st.servers || []).find((s) => s.in_use);   // the harness's own model server, when it is not LM Studio
   dot("pill-lm", mine ? mine.up : st.lmstudio?.up, mine ? `llama.cpp (${mine.name}): ${mine.up ? `${mine.model || "?"}, ${Number(mine.context || 0).toLocaleString()} context` : "down"}`
     : `LM Studio: ${st.lmstudio?.up ? (lmLoaded(st.lmstudio).join(", ") || "nothing loaded") : "down"}`);
+  if (st.jev_mode === "none") dot("pill-jev", true, "Jev: none (the task's model decides)"); else
   dot("pill-jev", st.jev_adapter?.up && st.jev_backend?.up !== false, `Jev: ${st.jev_adapter?.up ? (st.jev_backend ? `${st.jev_backend.name} ${st.jev_backend.up ? "up" : "down"}` : "up") : "down"}`);
   dot("pill-comfy", st.comfyui?.up, `ComfyUI: ${st.comfyui?.up ? "up" : "down"}`);
   // the model the harness runs on: a llama.cpp server when the config puts it there, else LM Studio's
@@ -2898,7 +3784,7 @@ function versionCard() {
     + (v.channels && v.channels.length ? `<div class="kv" style="margin-top:4px">channel <select id="updchannel" ${busy ? "disabled" : ""} title="stable only gets versions whose tests passed on GitHub; main gets every change as it lands">${v.channels.map((c) => `<option ${c === v.channel ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>` : "");
   const R = v.restart_needed;
   if (R) body += `<div class="kv" style="color:var(--warn-ink);margin-top:6px"><b>${R.undone ? "Went back" : "Updated"} to ${esc(R.to)}</b> (running ${esc(R.from || "?")}).
-    ${v.can_restart ? "Restart the harness to load it." : "Restart the dashboard (Ctrl+C, then <code>jevh dashboard</code>) to load it."}${R.deps_note ? ` ${esc(R.deps_note)}.` : ""}</div>`
+    ${v.can_restart ? "Restart the harness to load it." : "Restart the dashboard (Ctrl+C, then <code>paragon dashboard</code>) to load it."}${R.deps_note ? ` ${esc(R.deps_note)}.` : ""}</div>`
     + (v.can_restart ? `<div style="margin-top:8px"><button data-upd="restart" ${blocked ? "disabled" : ""} title="${why || "Stop the harness and start it again on the code on disk; this page reconnects by itself"}">${U.restarting ? "Restarting..." : "Restart now"}</button></div>` : "");
   if (v.error) body += warn(esc(v.error));
   else if (!v.behind) body += `<div class="kv" style="margin-top:6px"><span class="badge done">up to date</span></div>`;
@@ -2914,7 +3800,7 @@ function versionCard() {
       <label class="kv" title="Takes a few minutes. Needs the dev extra (pytest)."><input type="checkbox" id="updtest" ${U.test ? "checked" : ""} ${busy ? "disabled" : ""}> run the tests first, undo if they fail</label></div>`;
   }
   if (v.dirty.length) body += `<div class="kv" style="margin-top:6px">Your edits (${files(v.dirty)}) ${v.behind && !v.conflicts.length ? "are saved and put back on top of the update" : "are left as they are"}.</div>`;
-  if (v.snapshot) body += `<div class="kv" style="margin-top:6px">Your data is snapshotted before each update (latest: <code>${esc(v.snapshot)}</code>). To put one back, stop the harness and run <code>jevh update --restore-data &lt;name&gt;</code>.</div>`;
+  if (v.snapshot) body += `<div class="kv" style="margin-top:6px">Your data is snapshotted before each update (latest: <code>${esc(v.snapshot)}</code>). To put one back, stop the harness and run <code>paragon update --restore-data &lt;name&gt;</code>.</div>`;
   if (v.previous) body += `<div class="kv" style="margin-top:6px">Before the last update: ${c(v.previous)} <button data-upd="undo" ${blocked ? "disabled" : ""} title="${why || "Go back to it, keeping your edits"}">Undo update</button></div>`;
   if (U.msg) body += `<div class="kv" style="margin-top:6px;white-space:pre-wrap">${esc(U.msg)}</div>`;
   return `<div class="card"><h3>Harness version ${btn}</h3>${body}</div>`;
@@ -2973,7 +3859,22 @@ const ST = {data: null, draft: null, test: null, busy: false, msg: "", err: ""};
 const OTHER = "__other__";
 function settingsDraft(d) {
   return {model: d.model, fast: d.fast, modelOther: "", fastOther: "", search: d.search.provider, url: d.search.searxng_url, key: "",
-          jevMode: d.jev.mode, jevChecks: d.jev.checks};
+          jevMode: d.jev.mode, jevChecks: d.jev.checks, limits: {...(d.limits || {})}};
+}
+// Settings > Limits: the choices in each drop-down (minutes, or steps; "own" = each assistant's own max_steps)
+const LIMIT_CHOICES = {
+  team_minutes: [15, 30, 60, 90, 120, 150, 180, 240, 360, 480, 720, 1440],
+  calendar_minutes: [15, 30, 60, 90, 120, 180, 240, 360, 480],
+  code_minutes: [5, 10, 15, 30, 60, 120, 240],
+  steps: ["own", 50, 100, 200, 300, 500, 800, 1200, 2000],
+  team_steps: ["own", 50, 100, 200, 300, 500, 800, 1200, 2000]};
+const limitLabel = (key, v) => v === "own" || v == null ? "Each assistant's own" : key.endsWith("minutes")
+  ? (v >= 60 && v % 60 === 0 ? `${v / 60} hour${v === 60 ? "" : "s"}` : v >= 60 ? `${Math.floor(v / 60)} h ${v % 60} min` : `${v} minutes`) : `${v} steps`;
+function limitSelect(key, value) {
+  const cur = value == null ? "own" : value, opts = [...LIMIT_CHOICES[key]];
+  if (!opts.some((o) => String(o) === String(cur))) opts.push(cur);   // (a value set in the config files is kept as a choice)
+  opts.sort((a, b) => (a === "own" ? -1 : b === "own" ? 1 : a - b));
+  return `<select data-limit="${key}" aria-label="${key}">${opts.map((o) => `<option value="${o}" ${String(o) === String(cur) ? "selected" : ""}>${esc(limitLabel(key, o))}</option>`).join("")}</select>`;
 }
 async function refreshSettings(fresh = false) {
   try { ST.data = await api(`/api/config${fresh ? "?fresh=1" : ""}`); ST.err = ""; } catch (e) { ST.err = e.message; }
@@ -2985,9 +3886,17 @@ function modelSelect(which, value, noneLabel, d, locked) {
   const opt = (v, label) => `<option value="${esc(v)}" ${v === value ? "selected" : ""}>${esc(label)}</option>`;
   // one flat list, the provider in each name: a closed select shows only the name, and two servers can serve alike-named models
   return `<select data-set="${which}" ${locked ? "disabled" : ""}>${opt("", noneLabel)}
-    ${d.options.models.map((m) => opt(m.value, `${m.label} · ${m.group}${m.loaded ? " · loaded" : ""}`)).join("")}
+    ${d.options.models.map((m) => opt(m.value, `${m.label} · ${m.group}${m.loaded ? " · loaded" : m.starts ? " · not loaded (loads on Save)" : ""}`)).join("")}
     ${value && value !== OTHER && !known.has(value) ? opt(value, `${value} (not listed)`) : ""}
     ${opt(OTHER, "Other (type provider:model)...")}</select>`;
+}
+function engineLine(d) {   // the model servers the harness starts itself: which is loaded (only one fits on the GPUs)
+  const es = d.engines || []; if (!es.length) return "";
+  const word = {running: "loaded", starting: "loading... (a few minutes; it swaps out the other one first)", stopped: "not loaded"};
+  clearTimeout(ST.enginePoll);
+  if (es.some((e) => e.state === "starting")) ST.enginePoll = setTimeout(() => refreshSettings(true), 5000);
+  return `<div class="kv" style="margin-top:6px">${es.map((e) => `<b>${esc(e.model || e.provider)}</b>: ${word[e.state] || esc(e.state)}${
+    e.error && e.state !== "running" ? ` <span class="bad">(last start failed: ${esc(e.error)})</span>` : ""}`).join(" &middot; ")}</div>`;
 }
 function renderSettings() {
   const el = $("p-settings"), d = ST.data, dr = ST.draft;
@@ -3003,18 +3912,29 @@ function renderSettings() {
       ${dr.model === OTHER && !lock ? other("model", dr.modelOther) : ""}
       <div class="arow"><span>Quick model<small>Easy tasks go here; hard ones keep the main model.</small></span>${modelSelect("fast", dr.fast, "Off", d, lock)}</div>
       ${dr.fast === OTHER && !lock ? other("fast", dr.fastOther) : ""}
+      ${engineLine(d)}
     </div>
     <div class="card"><h3>Decisions (Jev)</h3>
       <div class="arow"><span>Jev<small>Full: the System One model (semif, on a GPU) makes every decision. Light (experimental):
         a small model that runs on the CPU (Laya) makes the decisions it is good at - routing, skills, tools, memory - and
-        hands off the rest.</small></span>
+        hands off the rest. None (experimental): no Jev at all. The task's model picks the assistant for a new chat and
+        answers the tools' clicks itself, and chooses its skill and memory from what its prompt lists.</small></span>
         <select data-set="jevMode"><option value="full" ${dr.jevMode === "full" ? "selected" : ""}>Full</option>
-        <option value="light" ${dr.jevMode === "light" ? "selected" : ""}>Light (experimental)</option></select></div>
-      ${dr.jevMode === "light" ? `<div class="arow"><span>Its other checks<small>The answer, failure, progress, code-risk and
-        learning checks light Jev hands off. The task's model keeps them on but answers each as a quick question, which
-        is slower (and costs tokens on a hosted model); off skips them, as when Jev is down.</small></span>
+        <option value="light" ${dr.jevMode === "light" ? "selected" : ""}>Light (experimental)</option>
+        <option value="none" ${dr.jevMode === "none" ? "selected" : ""}>None (experimental)</option></select></div>
+      ${dr.jevMode !== "full" ? `<div class="arow"><span>Its other checks<small>The answer, failure, progress and code-risk
+        checks ${dr.jevMode === "none" ? "Jev would make" : "light Jev hands off"}. The task's model keeps them on but answers each as a quick question, which is slower
+        (and costs tokens on a hosted model); off skips them, as when Jev is down. Learning stays on either way: the task's
+        model saves facts as it goes and says when it finishes whether the work is worth a skill.</small></span>
         <select data-set="jevChecks"><option value="worker" ${dr.jevChecks === "worker" ? "selected" : ""}>Ask the task's model</option>
         <option value="off" ${dr.jevChecks === "off" ? "selected" : ""}>Off (fastest)</option></select></div>` : ""}
+    </div>
+    <div class="card"><h3>Limits</h3>
+      <div class="arow"><span>Team time limit<small>How long a Blueprint team may run before it is stopped. A team already running keeps the limit it started with.</small></span>${limitSelect("team_minutes", dr.limits.team_minutes)}</div>
+      <div class="arow"><span>Team worker steps<small>How many steps each worker on a team gets. Each assistant's own: what its persona says (usually 300).</small></span>${limitSelect("team_steps", dr.limits.team_steps)}</div>
+      <div class="arow"><span>Assistant steps<small>How many steps an assistant gets in the chat and on Calendar tasks (/goal keeps its own longer limit).</small></span>${limitSelect("steps", dr.limits.steps)}</div>
+      <div class="arow"><span>Calendar task time limit<small>How long one Calendar task may run.</small></span>${limitSelect("calendar_minutes", dr.limits.calendar_minutes)}</div>
+      <div class="arow"><span>Code time limit<small>How long one piece of code an assistant runs may take (long jobs go to the background anyway).</small></span>${limitSelect("code_minutes", dr.limits.code_minutes)}</div>
     </div>
     <div class="card"><h3>Web search</h3>
       <div class="arow"><span>Engine<small>${esc(prov.help)}</small></span>
@@ -3031,6 +3951,12 @@ function renderSettings() {
         <output id="glass-val">${d.appearance.orb_glass}</output></span></div>
       <div class="glasspreview" id="glass-preview" aria-hidden="true"><div class="pill">Ask anything...</div></div>
       <div class="kv" id="glass-msg" role="status"></div>
+      <div class="arow"><span>Chat hotkey<small>Shows and hides the orb's chat from any app. Click the box, then press the keys.</small></span>
+        <span class="keyrow"><button type="button" class="keycap ${d.appearance.orb_hotkey ? "" : "off"}" id="hotkey-cap" data-hotkey
+          aria-label="Chat hotkey: click, then press the keys">${esc(d.appearance.orb_hotkey || "Off")}</button>
+        <button type="button" data-hotkey-act="default" title="Alt+Win+J">Default</button>
+        <button type="button" data-hotkey-act="off" ${d.appearance.orb_hotkey ? "" : "disabled"}>Turn off</button></span></div>
+      <div class="kv" id="hotkey-msg" role="status"></div>
     </div>
     <div class="setbar">
       <button class="primary" data-set-act="save" ${ST.busy ? "disabled" : ""}>Save</button>
@@ -3039,7 +3965,56 @@ function renderSettings() {
     </div>
     <div class="kv">Saved in <code>${esc(d.file)}</code>, which wins over config.yaml and config.local.yaml. It applies from your next message${anyRunning() ? " (a turn is running now: save when it is done)" : ""}.</div>`;
   glassLook(d.appearance.orb_glass);
+  hotkeyCheck();
 }
+// the chat hotkey (jevh/hotkey.py checks it; this computer's app says whether it could take it: jevh/app.py orb_hotkey)
+let hotkeyListening = false;
+const HK_MODS = {Control: "Ctrl", Alt: "Alt", Shift: "Shift", Meta: "Win"};
+function hotkeyText(ev) {   // a key press -> "Ctrl+Alt+Space" (null while only modifiers are held)
+  if (HK_MODS[ev.key]) return null;
+  const mods = [ev.ctrlKey && "Ctrl", ev.altKey && "Alt", ev.shiftKey && "Shift", ev.metaKey && "Win"].filter(Boolean);
+  let k = ev.code.startsWith("Key") ? ev.code.slice(3) : ev.code.startsWith("Digit") ? ev.code.slice(5)
+    : /^F\d+$/.test(ev.code) ? ev.code : ({Space: "Space", Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]",
+      Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\", Enter: "Enter", Tab: "Tab",
+      Insert: "Insert", Delete: "Delete", Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown",
+      ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right"})[ev.code];
+  return k ? [...mods, k].join("+") : "";
+}
+async function hotkeyCheck(wait) {   // only in the desktop app: is the hotkey registered on this computer?
+  const msg = $("hotkey-msg"), a = window.pywebview && window.pywebview.api;
+  if (!msg) return;
+  if (!a || !a.orb_hotkey) { msg.textContent = ST.data.appearance.orb_hotkey ? "Works in the desktop app on Windows." : ""; return; }
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  try {
+    const st = await a.orb_hotkey(), want = ST.data.appearance.orb_hotkey;
+    if (!want) { msg.textContent = "Off: click the orb to chat."; msg.classList.remove("bad"); }
+    else if (st.hotkey === want && st.ok) { msg.textContent = `Press ${want} anywhere to show or hide the chat.`; msg.classList.remove("bad"); }
+    else if (st.hotkey === want && st.error) { msg.textContent = `${want} can't be used here: ${st.error}. Pick other keys.`; msg.classList.add("bad"); }
+    else if (!wait || wait > 3000) msg.textContent = "Saved. The orb picks it up in a moment.";
+    else hotkeyCheck(wait * 2);
+  } catch (e) { msg.textContent = ""; }
+}
+async function saveHotkey(k) {
+  const msg = $("hotkey-msg");
+  try { const r = await api("/api/config/appearance", {method: "POST", body: JSON.stringify({orb_hotkey: k})}); ST.data.appearance = r.appearance;
+        renderSettings(); $("hotkey-msg").textContent = "Saved."; hotkeyCheck(700); }
+  catch (e) { msg.textContent = e.message; msg.classList.add("bad"); }
+}
+function hotkeyListen(on) {
+  hotkeyListening = on; const cap = $("hotkey-cap"); if (!cap) return;
+  cap.classList.toggle("listening", on);
+  cap.textContent = on ? "Press the keys..." : (ST.data.appearance.orb_hotkey || "Off");
+  if (on) { $("hotkey-msg").textContent = "Esc to keep what it was."; $("hotkey-msg").classList.remove("bad"); }
+}
+document.addEventListener("keydown", (ev) => {
+  if (!hotkeyListening) return;
+  ev.preventDefault(); ev.stopPropagation();
+  if (ev.key === "Escape" && !ev.ctrlKey && !ev.altKey && !ev.metaKey) { hotkeyListen(false); hotkeyCheck(); return; }
+  const k = hotkeyText(ev), cap = $("hotkey-cap");
+  if (k === null) { cap.textContent = [ev.ctrlKey && "Ctrl", ev.altKey && "Alt", ev.shiftKey && "Shift", ev.metaKey && "Win"].filter(Boolean).join("+") + "+..."; return; }
+  hotkeyListen(false);
+  if (k) saveHotkey(k); else { $("hotkey-msg").textContent = "That key can't be used."; $("hotkey-msg").classList.add("bad"); }
+}, true);
 function glassLook(g) {   // the preview, the way jevh/orb_chat_art.py draws the glass (tint, frost, sheen, rim)
   const el = $("glass-preview"); if (!el) return; const f = g / 100;
   el.style.setProperty("--tint", ((250 - 140 * f) / 255).toFixed(3)); el.style.setProperty("--blur", (5 + 15 * f) / 2.2 + "px");
@@ -3061,6 +4036,12 @@ function settingsChange() {   // only what differs from what is in force now
     if (dr.key) change.search.brave_api_key = dr.key.trim();
   }
   if (dr.jevMode !== d.jev.mode || dr.jevChecks !== d.jev.checks) change.jev = {mode: dr.jevMode, checks: dr.jevChecks};
+  const lim = {};
+  for (const k of Object.keys(LIMIT_CHOICES)) {
+    const now = (d.limits || {})[k] ?? null, want = dr.limits[k] ?? null;
+    if (String(now) !== String(want)) lim[k] = want;
+  }
+  if (Object.keys(lim).length) change.limits = lim;
   return change;
 }
 async function settingsPost(path, body, done) {
@@ -3070,6 +4051,8 @@ async function settingsPost(path, body, done) {
   ST.busy = false; renderSettings();
 }
 $("p-settings").addEventListener("change", (ev) => {
+  const lt = ev.target.closest("[data-limit]");
+  if (lt) { ST.draft.limits[lt.dataset.limit] = lt.value === "own" ? null : Number(lt.value); return; }
   if (ev.target.dataset && "glass" in ev.target.dataset) { saveGlass(Number(ev.target.value)); return; }
   const k = ev.target.dataset && ev.target.dataset.set; if (!k || !ST.draft) return;
   ST.draft[k] = ev.target.value; ST.test = null; ST.msg = "";
@@ -3080,6 +4063,10 @@ $("p-settings").addEventListener("input", (ev) => {   // typing keeps the draft 
   const k = ev.target.dataset && ev.target.dataset.set; if (k && ST.draft && ev.target.tagName === "INPUT") ST.draft[k] = ev.target.value;
 });
 $("p-settings").addEventListener("click", async (ev) => {
+  if (ev.target.closest("[data-hotkey]")) { hotkeyListen(!hotkeyListening); return; }
+  const hk = ev.target.closest("[data-hotkey-act]");
+  if (hk) { hotkeyListen(false); saveHotkey(hk.dataset.hotkeyAct === "off" ? "" : "Alt+Win+J"); return; }
+  if (hotkeyListening) hotkeyListen(false);
   const b = ev.target.closest("[data-set-act]"); if (!b || !ST.data) return;
   const act = b.dataset.setAct, dr = ST.draft;
   if (act === "save") {
@@ -3101,7 +4088,7 @@ $("p-settings").addEventListener("click", async (ev) => {
 
 // ---- devices: your other computers, and signing in (jevh/accounts.py, jevh/devices) ----
 // The hub is the computer running this dashboard. Other computers pair with a code and then hold a connection to it; the
-// assistant uses them through its `devices` tool. In the desktop app (jevh app) on another computer, window.pywebview.api
+// assistant uses them through its `devices` tool. In the desktop app (paragon app) on another computer, window.pywebview.api
 // is that computer's own agent: the "This computer" card pairs it, pauses it and shows what it did.
 const DV = {me: null, data: null, code: null, invite: null, app: null, err: "", msg: "", form: null, busy: false};
 const appApi = () => (window.pywebview && window.pywebview.api) || null;
@@ -3143,9 +4130,9 @@ function renderDevices() {
   const c = DV.code;
   const pairing = c ? `<div class="card"><h3>Pair a computer</h3>
       <div class="devcode">${esc(c.code)}</div>
-      <div class="kv">Works once, for ${Math.max(0, Math.round((c.expires - Date.now() / 1000) / 60))} minutes. On the other computer (with jev-harness installed, see docs/devices.md):</div>
-      <ol class="kv" style="margin:6px 0 0 18px;padding:0"><li>Open the app (<code>jevh app</code>), connect to <code>${esc(c.hubs[0])}</code>, sign in, then choose <b>Let the assistant use this computer</b> in Settings, Devices; or</li>
-      <li>in a terminal: <code>${esc(c.command)}</code> then <code>jevh device run</code>.</li></ol>
+      <div class="kv">Works once, for ${Math.max(0, Math.round((c.expires - Date.now() / 1000) / 60))} minutes. On the other computer (with Paragon installed, see docs/devices.md):</div>
+      <ol class="kv" style="margin:6px 0 0 18px;padding:0"><li>Open the app (<code>paragon app</code>), connect to <code>${esc(c.hubs[0])}</code>, sign in, then choose <b>Let the assistant use this computer</b> in Settings, Devices; or</li>
+      <li>in a terminal: <code>${esc(c.command)}</code> then <code>paragon device run</code>.</li></ol>
       <div class="setbar"><button data-dv="copycmd">Copy the command</button><button data-dv="hidecode">Done</button></div></div>` : "";
   const a = DV.app;
   const thisPc = a ? `<div class="card"><h3>This computer</h3>${a.error ? `<div class="kv bad">${esc(a.error)}</div>` : a.paired
@@ -3224,7 +4211,7 @@ function closePanel() {
 // ---- full pages: the Newsroom and Settings take the place of the chat (and its panel) until you go back ----
 // The chat is only hidden: a running turn goes on, and "Chat" (or Esc, or the page's rail button again) brings it back
 // where you left it, with the panel that was open.
-const PAGES = ["newsroom", "cron", "settings"];
+const PAGES = ["newsroom", "calendar", "blueprint", "settings"];
 const SET = {sec: "general"};
 const setShown = (sec) => S.view === "settings" && SET.sec === sec;
 function showPage(page, sec) {
@@ -3237,9 +4224,10 @@ function showPage(page, sec) {
   $("chat").inert = true;
   document.querySelectorAll(".rail [data-page]").forEach((x) => { const on = x.dataset.page === page; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); });
   if (page === "newsroom") { renderNewsroom(); refreshNewsroom(true); }
-  if (page === "cron") { renderCron(); refreshCron(true); }
+  if (page === "calendar") { renderCalendar(); refreshCalendar(true); }
+  if (page === "blueprint") { renderBlueprint(); refreshBlueprint(true); }
   if (page === "settings") setSection(sec || SET.sec);
-  const h = $({newsroom: "nrtitle", cron: "crtitle"}[page] || "settitle");
+  const h = $({newsroom: "nrtitle", calendar: "caltitle", blueprint: "bptitle"}[page] || "settitle");
   if (!$(`page-${page}`).contains(document.activeElement)) h.focus({preventScroll: true});
 }
 function showChat(restore = true) {   // restore: reopen the panel that was open when the page was opened
@@ -3367,6 +4355,7 @@ document.addEventListener("keydown", (ev) => {
 $("p-memory").addEventListener("click", async (ev) => {
   const f = ev.target.closest("button[data-forget]"), k = ev.target.closest("button[data-skill]");
   const pe = ev.target.closest("button[data-persona]"), fg = ev.target.closest("button[data-forge]");
+  const sim = ev.target.closest("button[data-sim]"), mg = ev.target.closest("button[data-merge]");
   if (pe) {
     if (pe.dataset.act === "delete" && !confirm(`Delete the created persona ${pe.dataset.persona}?`)) return;
     try { await api("/api/personas/review", {method: "POST", body: JSON.stringify({name: pe.dataset.persona, action: pe.dataset.act})}); }
@@ -3380,6 +4369,19 @@ $("p-memory").addEventListener("click", async (ev) => {
   else if (k) {
     if (k.dataset.act === "delete" && !confirm(`Delete the learned skill ${k.dataset.skill}?`)) return;
     await api("/api/skills/review", {method: "POST", body: JSON.stringify({name: k.dataset.skill, action: k.dataset.act})});
+  }
+  else if (sim) {
+    sim.disabled = true;
+    try { S.similar = await api("/api/skills/consolidate", {method: "POST", body: JSON.stringify({})}); }
+    catch (e) { alert(e.message); sim.disabled = false; }
+    if (S.similar) alert(`${S.similar.skills} learned skills looked at: ${(S.similar.groups || []).length} groups look like one job (${S.similar.calls} model calls).`);
+  } else if (mg) {
+    const names = (mg.dataset.merge || "").split("|");
+    if (!confirm(`Merge ${names.join(" + ")} into one guide? Its originals move to skills/learned/_merged (nothing is deleted: paragon skills unmerge puts them back).`)) return;
+    try {
+      const r = await api("/api/skills/merge", {method: "POST", body: JSON.stringify({members: names})});
+      alert(`Merged as ${r.name}: what the originals earned in tiers carried over to it.`);
+    } catch (e) { alert(e.message); }
   } else return;
   refreshMemory();
 });
@@ -3399,17 +4401,26 @@ $("log").addEventListener("click", async (ev) => {
   if (pick) { $("pin").value = pick.dataset.pick; $("pin").dispatchEvent(new Event("change")); return; }
   const res = ev.target.closest("button[data-resume]");
   if (res) { try { await api("/api/resume", {method: "POST", body: JSON.stringify({path: res.dataset.resume})}); } catch (e) { alert(e.message); } return; }
+  const loc = ev.target.closest("button[data-loc]");
+  if (loc) { shareLocation(loc.dataset.loc, loc); return; }
   const opt = ev.target.closest("button[data-q]");
   if (opt) { try { await api("/api/answer", {method: "POST", body: JSON.stringify({id: opt.dataset.q, answer: opt.dataset.a})}); } catch (e) { alert(e.message); } return; }
   const a = ev.target.closest("a[data-art]");
-  if (a) { ev.preventDefault(); S.artSel = a.dataset.art; openPanel("artifacts"); return; }
+  if (a) {
+    if (a.target && !(S.arts || []).some((x) => x.path === a.dataset.art || x.name === baseName(a.dataset.art))) return;   // (not listed: the link opens it)
+    ev.preventDefault(); S.artSel = a.dataset.art; openPanel("artifacts"); return;
+  }
   const fl = ev.target.closest("button[data-flagturn]");
   if (fl) { openFlag(Number(fl.dataset.flagturn)); return; }
   const m = ev.target.closest(".msg.assistant");
   if (m && ev.target.closest(".avatar, .who") && !getSelection().toString()) { S.selected = Number(m.dataset.turn); render(); }
 });
 $("p-artifacts").addEventListener("click", (ev) => {
-  const a = ev.target.closest(".art"); if (a) { S.artSel = a.dataset.path; renderArtifacts(); }
+  const a = ev.target.closest(".art");
+  if (a) {
+    S.artSel = a.dataset.path; renderArtifacts();
+    if (matchMedia("(max-width: 900px)").matches) $("preview")?.scrollIntoView({block: "start", behavior: "smooth"});   // (a phone: below the list)
+  }
 });
 const fit = () => { const i = $("input"); i.style.height = "auto"; i.style.height = `${Math.min(i.scrollHeight, 240)}px`; };
 $("input").addEventListener("input", fit);
@@ -3500,15 +4511,49 @@ $("thinking").addEventListener("change", async () => {
   catch (e) { el.value = was; alert(`Thinking level not changed: ${e.message}`); }
 });
 $("watch").addEventListener("change", () => api("/api/settings", {method: "POST", body: JSON.stringify({watch_browser: $("watch").checked})}));
+const ENH = {saving: false, want: null};   // the Enhance chip's save: one at a time, and the last tap is what stays
+$("enhance").addEventListener("change", async () => {   // the Enhance chip: saved at once (settings.yaml), every device hears
+  // live: six quick taps sent six saves at once and the chip ended on whichever reply came last (on, after six from off)
+  const el = $("enhance");
+  ENH.want = el.checked;
+  if (ENH.saving) return;   // the save in flight sends this one when it is back
+  ENH.saving = true;
+  let saved = !ENH.want;   // (the change event fires after the tick: the old state is the other one)
+  try {
+    while (true) {
+      const sent = ENH.want;
+      saved = !!(await api("/api/config/enhance", {method: "POST", body: JSON.stringify({enabled: sent})})).enabled;
+      if (ENH.want === sent) break;   // tapped again meanwhile: send that too
+    }
+  } catch (e) { alert(`Enhance not changed: ${e.message}`); }
+  finally { ENH.saving = false; el.checked = saved; }
+});
 $("pin").addEventListener("change", () => { resetChat(); api("/api/settings", {method: "POST", body: JSON.stringify({pin: $("pin").value || null})}); });
 $("stop").addEventListener("click", async () => { $("stop").disabled = true; try { await api("/api/cancel", {method: "POST"}); } finally { $("stop").disabled = false; } });
 $("reset").addEventListener("click", async () => { try { await api("/api/reset", {method: "POST"}); } catch (e) { alert(e.message); } });
 
+// The live stream. The server sends something at least every 15 s (a "ping" when nothing happens), so a stream silent
+// for longer is a dead connection the browser has not noticed (the computer slept, Wi-Fi or Tailscale changed): it is
+// dropped and made again, catching up from the last event seen. Coming back to the page checks it at once.
+const LIVE = {es: null, heard: 0, quiet: 40000};
 function connect() {
-  const es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}&since=${S.lastSeq}`);
-  es.onmessage = (m) => handle(JSON.parse(m.data));
-  es.onerror = () => { es.close(); api("/api/state").catch(() => {}); setTimeout(connect, 2000); };   // (a stale token: api() reloads)
+  if (LIVE.es) { LIVE.es.close(); LIVE.es = null; }
+  const es = LIVE.es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}&since=${S.lastSeq}`);
+  LIVE.heard = Date.now();
+  es.onopen = () => { LIVE.heard = Date.now(); };
+  es.onmessage = (m) => { LIVE.heard = Date.now(); handle(JSON.parse(m.data)); };
+  es.addEventListener("ping", (m) => {
+    LIVE.heard = Date.now();
+    try { if (JSON.parse(m.data).seq < S.lastSeq) { S.lastSeq = 0; reconnect(); } } catch {}   // (the dashboard restarted)
+  });
+  es.onerror = () => { if (LIVE.es !== es) return; es.close(); LIVE.es = null; api("/api/state").catch(() => {}); setTimeout(connect, 2000); };   // (a stale token: api() reloads)
 }
+function reconnect() { if (LIVE.es) connect(); }
+setInterval(() => { if (LIVE.es && Date.now() - LIVE.heard > LIVE.quiet) reconnect(); }, 5000);
+const liveCheck = () => { if (!document.hidden && LIVE.es && Date.now() - LIVE.heard > 20000) reconnect(); };
+document.addEventListener("visibilitychange", liveCheck);
+window.addEventListener("online", () => { if (LIVE.es) reconnect(); });
+window.addEventListener("pageshow", liveCheck);
 
 // the "Jev routes" picker follows the personas the harness has (it creates and drops some)
 async function refreshPersonas() {
@@ -3533,14 +4578,16 @@ async function refreshPersonas() {
   $("pin").value = st.pin || "";
   $("project").value = st.project || "";
   $("watch").checked = !!st.watch_browser;
+  $("enhance").checked = !!st.enhance;
   resetChat();
   connect();
   refreshStatus(); setInterval(refreshStatus, 5000);
   refreshVersion(); setInterval(() => refreshVersion(), 30 * 60 * 1000);
   paintBrowser(); browserTick();
   refreshReviews(); refreshNotebook();
-  refreshCron(); setInterval(() => { if (!document.hidden) refreshCron(); }, 15000);   // (another dashboard on this workspace, or the command line, may run jobs)
-  setInterval(() => { if (S.view === "cron" && !CR.editing && CR.data) renderCron(); }, 60000);
+  refreshCalendar(); setInterval(() => { if (!document.hidden) refreshCalendar(); }, 15000);   // (another dashboard on this workspace, or the command line, may run tasks)
+  refreshBlueprint(); setInterval(() => { if (!document.hidden) refreshBlueprint(); }, 15000);   // (or the command line, or another dashboard, may change the graphs)
+  setInterval(() => { if (S.view === "calendar" && !CAL.editing && CAL.data) renderCalendar(); }, 60000);
   refreshNewsroom(); setInterval(() => { if (!document.hidden) refreshNewsroom(); }, 20000);   // (the worker's tool writes the board from another process)
   setInterval(() => { if (S.view === "newsroom" && !NR.editing && NR.data) renderNewsroom(); }, 60000);   // ages tick on
   setInterval(() => { if (S.order.some((id) => S.turns.get(id).status === "running")) schedule(); }, 1000);

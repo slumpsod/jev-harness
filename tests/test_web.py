@@ -619,3 +619,4 @@ def test_the_note_naming_the_files_reads_back_out():
     assert split(text) == ("two pages", ["C:\\ws\\uploads\\001-a b (1).jpg", "/ws/uploads/002-form.pdf"])
     assert split("no files here") == ("no files here", [])
     assert safe_name("../../etc/passwd") == "passwd" and safe_name("") == "file" and safe_name("x.PNG") == "x.png"
+

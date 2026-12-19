@@ -63,9 +63,9 @@ def test_no_restart_during_a_turn_or_a_scheduled_job(cfg, monkeypatch):
         assert r.status_code == 409 and "turn" in r.json()["detail"]
     finally:
         hub.busy.release()
-    monkeypatch.setattr(hub.cron, "running", lambda: 1)
+    monkeypatch.setattr(hub.calendar, "running", lambda: 1)
     r = client.post("/api/restart", headers=auth(Origin=BASE))
-    assert r.status_code == 409 and "scheduled job" in r.json()["detail"]
+    assert r.status_code == 409 and "scheduled task" in r.json()["detail"]
     assert not hub.busy.locked()
 
 
@@ -94,7 +94,7 @@ def test_end_streams_ends_every_open_event_stream(cfg):
 
 
 def test_code_changed_outside_the_dashboard_needs_a_restart(cfg, repos, monkeypatch):
-    """`jevh update` in a terminal, or a git pull or merge, moves the code on disk too: the card offers Restart now."""
+    """`paragon update` in a terminal, or a git pull or merge, moves the code on disk too: the card offers Restart now."""
     user, _ = repos
     monkeypatch.setattr(update, "ROOT", user)
     client, _ = make_client(cfg)

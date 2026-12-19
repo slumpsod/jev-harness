@@ -31,7 +31,7 @@ flowchart LR
 
 | Part | Where | Job |
 |---|---|---|
-| **KINDS** | `jevh/newsroom.py` (`Kind`, `Param`, `feed_kind`) | The template for a widget: name, settings, one `fetch(params) -> items` and a default title. The worker's guide, `newsroom.kinds()`, `jevh newsroom kinds`, the dashboard's Add form and parameter checks (`clean_params`) all come from it. A new source is one entry. |
+| **KINDS** | `jevh/newsroom.py` (`Kind`, `Param`, `feed_kind`) | The template for a widget: name, settings, one `fetch(params) -> items` and a default title. The worker's guide, `newsroom.kinds()`, `paragon newsroom kinds`, the dashboard's Add form and parameter checks (`clean_params`) all come from it. A new source is one entry. |
 | **Newsroom** | same | The SQLite store (WAL: the worker's REPL process and the dashboard both write) and the logic: `add_widget` (a duplicate returns the existing one), `refresh` (fetch, insert each item once, keep the newest `keep_items`, match alerts), `due` (timer, with backoff on failure), notifications. `meta.rev` goes up on every change by either process: it is how the page knows to redraw. |
 | **Runner** | same | A daemon thread started in the dashboard's lifespan: every `tick` seconds, `refresh_due` on a few threads, then `on_alerts` / `on_change`. Without the dashboard nothing refreshes. |
 | **`newsroom` tool** | `jevh/tools/newsroom.py` | What the worker's REPL imports: `add`, `company`, `widgets`, `items`, `edit`, `remove`, `refresh`, `notify`, `kinds`. `add` takes the widget's first look so the worker can say what it found. Its guide is in `jevh/tools/__init__.py` (`TOOLS["newsroom"]`), and Jev decides per task whether it goes into the prompt, like the other tools ([08](08-tools.md)). |

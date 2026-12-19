@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign in · jev-harness</title>
+<title>Sign in · Paragon</title>
 <style>
   :root { --bg: #f4f5f8; --card: #ffffff; --text: #16181d; --muted: #646a76; --line: #dde0e6; --accent: #4b5bd6;
           --on-accent: #fff; --bad: #b3261e; color-scheme: light dark; }
@@ -63,7 +63,7 @@ if (INVITE === "1") {
 }
 if (NO_ACCOUNTS) {
   document.getElementById("lead").innerHTML = "This hub has no accounts yet. Ask for an invite link (on the hub: " +
-    "<code>jevh users invite</code>, or Settings, Devices in the dashboard there), or open the dashboard's key link.";
+    "<code>paragon users invite</code>, or Settings, Devices in the dashboard there), or open the dashboard's key link.";
 }
 document.getElementById("f").addEventListener("submit", async (ev) => {
   ev.preventDefault();

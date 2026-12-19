@@ -13,7 +13,7 @@ for (const sc of scenes) {
 }
 const frames = Math.ceil(t * FPS);
 fs.writeFileSync(__dirname + "/build/timeline.json", JSON.stringify({ total: t, fps: FPS, frames, beats }, null, 1));
-let meta = ";FFMETADATA1\ntitle=Jev Harness: how it works\n";
+let meta = ";FFMETADATA1\ntitle=Paragon: how it works\n";
 for (const [a, b, name] of chapters) meta += `[CHAPTER]\nTIMEBASE=1/1000\nSTART=${Math.round(a * 1000)}\nEND=${Math.round(b * 1000)}\ntitle=${name}\n`;
 fs.writeFileSync(__dirname + "/build/chapters.txt", meta);
 for (const [a, , name] of chapters) console.log(`${Math.floor(a / 60)}:${String(Math.floor(a % 60)).padStart(2, "0")}  ${name}`);

@@ -66,7 +66,7 @@ def test_a_handed_off_decision_is_answered_by_the_tasks_model_in_jevs_shape(cfg)
     assert r["level"].score == pytest.approx(0 * 0.2 + 1 * 0.2 + 2 * 0.6) and r.model == "worker:qwen-test"
     sent = talker.seen[0]
     assert "refund me" in sent["messages"][0]["content"] and "option billing: money" in sent["messages"][0]["content"]
-    assert sent["body_extra"] == {"max_tokens": light.MAX_TOKENS}   # a quick side question
+    assert sent["body_extra"] == {"max_tokens": light.MAX_TOKENS, "temperature": 0}   # a quick side question
     assert jev.trace[-1]["step"] == "verify" and jev.trace[-1]["model"] == "worker:qwen-test"
     jev._ask("skills", {"latest_request": "x"}, {"pick": choice("Which?", {"a": None, "b": None})})
     assert len(fake.calls) == 1                                 # a kept decision still goes to the small model
@@ -147,8 +147,8 @@ def test_the_quick_question_gets_its_budget_through_the_usage_wrapper_and_no_thi
         llm = Metered(inner, lambda **k: None, lambda: {}, "strong", "m")
         light.ask(llm, {"request": "x"}, {"claims": QS["claims"]}, light.settings({"mode": "light"}))
         seen[name] = inner.seen[0]["body_extra"]
-    assert seen["local"] == {"max_tokens": light.MAX_TOKENS, "chat_template_kwargs": {"enable_thinking": False}}
-    assert seen["hosted"] == {"max_tokens": light.MAX_TOKENS}
+    assert seen["local"] == {"max_tokens": light.MAX_TOKENS, "temperature": 0, "chat_template_kwargs": {"enable_thinking": False}}
+    assert seen["hosted"] == {"max_tokens": light.MAX_TOKENS, "temperature": 0}
 
 
 def test_light_mode_has_thresholds_of_its_own_and_full_mode_ignores_them(cfg):
@@ -192,3 +192,50 @@ def test_a_handed_off_check_whose_model_is_down_falls_back_like_jev_down(cfg, tm
     h.jev.check_llm = lambda: Down(LLMError("unreachable"))
     assert h._safe("verify", lambda: h.jev._ask("verify", {"request": "x"}, {"c": noul("?")}), "fb") == "fb"
     assert "jev_error" in events
+
+
+def test_a_pick_named_the_way_the_prompt_lists_it_is_understood():
+    """Live (Strata, the desktop tool's picks): "option 2", "option 6: tab ...", or the option's description - 38 of 44
+    answers were thrown away for it, and the tool fell back as if Jev were down."""
+    q = {"_pick": {"type": "choice", "instructions": "which control?",
+                   "criteria": {"0": "text field 'Full name' (in: Form)", "1": "button 'Submit' (in: Form)",
+                                "2": "tab 'Composer' (in: Sections)", "scroll": "scroll down to see more"}}}
+    for said, want in (("1", "1"), ("option 1", "1"), ("Option 2", "2"), ("option 2: tab 'Composer' (in: Sections)", "2"),
+                       ("2: tab 'Composer'", "2"), ("button 'Submit' (in: Form)", "1"), ("tab 'Composer'", "2"),
+                       ("option scroll", "scroll"), ("'0'", "0"), ("level 0", "0")):
+        out = light.parse('{"_pick": {"answer": %s, "p": 0.9}}' % json.dumps(said), q)
+        assert out["_pick"]["choice"] == want, said
+    with pytest.raises(SystemOneError):
+        light.parse('{"_pick": {"answer": "the blue one", "p": 0.9}}', q)
+    with pytest.raises(SystemOneError):   # (a description two options share is not a pick)
+        light.parse('{"_pick": {"answer": "button", "p": 0.9}}',
+                    {"_pick": {"type": "choice", "instructions": "?", "criteria": {"a": "button 'A'", "b": "button 'B'"}}})
+
+
+def test_none_in_one_round_of_a_split_choice_is_no_preference_not_a_failure():
+    """Live (File Explorer, the controls in rounds): "option none" for the round without the right control threw away
+    the whole request, the round that had it included. Alone, "none" is still no answer (the tool must not act on it)."""
+    ask = "Which control should the next action act on?"
+    rounds = {"_r0": {"type": "choice", "instructions": ask, "criteria": {"0": "button 'Back'", "1": "button 'Up'"}},
+              "_r1": {"type": "choice", "instructions": ask, "criteria": {"2": "button 'New'", "3": "button 'Sort'"}}}
+    out = light.parse('{"_r0": {"answer": "option none", "p": 0.9}, "_r1": {"answer": "2", "p": 0.9}}', rounds)
+    assert out["_r0"]["probabilities"] == {"0": 0.5, "1": 0.5} and out["_r1"]["choice"] == "2"
+    with pytest.raises(SystemOneError):
+        light.parse('{"_r0": {"answer": "none", "p": 0.9}}', {"_r0": rounds["_r0"]})
+
+
+def test_another_rounds_option_in_a_split_choice_is_no_preference_not_a_failure():
+    """Live (bilbo, File Explorer's held-out "make a new folder"): the model answered _r0 with "option 49", an option of
+    _r1, and the whole request was thrown away (2 of 3 runs). An option no round has is still no answer."""
+    ask = "Which control should the next action act on?"
+    rounds = {"_r0": {"type": "choice", "instructions": ask, "criteria": {"0": "button 'Back'", "1": "button 'Up'"}},
+              "_r1": {"type": "choice", "instructions": ask, "criteria": {"49": "button 'New'", "50": "button 'Sort'"}}}
+    out = light.parse('{"_r0": {"answer": "option 49", "p": 0.9}, "_r1": {"answer": "49", "p": 0.9}}', rounds)
+    assert out["_r0"]["probabilities"] == {"0": 0.5, "1": 0.5} and out["_r1"]["choice"] == "49"
+    out = light.parse('{"_r0": {"answer": "button \'New\'", "p": 0.9}, "_r1": {"answer": "option 49", "p": 0.9}}', rounds)
+    assert out["_r0"]["probabilities"] == {"0": 0.5, "1": 0.5} and out["_r1"]["choice"] == "49"
+    with pytest.raises(SystemOneError):   # in no round at all
+        light.parse('{"_r0": {"answer": "option 77", "p": 0.9}, "_r1": {"answer": "49", "p": 0.9}}', rounds)
+    other = {"_r0": rounds["_r0"], "_q": {"type": "choice", "instructions": "a different question", "criteria": {"49": "x", "7": "y"}}}
+    with pytest.raises(SystemOneError):   # (a different question's options are not this one's rounds)
+        light.parse('{"_r0": {"answer": "49", "p": 0.9}, "_q": {"answer": "7", "p": 0.9}}', other)

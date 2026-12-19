@@ -1,4 +1,4 @@
-// Builds the Jev Harness Atlas page from docs/architecture/*.md + components.js.
+// Builds Paragon Atlas page from docs/architecture/*.md + components.js.
 // usage: node build-atlas.js <docs dir> <out.html> [--local-mermaid]
 // Code links point at the commit checked out now (git rev-parse --short HEAD).
 const fs = require("fs"), path = require("path");

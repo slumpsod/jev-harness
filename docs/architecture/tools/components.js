@@ -1,4 +1,4 @@
-// The component map: every part of Jev Harness, where it runs, and what it sends to what.
+// The component map: every part of Paragon, where it runs, and what it sends to what.
 // Section ids are the doc pages (p-01-turn ...). File refs follow the docs: after a refactor, run remap.py on this file too.
 module.exports.groups = [
   { id: "ui", name: "User interfaces", note: "your side" },

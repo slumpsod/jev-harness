@@ -1,6 +1,6 @@
 """Local dashboard: chat + live view of Jev's decisions, hand-offs, swaps and artifacts.
 
-    jevh dashboard [--port 8740] [--model provider:model] [--no-browser]
+    paragon dashboard [--port 8740] [--model provider:model] [--no-browser]
 
 Security (the agent runs code, so the browser must not become a remote control):
 - binds 127.0.0.1 only, and rejects any Host header but 127.0.0.1/localhost:<port>
@@ -29,6 +29,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import deque
 from concurrent.futures import Future
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -38,15 +39,18 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from .. import context as ctxwin
-from .. import cron
+from .. import calendar
 from .. import settings as usersettings
+from .. import training
 from .. import newsroom as nr
+from .. import blueprint as bpmod
 from .. import restart as restarter
 from .. import update as updater
 from ..bus import jsonable, task_json
 from ..config import Config, load_config
 from ..interject import KINDS
 from ..interject import parse as parse_command
+from ..enhance import settings as enhance_settings
 from ..llm import thinking_level
 from ..lmstudio import gate_for
 from ..orchestrator import ELSEWHERE, Harness
@@ -55,14 +59,20 @@ from ..accounts import SESSION_DAYS, AccountError, Accounts
 from ..devices import wire
 from ..devices.hub import DeviceHub
 from ..review import list_sessions, session_record
+from ..consolidate import Consolidator
 from ..skills import load_roster
-from . import uploads
+from . import preview, uploads
 
 STATIC = Path(__file__).with_name("static")
+# (not in every Python's table, and /api/file sends what it can't name as text, which no <audio> plays)
+for _ext, _type in ((".mp3", "audio/mpeg"), (".wav", "audio/wav"), (".ogg", "audio/ogg"), (".oga", "audio/ogg"),
+                    (".opus", "audio/ogg"), (".flac", "audio/flac"), (".m4a", "audio/mp4"), (".aac", "audio/aac")):
+    mimetypes.add_type(_type, _ext)
 MAX_EVENTS = 5000
 # Events waiting to be sent on one open stream. A stream that falls this far behind (a phone asleep with the page open:
 # the connection stays up, nothing is read) stops getting more; when it is read again it ends, and the page reconnects
 # from the last event it saw, the rest coming from `events`. Unbounded, it held every event of the session in memory.
+PING_SECONDS = 15   # a quiet stream sends a "ping" this often: the page drops one silent for 40 s as dead
 SUB_QUEUE = 2000
 SESSION_COOKIE = "jevh_session"
 HERE = "here"   # a message's origin when it was written on the hub itself
@@ -87,6 +97,9 @@ def this_machine_ips() -> set[str]:
     return ips
 
 
+
+BLUEPRINT_ACTIVITY_KEEP = 400   # lines of a running team's activity kept for a page that opens mid-run
+
 class _Stream(asyncio.Queue):
     """One open event stream's queue (at most SUB_QUEUE events)."""
     behind = False   # an event was dropped because the stream fell too far behind: it ends when next read
@@ -106,7 +119,7 @@ class Hub:
         # sign-in and the user's other computers (jevh/accounts.py, jevh/devices/hub.py); every harness the Hub makes uses them
         self.accounts = Accounts(cfg.workspace / "accounts.db")
         self.devices = DeviceHub(self.accounts, jev_url=lambda: self.harness.cfg.jev.get("url", "http://127.0.0.1:33001"),
-                                 env=self._device_env, publish=self.publish)
+                                 env=self._device_env, publish=self.publish, jev_here=self._no_jev)
         self.devices.here = platform.node()
         self.harness = self._factory(self.publish)
         self._adopt(self.harness)
@@ -136,26 +149,74 @@ class Hub:
         self.newsroom_runner = nr.Runner(
             self.newsroom, on_alerts=lambda notes: self.publish("newsroom_alert", {"notes": notes}),
             on_change=lambda: (self.publish("newsroom", {"rev": self.newsroom.rev()}), self.newsroom_summaries.wake()))
-        # cron jobs (jevh/cron.py): the page lists them; the runner starts each on its schedule, in a harness of its own
-        self.cron_cfg = cron.settings(cfg.raw)
-        self.cron = cron.CronJobs(cfg.workspace / "cron.db", self.cron_cfg)
-        self.cron_runner = cron.Runner(
-            self.cron, self._run_cron_job, ready=lambda: not self.busy.locked(),   # (not while a turn of the user's runs)
-            on_change=lambda: self.publish("cron", {"rev": self.cron.rev()}),
-            on_done=lambda job, run: self.publish("cron_done", {"job": job["name"], "id": job["id"], "status": run["status"],
-                                                               "error": run.get("error") or "", "answer": (run.get("answer") or "")[:200]}))
+        # calendar tasks (jevh/calendar.py): the page lists them; the runner starts each when its day comes, in a
+        # harness of its own. The old Cron page's jobs (workspace/cron.db) come over once, as repeating tasks.
+        self.calendar_cfg = calendar.settings(cfg.raw)
+        self.calendar = calendar.Calendar(cfg.workspace / "calendar.db", self.calendar_cfg,
+                                          cron_db=cfg.workspace / "cron.db")
+        self.calendar_runner = calendar.Runner(
+            self.calendar, self._run_calendar_event, ready=lambda: not self.busy.locked(),   # (not while a turn of the user's runs)
+            on_change=lambda: self.publish("calendar", {"rev": self.calendar.rev()}),
+            on_done=lambda ev, run: self.publish("calendar_done", {"task": ev["name"], "id": ev["id"], "status": run["status"],
+                                                                   "error": run.get("error") or "", "answer": (run.get("answer") or "")[:200]}))
+        # blueprints (jevh/blueprint.py): workflows of assistants drawn as a node graph; the page runs them on demand
+        self.blueprint_cfg = bpmod.settings(cfg.raw)
+        self.blueprints = bpmod.Blueprints(cfg.workspace / "blueprint.db", self.blueprint_cfg)
+        self.blueprint_activity: dict[int, deque] = {}   # bp id -> what its running team's workers did lately (Watch)
+        self.blueprint_runner = bpmod.Runner(
+            self.blueprints, self._run_blueprint,
+            on_change=lambda: self.publish("blueprint", {"rev": self.blueprints.rev()}),
+            on_done=lambda bp_, run: self.publish("blueprint_done", {"bp": bp_["name"], "id": bp_["id"], "status": run["status"],
+                                                                    "error": run.get("error") or "", "answer": (run.get("answer") or "")[:200]}))
 
-    def _run_cron_job(self, job: dict, cancel: threading.Event, on_session) -> dict:
-        """Do one cron job on a harness of its own: a new session that is no part of the chat (History lists it)."""
+    def reload_limits(self) -> None:
+        """Settings > Limits was saved: the next team and calendar task use the new time limits (the dicts are shared
+        with the stores and runners, so they are changed in place)."""
+        self.blueprint_cfg.clear()
+        self.blueprint_cfg.update(bpmod.settings(self.cfg.raw))
+        self.calendar_cfg.clear()
+        self.calendar_cfg.update(calendar.settings(self.cfg.raw))
+        if hasattr(self.calendar_runner, "timeout"):
+            self.calendar_runner.timeout = float(self.calendar_cfg["timeout_minutes"]) * 60
+
+    def _run_blueprint(self, bp: dict, request: str, cancel: threading.Event) -> dict:
+        """Do one blueprint on a harness of its own: the whole team works in one fresh session (History lists it)."""
+        def make(on_event):
+            h = self._factory(on_event)
+            h.devices = self.devices
+            h.step_limit = self.blueprint_cfg.get("max_steps") or None   # (Settings > Limits: a team worker's steps)
+            return h
+        def on_step(step):
+            self.publish("blueprint_step", {"bp": bp["id"], **{k: step.get(k) for k in ("id", "title", "status")}})
+        feed = self.blueprint_activity[bp["id"]] = deque(maxlen=BLUEPRINT_ACTIVITY_KEEP)   # (a new run starts clean)
+
+        started = round(time.time(), 3)                    # (marks this run's lines: the page starts clean on a new run)
+
+        def on_activity(item):
+            item = {**item, "run": started}
+            feed.append(item)
+            self.publish("blueprint_activity", {"bp": bp["id"], **item})
+        return bpmod.run_blueprint(bp, request, self.blueprints.get, make, cancel,
+                                   float(self.blueprint_cfg["timeout_minutes"]) * 60, on_step=on_step,
+                                   cfg=self.blueprint_cfg, on_activity=on_activity)
+
+    def _run_calendar_event(self, ev: dict, cancel: threading.Event, on_session) -> dict:
+        """Do one calendar task on a harness of its own: a new session that is no part of the chat (History lists it)."""
         def make(on_event):
             h = self._factory(on_event)
             h.devices = self.devices
             return h
-        return cron.run_job(job, make, cancel, float(self.cron_cfg["timeout_minutes"]) * 60, on_session)
+        return calendar.run_event(ev, make, cancel, float(self.calendar_cfg["timeout_minutes"]) * 60, on_session)
 
     def _adopt(self, harness) -> None:
         harness.browser_dock = True   # a watched browser shows in the Browser panel, not a window
         harness.devices = self.devices
+        harness.live_picture = lambda: self.dock.frame()   # "how's it going?" answered with the page it is on (jevh/show_work.py)
+
+    def _no_jev(self) -> bool:
+        """jev.mode: none for the current harness: a device's tool questions go to the task's model, not to jev.url."""
+        from .. import light as lightmod
+        return lightmod.no_jev(getattr(getattr(self.harness, "jev", None), "light", None) or {})
 
     def _device_env(self) -> dict:
         """What a device's browser and desktop tools need to know of this hub's settings (never a key: a device's Jev
@@ -289,9 +350,10 @@ class Hub:
         try:
             self.close_browser()   # the session is over: so is the browser it kept open between turns
             mode, project, watch = self.harness.tier_mode, self.harness.project, self.harness.watch_browser
-            self.harness = self._factory(self.publish)
+            old, self.harness = self.harness, self._factory(self.publish)
             self.harness.tier_mode, self.harness.project, self.harness.watch_browser = mode, project, watch
             self._adopt(self.harness)
+            old.close()   # (the new session is in: or the MCP servers each /reset started would stay running)
             self.turns.clear()
             self.publish("reset", {"session": self.harness.session})
         finally:
@@ -308,14 +370,17 @@ class Hub:
             rec = session_record(self.harness.cfg.workspace, self.harness.memory, self.harness.failures, session)
             self.close_browser()   # the session we leave is over for now: so is the browser it kept open
             mode, project, watch = self.harness.tier_mode, self.harness.project, self.harness.watch_browser
-            self.harness = self._factory(self.publish, session=session)
+            old, self.harness = self.harness, self._factory(self.publish, session=session)
             self.harness.tier_mode, self.harness.project, self.harness.watch_browser = mode, project, watch
             self._adopt(self.harness)
+            old.close()   # (the new session is in: or every session loaded would leave its harness's MCP running)
             self.turns.clear()
             self.publish("reset", {"session": session, "loaded": True})
             for t in rec["turns"]:   # (published one by one: an event carries the id of the newest turn)
+                arts = [a for task in rec["tasks"] if task["turn"] == t["n"] and task["task"] == 1
+                        for a in task.get("artifacts") or [] if Path(a).is_file()]
                 turn = {"id": t["n"], "message": t["user"], "status": "done", "started": t["ts"], "persona": t["persona"],
-                        "answer": t["assistant"], "artifacts": [], "tasks": [], "restored": True}
+                        "answer": t["assistant"], "artifacts": arts, "tasks": [], "restored": True}
                 self.turns.append(turn)
                 self.publish("turn_done", {"turn": dict(turn)})
             if self.turns:
@@ -512,19 +577,24 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
             hub.newsroom_runner.start()
             if hub.newsroom_cfg["summary"]:
                 hub.newsroom_summaries.start()
-        if hub.cron_cfg["enabled"]:
-            hub.cron_runner.start()
+        if hub.calendar_cfg["enabled"]:
+            hub.calendar_runner.start()
+        hub.blueprint_runner.start()
+        nightly = training.Nightly(hub.harness.cfg)   # judging what the small model decided (training.judge.auto)
+        nightly.start()
         yield
+        nightly.stop.set()
         hub.newsroom_runner.stop()
         hub.newsroom_summaries.stop()
-        hub.cron_runner.stop()
+        hub.calendar_runner.stop()
+        hub.blueprint_runner.stop()
         try:   # the dashboard is going away: so is the browser the session kept open
             from ..tools.browser import close_kept
             await asyncio.to_thread(close_kept, Path(hub.harness.session_dir))
         except Exception:  # noqa: BLE001
             pass
 
-    app = FastAPI(title="jev-harness dashboard", docs_url=None, redoc_url=None, openapi_url=None,
+    app = FastAPI(title="Paragon dashboard", docs_url=None, redoc_url=None, openapi_url=None,
                   lifespan=lifespan)
     app.state.hub, app.state.token, app.state.access_key = hub, token, access_key
 
@@ -565,7 +635,8 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         request.state.remote, request.state.user = remote, user
         # (holds this launch's access key: on another device before any account exists, the only way in)
         request.state.keyed = remote and (is_access_key(key_sent) or is_access_key(request.cookies.get("jevh_key")))
-        if remote and path not in OPEN_PATHS:
+        # (a preview link carries its own capability: a media player or a sandboxed frame may send no cookie)
+        if remote and path not in OPEN_PATHS and not (request.method == "GET" and preview.view_path_ok(token, path)):
             if accounts.has_users():   # accounts exist: signing in is the only way in from another device
                 if user is None:
                     if path.startswith("/api/"):
@@ -734,7 +805,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
                                      "--allow-host <this machine>.<tailnet>.ts.net:<port> first (see the README).")
         code, expires = accounts.pair_code(request.state.user or "local")
         return {"code": code, "expires": expires, "hubs": hub_urls,
-                "command": f"jevh device pair {hub_urls[0]} {code}"}
+                "command": f"paragon device pair {hub_urls[0]} {code}"}
 
     @app.post("/api/devices/rename")
     async def devices_rename(request: Request) -> dict:
@@ -788,7 +859,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
                 "skills": len(h.roster), "turns": hub.turns, "last_seq": hub.seq, "project": h.project,
                 "watch_browser": h.watch_browser, "questions": h.pending_questions(), "queued": h.queued(),
                 "thresholds": h.cfg.thresholds, "problems": h.problems(), "appearance": usersettings.appearance(h.cfg),
-                "thinking": thinking_level(h.cfg.raw)}
+                "thinking": thinking_level(h.cfg.raw), "enhance": bool(enhance_settings(h.cfg.raw)["enabled"])}
 
     @app.post("/api/upload")
     async def upload(request: Request, name: str = "") -> dict:
@@ -812,6 +883,20 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
             return uploads.resolve(Path(hub.harness.session_dir), body.get("files"))
         except uploads.UploadError as e:
             raise HTTPException(e.status, str(e)) from None
+
+    @app.get("/api/orb")
+    def orb_state() -> dict:
+        """What the desktop app's orb chat needs (jevh/web/static/orb.html -> jevh/orb_chat.py), small: the session (turn
+        ids start again in a new one), the newest turns, the first open question, and what was said to the running task
+        (interjections and their side answers), so a message sent from the orb is followed to its own answer."""
+        h = hub.harness
+        turns = [{k: t.get(k) for k in ("id", "message", "status", "answer", "persona", "seconds")} for t in hub.turns[-8:]]
+        said = [{"seq": e["seq"], "kind": e["kind"], **{k: e["data"].get(k) for k in ("outcome", "text", "answer", "persona")}}
+                for e in hub.since(0)[-200:] if e["kind"] in ("interject", "aside")][-10:]
+        questions = h.pending_questions()
+        return {"session": h.session, "busy": hub.busy.locked(), "seq": hub.seq, "turns": turns,
+                "questions": questions, "question": questions[0] if questions else None, "said": said,
+                "appearance": usersettings.appearance(h.cfg)}
 
     @app.post("/api/chat")
     async def chat(request: Request) -> dict:
@@ -1150,90 +1235,165 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         hub.newsroom.clear_notes()
         return {"ok": True}
 
-    # -- Cron jobs: tasks done on a schedule (jevh/cron.py) -----------------------------------------------------------
-    def cron_call(fn, *a, **kw):
+    # -- Calendar: tasks done on a day (jevh/calendar.py) -----------------------------------------------------------
+    def calendar_call(fn, *a, **kw):
         try:
             return fn(*a, **kw)
-        except cron.CronError as e:
+        except calendar.CalendarError as e:
             raise HTTPException(400, str(e)) from None
 
-    def cron_persona(body: dict) -> str | None:
+    def calendar_persona(body: dict) -> str | None:
         pin = body.get("persona") or None
         if pin and pin not in hub.harness.personas:
             raise HTTPException(400, f"no assistant called '{pin}'")
         return pin
 
-    @app.get("/api/cron")
-    def cron_board(rev: int = -1) -> dict:
-        """The jobs. With `rev` equal to the current one, only says nothing changed (a page polls with it)."""
-        if rev == hub.cron.rev():
-            return {"rev": rev, "unchanged": True, "unseen": hub.cron.unseen()}
-        return {"rev": hub.cron.rev(), "jobs": hub.cron.jobs(), "unseen": hub.cron.unseen(), "running": hub.cron_cfg["enabled"],
-                "min_minutes": hub.cron_cfg["min_minutes"], "grace_minutes": hub.cron_cfg["grace_minutes"], "now": time.time()}
+    @app.get("/api/calendar")
+    def calendar_board(rev: int = -1) -> dict:
+        """The tasks. With `rev` equal to the current one, only says nothing changed (a page polls with it)."""
+        if rev == hub.calendar.rev():
+            return {"rev": rev, "unchanged": True, "unseen": hub.calendar.unseen()}
+        return {"rev": hub.calendar.rev(), "events": hub.calendar.events(), "unseen": hub.calendar.unseen(),
+                "running": hub.calendar_cfg["enabled"], "grace_minutes": hub.calendar_cfg["grace_minutes"],
+                "now": time.time()}
 
-    @app.post("/api/cron/check")
-    async def cron_check(request: Request) -> dict:
-        """What a schedule means and when it next runs (the form shows it as the schedule is typed)."""
+    @app.post("/api/calendar/check")
+    async def calendar_check(request: Request) -> dict:
+        """What a day, time and repeat mean and when the task is next due (the form shows it as they are typed)."""
         body = await request.json()
-        text = cron_call(cron.check, str(body.get("schedule") or ""), int(hub.cron_cfg["min_minutes"]))
-        return {"schedule": text, "human": cron.describe(text), "next": cron.CronExpr(text).next_after(time.time())}
+        return calendar_call(calendar.next_due, body.get("on"), body.get("at"), body.get("repeat"),
+                             int(hub.calendar_cfg["min_minutes"]))
 
-    @app.post("/api/cron/add")
-    async def cron_add(request: Request) -> dict:
+    @app.post("/api/calendar/add")
+    async def calendar_add(request: Request) -> dict:
         body = await request.json()
-        j = cron_call(hub.cron.add, body.get("name"), body.get("prompt"), body.get("schedule"), persona=cron_persona(body),
-                      enabled=body.get("enabled", True))
-        hub.publish("cron", {"rev": hub.cron.rev()})
-        return {"job": j}
+        e = calendar_call(hub.calendar.add, body.get("name"), body.get("prompt"), body.get("on", ""), body.get("at", ""),
+                          body.get("repeat", ""), persona=calendar_persona(body))
+        hub.publish("calendar", {"rev": hub.calendar.rev()})
+        return {"event": e}
 
-    @app.post("/api/cron/update")
-    async def cron_update(request: Request) -> dict:
+    @app.post("/api/calendar/update")
+    async def calendar_update(request: Request) -> dict:
         body = await request.json()
-        change = {k: body[k] for k in ("name", "prompt", "schedule", "enabled") if k in body}
+        change = {k: body[k] for k in ("name", "prompt", "on", "at", "repeat", "status") if k in body}
         if "persona" in body:
-            change["persona"] = cron_persona(body)
-        j = cron_call(hub.cron.update, num(body, "id"), **change)
-        hub.publish("cron", {"rev": hub.cron.rev()})
-        return {"job": j}
+            change["persona"] = calendar_persona(body)
+        e = calendar_call(hub.calendar.update, num(body, "id"), **change)
+        hub.publish("calendar", {"rev": hub.calendar.rev()})
+        return {"event": e}
 
-    @app.post("/api/cron/delete")
-    async def cron_delete(request: Request) -> dict:
+    @app.post("/api/calendar/delete")
+    async def calendar_delete(request: Request) -> dict:
         body = await request.json()
-        jid = num(body, "id")
-        hub.cron_runner.stop_run(jid)
-        if not hub.cron.delete(jid):
-            raise HTTPException(404, "no such job")
-        hub.publish("cron", {"rev": hub.cron.rev()})
+        eid = num(body, "id")
+        hub.calendar_runner.stop_run(eid)
+        if not hub.calendar.delete(eid):
+            raise HTTPException(404, "no such task")
+        hub.publish("calendar", {"rev": hub.calendar.rev()})
         return {"ok": True}
 
-    @app.post("/api/cron/run")
-    async def cron_run(request: Request) -> dict:
-        """Run a job now (its schedule is left alone). It runs in the background; the page sees it start and end."""
+    @app.post("/api/calendar/run")
+    async def calendar_run(request: Request) -> dict:
+        """Run a task now (a repeating one keeps its repeats; a one-off off the schedule does not run twice).
+        It runs in the background; the page sees it start and end."""
         body = await request.json()
-        return {"run": cron_call(hub.cron_runner.run_now, num(body, "id"))}
+        return {"run": calendar_call(hub.calendar_runner.run_now, num(body, "id"))}
 
-    @app.post("/api/cron/stop")
-    async def cron_stop(request: Request) -> dict:
+    @app.post("/api/calendar/stop")
+    async def calendar_stop(request: Request) -> dict:
         body = await request.json()
-        return {"stopped": hub.cron_runner.stop_run(num(body, "id"))}
+        return {"stopped": hub.calendar_runner.stop_run(num(body, "id"))}
 
-    @app.get("/api/cron/runs")
-    def cron_runs(id: int, limit: int = 20) -> dict:
-        cron_call(hub.cron.need, id)
-        return {"runs": hub.cron.runs(id, max(1, min(limit, 100)))}
+    @app.get("/api/calendar/runs")
+    def calendar_runs(id: int, limit: int = 20) -> dict:
+        calendar_call(hub.calendar.need, id)
+        return {"runs": hub.calendar.runs(id, max(1, min(limit, 100)))}
 
-    @app.post("/api/cron/seen")
-    async def cron_seen(request: Request) -> dict:
+    @app.post("/api/calendar/seen")
+    async def calendar_seen(request: Request) -> dict:
         body = await request.json() if await request.body() else {}
-        hub.cron.mark_seen(num(body, "id") if body.get("id") else None)
-        hub.publish("cron", {"rev": hub.cron.rev()})
+        hub.calendar.mark_seen(num(body, "id") if body.get("id") else None)
+        hub.publish("calendar", {"rev": hub.calendar.rev()})
         return {"ok": True}
+
+    # -- Blueprints: workflows of assistants drawn as a node graph (jevh/blueprint.py) ---------------------
+    def blueprint_call(fn, *a, **kw):
+        try:
+            return fn(*a, **kw)
+        except bpmod.BlueprintError as e:
+            raise HTTPException(400, str(e)) from None
+
+    @app.get("/api/blueprint")
+    def blueprint_board(rev: int = -1) -> dict:
+        """The blueprints. With `rev` equal to the current one, only says nothing changed (a page polls with it)."""
+        if rev == hub.blueprints.rev():
+            return {"unchanged": True}
+        return {"rev": hub.blueprints.rev(), "blueprints": hub.blueprints.blueprints(),
+                "running": hub.blueprint_runner.running()}
+
+    @app.get("/api/blueprint/one")
+    def blueprint_one(id: int) -> dict:
+        return {"blueprint": blueprint_call(hub.blueprints.need, id), "runs": hub.blueprints.runs(id, 10)}
+
+    @app.post("/api/blueprint/save")
+    async def blueprint_save(request: Request) -> dict:
+        """Make or change a blueprint: name, description, nodes (assistants and blocks), edges, is_block."""
+        body = await request.json()
+        b = blueprint_call(hub.blueprints.save, body.get("name"), body.get("nodes") or [], body.get("edges") or [],
+                           description=body.get("description") or "", is_block=bool(body.get("is_block")),
+                           bid=num(body, "id") if body.get("id") else None,
+                           options=body.get("options") if isinstance(body.get("options"), dict) else None)
+        hub.publish("blueprint", {"rev": hub.blueprints.rev()})
+        return {"blueprint": b}
+
+    @app.post("/api/blueprint/delete")
+    async def blueprint_delete(request: Request) -> dict:
+        body = await request.json()
+        bid = num(body, "id")
+        hub.blueprint_runner.stop_run(bid)
+        if not blueprint_call(hub.blueprints.delete, bid):
+            raise HTTPException(404, "no such blueprint")
+        hub.publish("blueprint", {"rev": hub.blueprints.rev()})
+        return {"ok": True}
+
+    @app.post("/api/blueprint/run")
+    async def blueprint_run(request: Request) -> dict:
+        """Run a blueprint with a request. It runs in the background; the page sees each node start and end."""
+        body = await request.json()
+        request_text = str(body.get("request") or "").strip()
+        if not request_text:
+            raise HTTPException(400, "the team needs something to work on: write the request")
+        return {"run": blueprint_call(hub.blueprint_runner.run_now, num(body, "id"), request_text[:2000])}
+
+    @app.post("/api/blueprint/stop")
+    async def blueprint_stop(request: Request) -> dict:
+        body = await request.json()
+        return {"stopped": hub.blueprint_runner.stop_run(num(body, "id"))}
+
+    @app.get("/api/blueprint/activity")
+    def blueprint_activity(id: int) -> dict:
+        """What the blueprint's team did lately, latest last: the run going now, or the last run since the dashboard
+        started (the page's Watch panel fills from this, then from `blueprint_activity` events)."""
+        blueprint_call(hub.blueprints.need, id)
+        return {"items": list(hub.blueprint_activity.get(id, ())), "running": any(r["status"] == "running" for r in hub.blueprints.active(id))}
+
+    @app.get("/api/blueprint/runs")
+    def blueprint_runs(id: int, limit: int = 20) -> dict:
+        blueprint_call(hub.blueprints.need, id)
+        return {"runs": hub.blueprints.runs(id, max(1, min(limit, 100)))}
 
     # -- Settings page: the model, the quick model and the web search engine (jevh/settings.py) ---------------------------
     def settings_payload(fresh: bool = False) -> dict:
         return {**usersettings.view(hub.cfg), "options": usersettings.model_options(hub.cfg, fresh=fresh),
                 "providers": usersettings.providers_view(), "model_override": hub.model_override,
-                "busy": hub.busy.locked()}
+                "busy": hub.busy.locked(), "engines": engine_statuses()}
+
+    def engine_statuses() -> list:
+        from ..engine import statuses
+        try:
+            return statuses(hub.cfg.providers)
+        except Exception:  # noqa: BLE001 - a bad engine block must not break the page
+            return []
 
     @app.get("/api/config")
     def config_get(fresh: bool = False) -> dict:
@@ -1257,6 +1417,9 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
             except usersettings.SettingsError as e:
                 raise HTTPException(400, str(e)) from None
             hub.harness.reload_settings()
+            hub.reload_limits()
+            if "model" in body:   # a model the harness starts itself: swap now (in the background), not on the next message
+                await asyncio.to_thread(usersettings.start_chosen, hub.cfg)
         finally:
             hub.busy.release()
         return await asyncio.to_thread(settings_payload, True)
@@ -1268,6 +1431,8 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         try:
             await asyncio.to_thread(usersettings.reset, hub.cfg)
             hub.harness.reload_settings()
+            hub.reload_limits()
+            await asyncio.to_thread(usersettings.start_chosen, hub.cfg)
         finally:
             hub.busy.release()
         return await asyncio.to_thread(settings_payload, True)
@@ -1297,6 +1462,23 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         hub.harness.reload_thinking()
         hub.publish("thinking", {"level": level})
         return {"level": level}
+
+    @app.post("/api/config/enhance")
+    async def config_enhance(request: Request) -> dict:
+        """The chat bar's Enhance chip (jevh/enhance.py): saved at once, even while a turn runs - it changes no model
+        and starts nothing, so the turn already running keeps the request it has and the next message is what it
+        applies to. Every open page hears of it (an `enhance` event), settings.yaml keeps it for the next session."""
+        body = await request.json()
+        if not isinstance(body, dict) or "enabled" not in body:
+            raise HTTPException(400, "enabled: true or false")
+        try:
+            enabled = await asyncio.to_thread(usersettings.save_enhance, hub.cfg, body["enabled"])
+        except usersettings.SettingsError as e:
+            raise HTTPException(400, str(e)) from None
+        # what is saved now, not what this call saved: two pages tapping at once resume in any order, and the last
+        # event every page hears must be the state that stayed
+        hub.publish("enhance", {"enabled": usersettings.enhance_enabled(hub.cfg)})
+        return {"enabled": enabled}
 
     @app.post("/api/config/test-search")
     async def config_test_search(request: Request) -> dict:
@@ -1474,6 +1656,56 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         h.roster = load_roster(h.cfg.skills_dirs, h.lesson_dirs)
         return {"ok": True}
 
+    @app.post("/api/skills/consolidate")
+    async def consolidate_skills(request: Request) -> dict:
+        """The Memory tab's "Find similar skills": the consolidator's dry run (jevh/consolidate.py) over skills/learned.
+        One model call per candidate group, so this takes minutes - run off the event loop, refused while a turn runs."""
+        h = hub.harness
+        if hub.busy.locked():
+            raise HTTPException(409, "a turn is running; try again when it is done")
+        body = await request.json()
+        c = Consolidator(h.cfg, tiers=h.tiers)   # (its own model: models.strong at temperature 0, as the CLI)
+        out = await asyncio.to_thread(c.sweep, all_skills=bool(body.get("all")), limit=int(body.get("limit") or 0))
+        return {"groups": out["groups"], "skills": out["skills"], "calls": out["calls"],
+                "min_cos": out["min_cos"]}
+
+    @app.post("/api/skills/merge")
+    async def merge_skills(request: Request) -> dict:
+        """Merge one group the dry run listed: one SKILL.md written, its originals moved to skills/learned/_merged/
+        (nothing deleted: the manifest there is what /api/skills/unmerge reads to put them back). The group's
+        coverage check runs first: a merge that would lose a command or a path is refused, not written."""
+        h = hub.harness
+        if hub.busy.locked():
+            raise HTTPException(409, "a turn is running; try again when it is done")
+        body = await request.json()
+        members = [str(x) for x in body.get("members") or []]
+        if len(members) < 2:
+            raise HTTPException(400, "a merge needs the two or more skills it joins")
+        c = Consolidator(h.cfg, tiers=h.tiers)   # (its own model: models.strong at temperature 0, as the CLI)
+        skills = c.considered(all_skills=bool(body.get("all")))
+        if gone := [m for m in members if m not in skills]:
+            raise HTTPException(404, f"not learned skills of this folder: {', '.join(gone)}")
+        merged = await asyncio.to_thread(c.merge, skills, members, str(body.get("why") or ""))   # (model calls: off the loop)
+        if not merged["ok"]:
+            raise HTTPException(409, "the merge would lose concrete steps: "
+                                 + "; ".join(f"{m['skill']}: {m['kind']}" for m in merged["missing"][:6]))
+        r = c.apply(skills, merged)
+        h.roster = load_roster(h.cfg.skills_dirs, h.lesson_dirs)
+        if not r["ok"]:
+            raise HTTPException(409, r["why"])
+        return r
+
+    @app.post("/api/skills/unmerge")
+    async def unmerge_skills(request: Request) -> dict:
+        """Put a merge back: the originals return to skills/learned/, the merged skill goes into the archive."""
+        body = await request.json()
+        h = hub.harness
+        r = Consolidator(h.cfg, tiers=h.tiers).unmerge(str(body.get("name", "")))
+        h.roster = load_roster(h.cfg.skills_dirs, h.lesson_dirs)
+        if not r["ok"]:
+            raise HTTPException(404, r["why"])
+        return r
+
     @app.post("/api/memory/forget")
     async def forget(request: Request) -> dict:
         body = await request.json()
@@ -1492,6 +1724,8 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
     @app.get("/api/events")
     async def events(request: Request, since: int = 0):
         q = hub.subscribe()
+        if since > hub.seq:   # the page counted events of an earlier run of the dashboard: start it from the top
+            since = 0
         backlog = hub.since(since)
 
         async def stream():
@@ -1503,9 +1737,11 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
                     if q.behind:
                         break   # it fell SUB_QUEUE events behind: the page reconnects with `last` and catches up
                     try:
-                        e = await asyncio.wait_for(q.get(), timeout=15)
+                        e = await asyncio.wait_for(q.get(), timeout=PING_SECONDS)
                     except asyncio.TimeoutError:
-                        yield ": keep-alive\n\n"
+                        # a real event, not a comment: the page sees it, and a connection that went quiet longer
+                        # (a sleep, Wi-Fi or Tailscale changing) is one it drops and makes again
+                        yield f"event: ping\ndata: {json.dumps({'seq': hub.seq})}\n\n"
                         continue
                     if e["seq"] > last:
                         last = e["seq"]
@@ -1554,7 +1790,10 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         # /v1/systemone showed as down), and the openjev adapter's /health checks every backend (~10 s with some off)
         out["jev_adapter"] = probe(h.cfg.jev.get("url", "http://127.0.0.1:33001").rstrip("/") + "/", 2.0, any_answer=True)
         lite = h.jev.light if getattr(h.jev, "light", {}).get("mode") == "light" else None
-        if lite:   # light Jev (jevh/light.py): the small model's bridge is what answers
+        if getattr(h.jev, "light", {}).get("mode") == "none":   # no Jev: nothing to be up (the adapter row stays, for info)
+            out["jev_backend"] = {"name": f"none (the task's model decides, checks: {h.jev.light['checks']})", "up": True}
+            out["jev_mode"] = "none"
+        elif lite:   # light Jev (jevh/light.py): the small model's bridge is what answers
             health = ((h.cfg.jev.get("light") or {}).get("health") or "http://127.0.0.1:33004/health")
             out["jev_backend"] = {"name": f"{lite['backend']} (light, checks: {lite['checks']})", **probe(health, 2.0)}
         elif h.cfg.jev.get("backend_health"):
@@ -1576,7 +1815,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
 
     def restart_state() -> dict:
         """Whether the code on disk is not what this server runs: after an update here (hub.updated), or one made outside
-        it (`jevh update`, a git pull or merge); and whether it can start itself again (/api/restart)."""
+        it (`paragon update`, a git pull or merge); and whether it can start itself again (/api/restart)."""
         need = hub.updated
         disk = ((version_cache["data"] or {}).get("current") or {}).get("sha")
         if need is None and running and disk and disk != running:
@@ -1634,8 +1873,10 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         if not hub.busy.acquire(blocking=False):
             raise HTTPException(409, "wait for the running turn to finish")
         try:
-            if hub.cron.running():
-                raise HTTPException(409, "a scheduled job is running: wait for it to finish")
+            if hub.calendar.running():
+                raise HTTPException(409, "a scheduled task is running: wait for it to finish")
+            if hub.blueprint_runner.running():
+                raise HTTPException(409, "a blueprint team is running: wait for it to finish")
             cmd = getattr(app.state, "restart_cmd", None)
             restarter.schedule(port, hub.cfg.workspace / "restart.log", cmd() if callable(cmd) else cmd)
         except HTTPException:
@@ -1651,11 +1892,14 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
     @app.get("/api/artifacts")
     def artifacts() -> list[dict]:
         d = hub.harness.artifacts
-        if not d.exists():
-            return []
-        files = sorted((p for p in d.iterdir() if p.is_file()), key=lambda p: p.stat().st_mtime, reverse=True)
+        # (what an update showed while the task ran is a snapshot, kept apart from the store: jevh/show_work.py)
+        drafts = [p for p in (Path(hub.harness.session_dir) / "updates").glob("*/*") if p.is_file()]
+        files = sorted([*(p for p in d.iterdir() if p.is_file() and not p.name.startswith(".")), *drafts] if d.exists() else drafts,
+                       key=lambda p: p.stat().st_mtime, reverse=True)
+        sessions = hub.harness.cfg.workspace / "sessions"
         return [{"path": str(p), "name": p.name, "bytes": p.stat().st_size, "mtime": p.stat().st_mtime,
-                 "type": mimetypes.guess_type(p.name)[0] or "application/octet-stream"} for p in files]
+                 "type": mimetypes.guess_type(p.name)[0] or "application/octet-stream", "draft": p.parent != d,
+                 **preview.describe(token, sessions, p)} for p in files]
 
     @app.get("/api/file")
     def file(path: str):
@@ -1665,11 +1909,41 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         p = Path(path).resolve()
         if not p.is_file() or not p.is_relative_to(root):
             raise HTTPException(404, "not found")
-        mt = mimetypes.guess_type(p.name)[0] or "text/plain"
+        mt = preview.media_type(p)
         headers = {"X-Content-Type-Options": "nosniff"}
         if mt in ("text/html", "image/svg+xml"):
             # opaque origin: a generated page can run its own scripts but never touch the dashboard
             headers["Content-Security-Policy"] = "sandbox allow-scripts allow-forms"
+        return FileResponse(p, media_type=mt, headers=headers)
+
+    @app.get("/view/{cap}/{session}/{rel:path}")
+    def view(request: Request, cap: str, session: str, rel: str, n: int = 0, w: int = 1100):
+        """A session's file for the Artifacts panel (jevh/web/preview.py): as it is, or `?as=` pages | page | listing | download."""
+        sessions = (hub.harness.cfg.workspace / "sessions").resolve()
+        root = (sessions / session).resolve()
+        p = (root / rel).resolve()
+        if (not preview.capability_ok(token, session, cap) or root.parent != sessions or not p.is_file()
+                or not p.is_relative_to(root) or preview.private(p, root)):
+            raise HTTPException(404, "not found")
+        # no address for a generated page to pass on; and its own files may be read by it (ES modules, fetch of its data)
+        headers = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "private, max-age=300"}
+        if request.headers.get("origin") == "null":
+            headers["Access-Control-Allow-Origin"] = "null"
+        want = request.query_params.get("as", "")
+        try:
+            if want == "pages":
+                return {"pages": preview.pages(p), "shown": preview.MAX_PAGES}
+            if want == "page":
+                return Response(preview.page_png(p, n, w), media_type="image/png", headers=headers)
+            if want == "listing":
+                return preview.listing(p)
+        except Exception as e:  # noqa: BLE001 - PyMuPDF missing, or a file it can't read: the page offers the download
+            raise HTTPException(415, f"can't preview this file: {type(e).__name__}") from None
+        if want == "download":
+            return FileResponse(p, media_type="application/octet-stream", filename=p.name, headers=headers)
+        mt = preview.media_type(p)
+        if mt.split(";")[0] in ("text/html", "image/svg+xml"):
+            headers["Content-Security-Policy"] = "sandbox allow-scripts allow-forms"   # (as /api/file: never the dashboard's origin)
         return FileResponse(p, media_type=mt, headers=headers)
 
     return app

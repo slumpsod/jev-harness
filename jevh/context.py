@@ -5,9 +5,9 @@ though the model itself supports 262144). The harness used to assume one number 
 written by hand for that Qwen. Now, before each step of a task, it asks LM Studio what the model it is using was
 loaded with, and condenses older steps (worker._compact) once the prompt is `compact_at` of that window:
 
-    jevh context            what the harness knows about each model's window and when it will condense
-    jevh context --json     the same for a script
-    jevh context --model lmstudio:qwen3.8-27b@q6_k     one model
+    paragon context            what the harness knows about each model's window and when it will condense
+    paragon context --json     the same for a script
+    paragon context --model lmstudio:qwen3.8-27b@q6_k     one model
 
 Where a model's window comes from, first match wins:
 
@@ -108,7 +108,7 @@ def budget(window: Window, reply: int | None, fallback: int, s: dict[str, Any]) 
 
 
 def configure(cfg) -> dict[str, Any]:
-    """Apply `context.detect` to every LM Studio gate (Harness and `jevh context` both call it). -> the settings."""
+    """Apply `context.detect` to every LM Studio gate (Harness and `paragon context` both call it). -> the settings."""
     from .lmstudio import gate_for
     s = settings(cfg.raw)
     DETECT["on"] = bool(s["detect"])
@@ -148,7 +148,7 @@ def server_props(base_url: str, timeout: float = 2.0, fresh: bool = False) -> di
     return info
 
 
-# -- jevh context -------------------------------------------------------------------------------------------------
+# -- paragon context -------------------------------------------------------------------------------------------------
 
 def models_in_use(cfg, only: str | None = None) -> list[dict[str, Any]]:
     """The distinct model blocks the config puts to work, each with who uses it:
@@ -251,7 +251,7 @@ def render(r: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="jevh context", description="What the harness knows about each model's context window.")
+    ap = argparse.ArgumentParser(prog="paragon context", description="What the harness knows about each model's context window.")
     ap.add_argument("--config")
     ap.add_argument("--model", help="one model, provider:model, e.g. lmstudio:qwen3.8-27b@q6_k")
     ap.add_argument("--json", action="store_true", help="print JSON")

@@ -1,0 +1,198 @@
+# 26. Blueprints: workflows of assistants, drawn as a node graph
+
+The dashboard's **Blueprint** page is a canvas: place assistants as nodes, describe the part each one plays, wire them into an
+order, and run the team with a request. A saved team can itself be used as one node of another blueprint — a **block** — so a
+workflow can nest. This page is what happens between the drawing and the answer. Source: [jevh/blueprint.py](../../jevh/blueprint.py).
+Function names are given instead of line numbers: search for them.
+
+```mermaid
+flowchart LR
+  PAGE["Blueprint page<br/>index.html: renderBlueprint, renderBpEditor"] -->|"POST /api/blueprint/save, run, stop, delete"| API["web/server.py<br/>blueprint_* routes"]
+  CLI["paragon blueprint<br/>blueprint.main"] --> STORE
+  WORKER["a worker in the chat<br/>tools/blueprint.py: create, update, ..."] -->|"JEVH_BLUEPRINT_DB: the workspace's store"| STORE
+  API --> STORE[("workspace/blueprint.db<br/>blueprints, runs, meta")]
+  API -->|"run_now: queue"| RUN["Runner (one blueprint at a time)"]
+  RUN -->|"Hub._run_blueprint"| RB["blueprint.run_blueprint"]
+  RB -->|"Hub._factory(on_event): one new session for the team"| H["Harness.turn per node, in order"]
+  RB -->|"blueprint_step event per node"| PAGE
+  RUN -->|"finish_run: status, answer, session, node log"| STORE
+  RUN -->|"publish blueprint, blueprint_done"| PAGE
+  PAGE -->|"Open session: /api/history/session/load"| HIST["History: the team's session"]
+```
+
+## The graph
+
+A blueprint is nodes and wires. A node is an **agent** (an assistant, pinned by name or left to Jev to route as for any request,
+with a title and a description — the part it plays) or a **block** (another saved blueprint, used as one node). A wire `a -> b`
+means *b works after a, and sees what a produced*. `order` is the topological sequence a run follows: every node after the nodes
+wired into it; a graph that loops back on itself is refused there, with the nodes that are stuck named. Every save also goes
+through `Blueprints.save`, which checks the node ids, the wires between nodes that exist, the blocks that are saved, and — via
+`_check_no_cycle` — that a blueprint cannot end up inside itself even through blocks.
+
+## What is stored
+
+`workspace/blueprint.db` (SQLite, WAL, shared by every process on the workspace):
+
+| Table | Holds |
+|---|---|
+| `blueprints` | name, description, the graph as JSON (`nodes`, `edges`), `is_block` (may be used as a node of another blueprint), created, updated |
+| `runs` | per run: the request, started and finished, `status`, the `session` the team worked in, the final answer (cut at `answer_cap`), an error, seconds, and the node log as JSON: per node its id, title, `status`, answer, error, seconds — and for a block node, its sub-run's log |
+| `meta` | `rev` (goes up on every change, by any process: a page holding the last one knows nothing changed) |
+
+A run is `queued`, then `running`, then `ok`, `error`, `cancelled` (Stop), or `interrupted`. Every process doing runs beats them
+(`Runner._heart` every 30 s, the command line's `run` too); `Blueprints.reap` ends as `interrupted` any queued or running run
+not beaten for three minutes: its dashboard was restarted or crashed. Stop also cancels a run still waiting in the queue.
+
+## Running a team
+
+`run_blueprint` is one team at work in **one session of its own** (History lists it; the page's *Open session* carries on in the
+chat). For each node, in `order`: the worker gets a turn (`_node_prompt`) whose prompt says the request, its own description, and
+what the nodes wired into it produced (each cut at `context_cap`). The node's persona is pinned for that turn
+(`Harness.turn(force=...)`), so the team really is the assistants you placed. Nobody is there to answer a worker's questions:
+`Harness.answer` answers as cron does ("use your best judgment"). A node that fails skips only what is downstream of it
+(`on_fail: skip`, the default): the other branches go on, the skipped nodes are logged `skipped`, and the run's status is
+`error`, naming the node and what was skipped after it (with `on_fail: stop` the first failure ends the team). Stop
+cancels every node left. A **block** node runs
+the blueprint it points at recursively, in the team's session (`depth < 4`), and hands its answer on like any other node. The
+whole team is measured against `blueprint.timeout_minutes` from its own start; Stop cancels every node left, and they are
+logged as cancelled. `Runner` runs one blueprint at a time on a thread of its own (local models serve one team well, not
+several); queued runs wait their turn, and `stop_run` ends the running one.
+
+## Working as a team, and the check
+
+Two things were added after a research pass on how multi-agent systems succeed and fail (2026-12-18; sources below).
+
+**The team's folder and notes.** Every run has one folder, `<session>/team/`, and every worker is told to put what it
+makes there, to read `team/TEAM.md` first (the decisions the workers before it made: style, names, paths, assumptions)
+and to add its own before it finishes (`_team_rules`). A worker that cannot do its part as described does what it can and
+starts its answer with `BLOCKED:` and what it assumed; its step is marked `blocked`, and the workers after it and the
+check see it. Workers that make hidden decisions apart, each reasonable, that do not fit together are one of the commonest
+ways a team fails (Cognition, "Don't build multi-agents"; the MAST taxonomy's inter-agent misalignment, ~32% of failures).
+
+**Done means.** With `blueprint.accept` on (off by default; a blueprint's own `accept` option overrides it), each worker's prompt says up front what the check will look at (every requirement in the request, its part, that the files exist) and asks it to check its own part against what it made before it finishes (`ACCEPTANCE`). Measured 2026-12-18 (arms `check` vs `accept`, 4 cases x 2): both 8/8, the check asked for no redo in either, and `accept` took a median 38 s against 27 s (+2 model calls), so it is off until a case shows a gain (the bench cases already pass without it).
+
+**The check.** With `blueprint.check` on (the default), when every worker is done a checker turn reads the request, each
+worker's part, the last answers and the team's folder, and answers `VERDICT: PASS` or `VERDICT: FIX <worker>` with what is
+wrong (`_check_prompt`, `_verdict`). A FIX redoes that worker, told what the check found and what it answered before, and
+every worker after it, then checks again, at most `blueprint.check_retries` times (1). A check still failing after that
+does not hide the work: the run ends `ok` and its answer ends `[Check] not met (<worker>, after 1 redo): ...`. The check
+is one step in the run's log (`__check__`); only the top blueprint is checked, not each block. Why a check rather than a
+lead that runs everything: a verifier is the cheapest well-measured gain (MAST: +15.6% from an objective verification
+step on ProgramDev; a centralized lead also contained error amplification to 4.4x against 17.2x for independent agents,
+Google/MIT 2512.08296), while a full orchestrator costs ~3-4x the turns, which on one local GPU is wall-clock time.
+
+**What the research says a team is for** (and what the `blueprint-teams` skill now tells the worker): teams pay off when
+the parts are different jobs or can be done apart; on tightly coupled, sequential work (most coding) one assistant often
+does better than several at the same budget (2512.08296: -70% on sequential planning, a single agent best on SWE-bench
+Verified). Keep teams to 2-4 workers, and write each part as a brief: objective, exact output, boundaries.
+
+## Run options (per blueprint)
+
+Each blueprint keeps its own options (`blueprints.options`, JSON; the editor's **How the team runs** card when no node is
+selected; `blueprint.create(..., options=...)` from the chat). A key left out follows config.yaml `blueprint:`.
+
+| Option | Values | What it does |
+|---|---|---|
+| `mode` | `pipeline` (default), `lead` | the drawn order, or a lead (below) |
+| `on_fail` | `skip` (default), `stop` | a failed worker skips only what depends on it, or ends the team |
+| `parallel` | 1 (default), 2 | ready nodes side by side, in waves; the second lane is a harness and session of its own (`sessions` in the result) working in the first session's `team/` folder. Blocks run one node at a time |
+| `check` | true (default), false | the check after the drawn order (not in lead mode, where the lead judges) |
+| `lead_persona`, `lead_rounds` | an assistant; 1-6 (3) | who leads; how many rounds of work it may give out |
+
+**Lead nodes** (`teams`, `_Run.lead_node`). Any assistant node can be marked **leads the nodes wired into it** (the
+inspector's checkbox; `{"title": "Director", "team": ["Art", "Code"]}` from the chat). The nodes wired into it are its
+team: they do not run on their own in the drawn order but wait until the lead gives them a brief. When the lead's turn
+comes it runs the lead loop below over its team, as its own assistant, with its own part, a brief from a lead above it
+if it has one, and what the nodes wired into its team produced; its done answer goes on to the nodes after it. Team
+members keep their own inputs (a node wired into a member is run before the lead, as usual, and the member sees its
+answer). A lead may be on another lead's team. A check that faults a team member redoes its lead. Refused at save: a lead
+with nothing wired into it, a node wired into two leads, a block as a lead, and lead nodes in a blueprint in lead mode
+(that already has one lead over everyone).
+
+**Lead mode** (`_Run.lead`). The blueprint's nodes are the lead's team; the wires are shown to it only as a suggested
+order. Each round the lead (a turn of the team's session, `_lead_prompt`) sees the request, its team with their parts,
+what was done so far and the team folder, and answers with JSON: `{"assign": [{"worker", "brief"}]}` (at most 4, done
+side by side when `parallel` is 2, so only independent work goes in one round) or `{"done": true, "answer"}`. Each worker
+gets its part plus the lead's brief. An answer with no JSON is asked for once more; an unknown worker is named back to the
+lead; on its last round it is told to say done. The lead's done answer is the run's answer.
+
+What it costs: a lead turn before and after every round, so a two-worker job is at least four turns, against two for the
+pipeline (three with the check). Measured in `evals/bench/blueprint.py --stage arms` (single assistant, the old pipeline,
+check, parallel, lead on the same cases).
+
+## Composing from the chat
+
+The assistant composes blueprints too, with the `blueprint` worker tool ([jevh/tools/blueprint.py](../../jevh/tools/blueprint.py);
+the `blueprint-teams` skill, [skills/blueprint-teams/SKILL.md](../../skills/blueprint-teams/SKILL.md), teaches it when). Ask in the
+chat — "create a tower defense game called God Tower, hand-painted style, campaign about non-believers trying to take down the
+holy tower" — and the worker casts the team from `personas()` (the assistants and what each is for), writes the part each plays
+into its description (carrying your words in: the worker only sees the request, its own description, and what the nodes wired
+into it produced), wires the order, and saves with `create()`. Composing happens **only by request**: a worker never creates
+a team on its own initiative — if a project looks like it would benefit from one, the worker suggests a team and waits for the
+user's go-ahead (the rule stands until further notice; it is in the skill and the tool's guide too). It can also `show`,
+`update`, `list`, `runs` and `delete` what is saved — "ask the worker to edit the blueprint" is `blueprint.update`. The harness points every worker REPL at the workspace's
+store (`blueprint.worker_env`: `JEVH_BLUEPRINT_DB`), so what a worker saves is what the page shows (its `rev` poll picks it up)
+and what you save is what the worker sees. Running stays the user's: the page's Run button or the command line below — a
+composed team is a draft until you submit it, and you can edit any node on the page first.
+
+## The page
+
+The rail's blueprint icon opens the page. **New blueprint** opens a dialog (name, what the team is for) and goes straight into
+the editor. The editor is a canvas: **+ Assistant** and **+ Block** place nodes, drag to place them, click a node to select it —
+the inspector on the right sets its title, assistant, block and description — and click a node's right dot, then another node,
+to wire the order (click a wire to remove it). **Save** keeps the graph; **Run** asks for the request and starts the team. The
+list of blueprints shows each one's nodes and wires, whether it is a block, its last run, and its runs: each run's status, the
+answer, and *Open session*. **Save as block** / **Un-block** toggles whether other blueprints may use it as a node; a blueprint
+in use as a block cannot be deleted until those wires are removed. While a team works, each node's dot shows its state live
+(`blueprint_step` events), and a toast says when the team is done.
+
+## The command line
+
+```
+paragon blueprint                                # the blueprints (list is the default)
+paragon blueprint show 3                         # a blueprint's nodes and wires
+paragon blueprint run 3 "ship the landing page"  # run it here, in this terminal
+paragon blueprint runs 3                         # a blueprint's last runs
+paragon blueprint block 3 [--off]                # mark it as / no longer a reusable block
+paragon blueprint rm 3                           # remove it
+```
+
+## Settings (config.yaml `blueprint:`)
+
+| Key | Default | What it does |
+|---|---|---|
+| `timeout_minutes` | 60 | a run stopped after this long |
+| `keep_runs` | 30 | runs kept per blueprint |
+| `max_blueprints` | 60 | blueprints kept |
+| `max_nodes` | 30 | nodes in one blueprint |
+| `answer_cap` | 6000 | characters of a run's final answer kept (and of each node's answer in the run's log) |
+| `context_cap` | 8000 | characters of what the nodes wired into a node produced, shown to it in total: short answers whole, the room left split evenly among long ones, and a cut answer says so |
+
+## Checking it
+
+`tests/test_blueprint.py` (offline: the graph is checked, a run is a team in one session with each worker a pinned turn, blocks
+run recursively, the queue serializes and stops, the API and the command line work), `tests/test_blueprint_tool.py` (the worker's
+tool: the cast, composing and editing, the refusals, the store the harness gives worker REPLs, the skill) and
+`tests/test_blueprint_ui.py` (the page in a real browser: draw, wire, run, read, block, delete). Live models: `python evals/bench/blueprint.py` (`--stage compose|run|arms`,
+`--repeat`, `--holdout`, `--offline`): the worker composes a team only when asked (and never runs it), and real teams hand a
+file on, merge two branches, run a block and stop. Run 2026-12-18 on Qwen4-35B-A3B (Strata, `jev.mode: none`, 2 repeats): composing FIRE 6/6 (a lead team included), HOLD 6/6
+(held-out FIRE 2/2, HOLD 4/4); teams at work 9/9 plus a lead node briefing two workers 2/2; the arms stage 50/50 in every arm,
+so these cases are too easy to show a team beating one assistant (one assistant 10 s, the old pipeline 16 s, check 21-28 s,
+side by side 20-27 s, lead 31-37 s median). The check asked for no redo and missed nothing. Side by side gave no speed-up on
+two slots of one GPU.
+
+
+## Watching a team work
+
+While a team runs, every worker's steps stream to the page (`blueprint_activity` events; `run_blueprint(...,
+on_activity=)`): when it starts, what it says, each piece of code it runs (in words, with the code a click away), the
+output and errors, the questions it asked (answered by nobody, or by the standing answers), and its answer. Each line
+is put under the node whose turn it is (the check and a lead's rounds included). On the list, a running card shows its
+newest line and a **Watch** button opens the whole feed; in the editor the **Activity** panel under the canvas shows the
+whole team, or only the worker you click. The hub keeps the last 400 lines of each blueprint's latest run
+(`GET /api/blueprint/activity?id=`), so a page opened mid-run catches up; a dashboard restart forgets them (the run's
+session in History keeps everything).
+
+Every worker, a team's included, is also pointed at the harness's ideas file (`ctx['folders']['ideas']`, config
+`ideas_file`, default `workspace/feature-ideas.md`) and told it may add a dated line when something in the harness was
+missing, slow or in the way.

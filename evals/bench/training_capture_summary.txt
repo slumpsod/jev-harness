@@ -1,0 +1,24 @@
+SCRUB (no model)
+  22 texts: leaked something in 0, damaged what should stay in 0 (14 touched)
+
+SIGNAL: did the user say it was wrong?
+  quick read: caught 9/12, false alarms 1/14
+    false alarm: "no, that's perfect, thank you"
+  strong model (t: caught, false alarms):
+    t=0.3: 12/12, 0/14
+    t=0.5: 12/12, 0/14
+    t=0.7: 12/12, 0/14
+    unusable 0/26, 1.6 s each (median)
+
+OVERHEAD: the same decisions, capture off against on
+  240 runs: answers differ in 0
+  whole route + skills: off 1.149 s, on 1.150 s (median)
+  one decision's write: median 0.22 ms, p99 1.02 ms, worst 19.8 ms
+  1410 rows, 3.4 KB on disk each
+
+LABELS: right answers, small model against the strong one (qwen3.8-flash-next-iq3_s); {'judged': 120, 'unusable': 0, 'too_big': 0, 'turns': 0, 'stopped': '', 'seconds': 277.2}
+  route: small 35/37; on the 37 judged: small 35, strong 35; strong fixed 1, strong would teach 1 wrong; unusable 0
+    both wrong: 'Build me a web dashboard that charts my lifts and bodyweight' want fitness_coach, small high_end_dev, strong high_end_dev
+  skills: small 78/83; on the 83 judged: small 78, strong 82; strong fixed 4, strong would teach 0 wrong; unusable 0
+    both wrong: 'Is a 27B local model worth the GPU hassle over just using an' want none_of_these, small local-ai-models, strong local-ai-models
+  2.3 s per judgement (median), about 1534 an hour

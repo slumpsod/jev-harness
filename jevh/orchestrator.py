@@ -5,6 +5,7 @@ Hand-offs run in parallel: each approved sub-task gets its own thread (and its o
 process); request() is request_async() + wait()."""
 from __future__ import annotations
 
+import contextlib
 import itertools
 import json
 import os
@@ -20,7 +21,13 @@ from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
+from . import goal as goalmod
+from . import enhance as enhancemod
+from . import settings as user_settings
 from . import interject
+from . import show_work
+from . import light as lightmod
+from . import blueprint
 from .bus import Board, LimitError, Task
 from .config import Config, load_config
 from . import light
@@ -39,8 +46,11 @@ from .memory import Memory
 from .personas import Persona, load_learned, load_personas
 from .notebook import Notebook
 from . import newsroom
+from . import calendar
 from .review import TASK_DIR, Reviewer
 from .skills import load_roster, parse_skill
+from .tiers import Tiers, seats, shortlist
+from . import training
 from .tools import TOOLS, tool_problems
 from .tools import nango
 from .tools import web as websearch
@@ -180,6 +190,25 @@ class TurnResult:
     checkpoint: str | None = None     # the lead task's checkpoint, when the turn can be resumed
 
 
+LOCATION_NO = "Not now"   # the button beside Share on a location request
+
+
+IDEAS_FILE = "feature-ideas.md"
+IDEAS_HEADER = """# Harness Feature & Improvement Ideas
+
+What the assistants (and you) would like the harness to do better. Any worker may add to it.
+Format: a dated line under the right section, newest at the top; never rewrite or remove someone else's entry.
+
+## WANTED — features / tools I'd like to have
+
+## FRICTION — things in the harness I'd like changed
+
+## SPEED-UPS — ideas to make work faster
+
+## REMOVE — things I'd like gone
+"""
+
+
 @dataclass
 class PendingQuestion:
     """A worker waiting in ask_user() for the user's reply."""
@@ -191,11 +220,34 @@ class PendingQuestion:
     asked: float
     answer: str | None = None
     secret: bool = False     # a password or key: typed hidden, and never echoed into events
+    kind: str = "question"   # "location": the dashboard offers a Share button that sends this device's position
     event: threading.Event = field(default_factory=threading.Event, repr=False)
 
     def public(self) -> dict[str, Any]:
         return {"id": self.id, "task_id": self.task_id, "persona": self.persona, "question": self.question,
-                "options": self.options, "asked": self.asked, "secret": self.secret}
+                "options": self.options, "asked": self.asked, "secret": self.secret, "kind": self.kind}
+
+
+def parse_location(reply: str) -> dict[str, Any]:
+    """The reply to ask_location -> what the worker gets. The dashboard sends {"lat", "lon", "accuracy_m"} as JSON, or
+    "unavailable: why"; anything else the user typed is a place, and the Not now button or no reply means no."""
+    text = str(reply or "").strip()
+    if text == LOCATION_NO:
+        return {"shared": False, "why": "the user said not now"}
+    if not text or text.startswith("(no answer"):
+        return {"shared": False, "why": "the user did not answer"}
+    if text.startswith("unavailable:"):
+        return {"shared": False, "why": text.partition(":")[2].strip()}
+    try:
+        data = json.loads(text)
+        lat, lon = float(data["lat"]), float(data["lon"])
+    except (ValueError, TypeError, KeyError):
+        return {"shared": True, "place": text[:300]}
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return {"shared": False, "why": "the device sent an impossible position"}
+    accuracy = data.get("accuracy_m")
+    return {"shared": True, "lat": round(lat, 5), "lon": round(lon, 5),
+            "accuracy_m": round(float(accuracy)) if isinstance(accuracy, (int, float)) else None}
 
 
 class Harness:
@@ -230,7 +282,9 @@ class Harness:
         self.memory = Memory(self.cfg.workspace / "memory")
         self.mcp = McpHub(self.cfg.mcp_servers)
         self.project: str | None = None             # the user's project folder, if one is open
-        self.learning = bool(self.cfg.raw.get("learning", True))
+        # JEVH_NO_LEARN=1: batch jobs (Pantheon's pipelines) skip the after-turn facts/skill call, which cost
+        # ~4 min of thinking per job on Qwen4 and learns nothing worth keeping from a repeated job.
+        self.learning = bool(self.cfg.raw.get("learning", True)) and os.environ.get("JEVH_NO_LEARN") != "1"
         self.learn_sync = False                     # tests: learn inline instead of on a thread
         self.session = session or time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
         self.session_dir = self.cfg.workspace / "sessions" / self.session
@@ -270,6 +324,7 @@ class Harness:
                     self.on_event("swap", {"unloaded": dropped, "loaded": model, "seconds": secs}),
                     self._record(kind="swap", model=model, seconds=secs, calls=1))
         self.context_settings = ctxwin.configure(self.cfg)   # context.detect: do the LM Studio gates ask the windows
+        self.training = self._open_training()
         self.tool_env = self._tool_env()
         self.verifier = Verifier(self.jev, self.cfg)
         self.usage = Usage(self.cfg.workspace / "usage.db", self.cfg.raw.get("prices"))
@@ -282,9 +337,10 @@ class Harness:
             self.turn_no, self.current = self._where_it_stopped()
         self.turns_seen: dict[int, dict[str, Any]] = {}   # turn -> request, answer, lead task's folder (for flag())
         self._tl = threading.local()                 # which turn/task/persona this thread works for
-        # a Stop ends the turn's Jev calls in flight (only the turn's: learning, the quick reply and the History tab keep
-        # theirs). A thread that never said what it works for - the thinking watch's - is the turn's.
-        self.jev.cancel_for = lambda: self._cancel if self._running and getattr(self._tl, "kind", "llm") == "llm" else None
+        # a Stop ends the turn's Jev calls in flight (only the turn's: the quick reply and the History tab keep theirs). A
+        # thread that never said what it works for - the thinking watch's - is the turn's. Learning's are dropped when a
+        # new turn starts: in light mode they are questions to the task's model, and a server may have only the one slot
+        self.jev.cancel_for = self._jev_cancel
         self.jev.check_llm = self._check_llm   # light Jev mode: the model its handed-off decisions go to
         self.jev.on_call = lambda step, resp, n: self._record(
             kind="jev", model=resp.model, input_tokens=resp.input_tokens, seconds=resp.latency_s,
@@ -294,6 +350,9 @@ class Harness:
         # a persona drafted when a request or a learned skill fits none of them (jevh/forge.py)
         self.forge = Forge(self.cfg, self.jev, self.memory, self.skills_home, self.learner._chat,
                            lambda kind, data: self.on_event(kind, data))
+        # what Jev reads first: each persona's own skills in use, and the personas in use (jevh/tiers.py)
+        self.tiers = Tiers(self.cfg.workspace / "tiers.db", self.cfg.raw.get("tiers"))
+        self.forge.tiers = self.tiers
         self._learn_threads: list[threading.Thread] = []
         self._threads_lock = threading.Lock()        # (task threads start spot checks while learning starts)
         self._cancel = threading.Event()             # set by cancel(); every worker of the turn checks it
@@ -310,9 +369,16 @@ class Harness:
         self._early: list[tuple[str, bool]] = []     # corrections (text, replaces) sent before the lead worker exists
         self._queue: list[str] = []                  # requests sent while a turn ran: they run after it
         self._said: list[str] = []                   # this turn's corrections (kept with the turn in memory)
+        self._shown: dict[str, tuple[float, int]] = {}   # files an update has shown this turn, as they were (show_work.py)
+        self._updates_sent = 0                        # numbers the session's updates/ folders
+        self._update_waits: list[threading.Event] = []   # updates waiting for a worker's say()
+        self.live_picture = None                      # () -> {"jpeg", "url", ...} of the browser being worked in, if a surface can see it
         self._told: list[str] = []                   # what workers told the user with say() this turn (likewise)
         self._narrated: list[str] = []               # what they wrote beside their code, shown in the chat (likewise)
         self._goal = ""                               # the running turn's message (what a correction is judged against)
+        self._swteim = False                          # the running turn came as /goal <request> (jevh/goal.py)
+        self.step_limit: int | None = None            # every worker's step limit on this harness (a Blueprint team's)
+        self._enhanced: str | None = None         # this turn's enhanced request (jevh/enhance.py), None: the user's words
 
     def _tool_env(self) -> dict[str, str]:
         """What this harness's config tells the tools in a worker's REPL, as environment variables for that REPL (the
@@ -332,6 +398,9 @@ class Harness:
                 env[name] = str(value)
         env["JEVH_NANGO_DIR"] = str(self.cfg.workspace / "nango")   # the key/URL nango.start() keeps
         env.update(newsroom.worker_env(self.cfg))   # where the Newsroom board lives (jevh/newsroom.py)
+        env.update(calendar.worker_env(self.cfg))   # where the calendar lives (jevh/calendar.py)
+        env.update(blueprint.worker_env(self.cfg))  # where the Blueprint teams live (jevh/blueprint.py)
+        env.update(training.worker_env(self.training, self.session))   # its tools' decisions are kept too
         env.update(websearch.search_env(self.cfg.raw.get("search")))   # the web search engine chosen in Settings (always set:
         return env                                                      # a stale JEVH_SEARCH_PROVIDER must not outvote the tab)
 
@@ -346,15 +415,65 @@ class Harness:
         self.tool_env = self._tool_env()   # (after: the tools ask the backend light Jev uses)
         self._escalated = False
 
+    def set_enhance(self, enabled: Any, persist: bool = True) -> bool:
+        """The prompt enhancer's toggle (jevh/enhance.py): on, the next message gets one look from the model the
+        worker runs on. `persist` writes it to the workspace's settings.yaml, so the next session starts with it too
+        (the dashboard's chip and the CLI's /enhance on|off); `paragon --enhance` sets it for this run only. It changes no
+        model and starts nothing, so it is safe while a turn runs - the turn already started keeps its own request.
+        -> whether a message will get one look."""
+        if persist:
+            return user_settings.save_enhance(self.cfg, enabled)   # (SettingsError: nothing written)
+        value = str(enabled).strip().lower() in ("on", "true", "1", "yes") if isinstance(enabled, str) else bool(enabled)
+        block = self.cfg.raw.get("enhance") if isinstance(self.cfg.raw.get("enhance"), dict) else {}
+        self.cfg.raw["enhance"] = {**block, "enabled": value}
+        return bool(enhancemod.settings(self.cfg.raw)["enabled"])
+
     def reload_thinking(self) -> None:
         """A new thinking level (the chat bar's picker): the next model client is built with it. Safe while a turn runs,
         unlike reload_settings: a task already running keeps the client it has; the next task or hand-off gets the new one."""
         with self._llm_lock:
             self._llms.clear()
 
-    def _nango_summary(self) -> str:
+    def _folders(self) -> dict[str, str]:
+        """The places a worker is pointed at (ctx['folders']): `keep`, one folder for the whole workspace that no session
+        owns, so a list or a project that goes on over many sessions has a stable place; `ideas`, the harness's ideas
+        file (config `ideas_file`), where any worker - in the chat, a Calendar task or a Blueprint team - may add what
+        would make the harness better; and `last_session`, the folder of the session worked in most recently before
+        this one, where the files of the earlier turns are. Nothing here moves or removes anything: `keep` and the
+        ideas file are only made when missing, `last_session` only looked up."""
+        out: dict[str, str] = {}
+        try:
+            keep = self.cfg.workspace / "keep"
+            keep.mkdir(parents=True, exist_ok=True)
+            out["keep"] = str(keep)
+        except OSError:
+            pass
+        try:
+            name = str(self.cfg.raw.get("ideas_file", IDEAS_FILE) or "").strip()
+            if name:
+                ideas = self.cfg.workspace / name
+                if not ideas.exists():
+                    ideas.parent.mkdir(parents=True, exist_ok=True)
+                    ideas.write_text(IDEAS_HEADER, encoding="utf-8")
+                out["ideas"] = str(ideas)
+        except OSError:
+            pass
+        try:
+            root = self.cfg.workspace / "sessions"
+            best = max((d for d in root.iterdir() if d.is_dir() and d.name != self.session and any(d.iterdir())),
+                       key=lambda d: d.stat().st_mtime, default=None)
+            if best is not None:
+                out["last_session"] = str(best)
+        except (OSError, ValueError):
+            pass
+        return out
+
+    def _nango_summary(self, loud: bool = False) -> str:
+        """The accounts line; `loud` (the worker's own note) adds a warning for accounts that need reconnecting."""
         with nango.using(self.tool_env):
-            return nango.summary()
+            line = nango.summary()
+            warn = nango.attention() if loud else ""
+        return f"{line} {warn}" if warn else line
 
     def _where_it_stopped(self) -> tuple[int, str | None]:
         """(the last turn number this session used, the assistant that answered last). A turn that crashed left a task
@@ -380,16 +499,31 @@ class Harness:
                 self.on_event("resuming", {"task": last["task_text"].split("\n\n(In your REPL:")[0][:300],
                                            "persona": last["persona"], "step": last.get("step")})
                 return self.resume(last["path"])
+        swteim, message = goalmod.parse(message) if resume is None else (False, message)
+        star, message = (False, message) if resume is not None else enhancemod.skip_prefix(message)
         self.learner.cancel.set()               # background learning yields the model to this turn
         self.turn_no += 1
         self._tl.turn, self._tl.persona, self._tl.task, self._tl.kind = self.turn_no, "", None, "llm"
+        if self.training is not None:
+            self.training.turn_start(self.session, self.turn_no, message)
         self._cancel = threading.Event()
         with self._ilock:
             self._phase, self._lead, self._lead_task, self._early, self._said = "preparing", None, None, [], []
             self._told, self._narrated = [], []
+            self._shown, self._update_waits = {}, []
             self._goal = message
+        self._swteim = swteim
+        if swteim:
+            self.on_event("goal", {"steps": goalmod.settings(self.cfg.raw)["max_steps"]})
         self._running = True
         try:
+            # jevh/enhance.py: one look at the message by the model this turn's worker runs on, before the worker
+            # starts (and before its first request, so the side call costs the worker nothing it had cached; a Stop
+            # during its questions ends the turn as a stop). A `*` before the message, a /command and a resumed task
+            # skip it; a message sent while a turn runs never comes here at all (jevh/interject.py).
+            self._enhanced = None   # (never the last turn's rewrite: a `*` message or a resume skips the look)
+            if resume is None and not star:
+                self._enhanced = self._enhance(message)
             return self._turn(message, force, resume)
         finally:
             self._running = False
@@ -399,6 +533,58 @@ class Harness:
                 self._queue[0:0] = left
             if left:
                 self.on_event("queued", {"texts": left, "late": True, "queue": list(self._queue)})
+
+    def _enhance(self, message: str) -> str | None:
+        """One look at the message by the model this turn's worker runs on (jevh/enhance.py). -> the text the worker
+        works to, or None when the enhancer passes, fails or is stopped: the user's own words are then what it works
+        to. Routing, skills, tools, memory, history and the final() gate keep the user's words whatever it says.
+        "ask": the questions go to the user one at a time, the way ask_user asks them, and their answers join the
+        request as their own words (the enhancer is not asked again)."""
+        s = enhancemod.settings(self.cfg.raw)
+        if not s["enabled"]:
+            return None
+        reason = enhancemod.stands_down(message)
+        if reason:
+            return None
+        persona = (self.personas.get(getattr(self._tl, "persona", None) or self.current or self.cfg.default_persona)
+                   or self.personas[self.cfg.default_persona])
+        recent = self.memory.recent_text(self.session, 3)
+        # the memory notes worth showing it: the candidates the worker would be offered, narrowed by shared words
+        cands = self.memory.candidates(persona.name, self.cfg.lim("memory_candidates_own"),
+                                        self.cfg.lim("memory_candidates_shared"), message,
+                                        self.cfg.lim("memory_search"), self.cfg.lim("memory_facts"))
+        near = shortlist(message, {str(i): c for i, c in enumerate(cands)},
+                         min(4, self.cfg.lim("max_memory_chunks")))
+        snippets = [cands[int(i)] for i in near if cands[int(i)] not in recent]
+        try:
+            out = enhancemod.enhance(self._check_llm(), message, recent, snippets, persona, s=s,
+                                     cancel=self._jev_cancel())
+        except Exception as e:  # noqa: BLE001 - the enhancer never decides the turn: the user's own words do
+            self.on_event("enhance_error", {"error": f"{type(e).__name__}: {e}"[:200]})
+            return None
+        if not out or out.get("action") not in ("rewrite", "ask"):
+            return None
+        text = str(out.get("text") or "").strip()
+        if out["action"] == "ask":
+            answers = []
+            for q in out["questions"]:
+                try:
+                    answer = self._ask_enhance(q["q"], q["options"], persona.name)
+                except Cancelled:
+                    return None   # (the Stop: the turn ends as a stop, run_task sees the cancel flag it set)
+                answers.append((q["q"], answer))
+            text = enhancemod.joined(message, answers, text)
+        self.on_event("enhanced", {"original": message, "text": text, "why": out.get("why") or "",
+                                   "action": out["action"], "questions": out["questions"],
+                                   "model": out.get("model", "")})
+        return text or None
+
+    def _ask_enhance(self, question: str, options: list | None, persona_name: str) -> str:
+        """One of the enhancer's questions (jevh/enhance.py), asked the way a worker's ask_user asks: the chat shows
+        it with its option buttons, the CLI prints it, and the user's answer (typed or chosen) comes back."""
+        q = PendingQuestion(f"q{next(self._qids)}", 0, persona_name, str(question).strip(),
+                            [str(o) for o in _option_list(options)][:8], time.time())
+        return self._await(q, None)
 
     def _turn(self, message: str, force: str | None, resume: dict | None = None) -> TurnResult:
         started = time.time()
@@ -413,12 +599,20 @@ class Harness:
                 follows, cont, rep = self._safe("follow_up", lambda: self.jev.follow_up(message, recent),
                                                 (False, None, None))
                 route.follows, route.continues, route.replies = follows, cont, rep
+        elif lightmod.no_jev(self.jev.light) and recent and self.current in self.personas:
+            # no Jev: the task's model would answer this as a call beside its own conversation, and on a one-slot server
+            # (Strata) that costs the follow-up the cache of everything said so far. The session's assistant carries on
+            route = RouteDecision(self.current, 1.0, {}, None, "no Jev: a follow-up stays with the session's assistant")
+            route.follows = True
         else:
-            route = self._safe("route", lambda: self.jev.route_persona(
-                message, self.personas, self.current, recent),
-                RouteDecision(self.current or self.cfg.default_persona, 0.0, {}, None, "jev unavailable"))
+            first, back = self._persona_shelves()
+            docs = self.tiers.persona_docs(back, self.roster) if back else None
+            route = self._safe("route", lambda: self.jev.route_tiered(message, first, back, self.current, recent, docs),
+                               RouteDecision(self.current or self.cfg.default_persona, 0.0, {}, None, "jev unavailable"))
         self.on_event("route", {"decision": route})
         root = self.board.open(None, "user", route.persona, message)
+        if self._enhanced:   # jevh/enhance.py: the worker works to this; text/current keep what the user typed
+            root.enhanced = self._enhanced
         if recent and self.cfg.lim("follow_always") and not route.follows:
             # every turn carries the last ones (limits.follow_always). Live 2026-10-22, light Jev: "could you also give
             # me unlimited coins? but yeah go ahead and continue" was read as a new topic, and the worker, with none of
@@ -429,6 +623,7 @@ class Harness:
             route.follows = False
         if route.follows:  # the exchange this answers goes along as real context, not via the memory gate
             root.history = [(t.user, t.assistant, t.notes) for t in self._history_turns(route.persona)]
+            root.jev_turns = self.cfg.lim("jev_turns")
         result = self.run_task(root, goal=message, allow_collab=True, resume=resume)
         cancelled = root.status == "cancelled"
         if root.status == "done":  # a crashed turn's error text must not become "memory"
@@ -442,6 +637,9 @@ class Harness:
         elif cancelled:  # kept, so a redirect ("no, just the USPS part") has the request as context
             self._remember(route.persona, message, STOPPED_NOTE, self._said_notes().strip())
         self.current = route.persona
+        if self.training is not None:
+            self.training.turn_end(self.session, self.turn_no, route.persona, result.answer,
+                                   "cancelled" if cancelled else str(result.stopped), int(result.steps or 0))
         self.turns_seen[self.turn_no] = {   # what flag() needs to log this turn as wrong later
             "request": message, "answer": result.answer, "persona": route.persona, "task": root.id,
             "artifacts": list(result.artifacts), "workdir": str(root.checkpoint.parent) if root.checkpoint else "",
@@ -652,14 +850,84 @@ class Harness:
                 f'"{s[:300]}"' for s in self._narrated[-NARRATED_KEPT:]) + "]"
         return out
 
-    def _say(self, task: Task, persona: Persona, text: str) -> None:
+    def _say(self, task: Task, persona: Persona, text: str, files: list[str] | None = None) -> None:
         """A worker's say(): a message for the user's chat now, while its task goes on (live 2026-10-12: asked "are you
-        running it on bilbo or on the hub?" mid-task, the worker could answer only in its thinking and its last reply)."""
-        text = str(text or "").strip()[:4000]
-        if not text:
+        running it on bilbo or on the hub?" mid-task, the worker could answer only in its thinking and its last reply),
+        with any files it sends along (already in the artifact store: repl/server.py say)."""
+        text, files = str(text or "").strip()[:4000], [str(f) for f in files or []]
+        if not text and not files:
             return
-        self._told.append(text)
-        self.on_event("say", {"task": task, "persona": persona.name, "text": text})
+        names = ", ".join(Path(f).name for f in files)
+        self._told.append(text + (f" (sent: {names})" if names else ""))
+        for f in files:   # (it has seen this one: an update doesn't send it again unless it changes)
+            self._mark_shown(Path(f))
+        self.on_event("say", {"task": task, "persona": persona.name, "text": text, "files": files})
+        self._update_heard()
+
+    def _mark_shown(self, p: Path) -> None:
+        with contextlib.suppress(OSError):
+            st = p.stat()
+            with self._ilock:
+                self._shown[str(p.resolve())] = (st.st_mtime, st.st_size)
+                self._shown[f"{p.name}|{st.st_size}"] = (0.0, 0)   # (its twin in the worker's folder is the same file)
+
+    def _update_heard(self) -> None:
+        """A worker told the user something: whoever waits for its answer to "how's it going?" needs no quick reply."""
+        with self._ilock:
+            waits, self._update_waits = self._update_waits, []
+        for ev in waits:
+            ev.set()
+
+    def _show_work(self, limit: int) -> list[str]:
+        """What the running task has made so far, as files the chat can show (jevh/show_work.py). No model is involved."""
+        with self._ilock:
+            workers, shown = list(self._workers), dict(self._shown)
+            self._updates_sent += 1
+            folder = self.session_dir / "updates" / f"u{self.turn_no}-{self._updates_sent}"
+        if not workers:
+            return []
+        since = min(w.started for w in workers)
+        named = [p for w in workers for p in show_work.named_in(w.named_files(), Path(w.workdir))]
+        found = show_work.gather([Path(self.artifacts), *(Path(w.workdir) for w in workers)], named, since, shown, limit,
+                                 store=Path(self.artifacts))
+        files = show_work.take(found, folder, Path(self.session_dir), Path(self.artifacts))
+        for p in found:
+            self._mark_shown(p)
+        for w in workers:   # (the worker's note is written when it next calls the model: live, it sent these again)
+            w.just_shown = [p.name for p in files]
+        picture = self._browser_picture(workers, folder)
+        return ([picture] if picture else []) + [str(p) for p in files]
+
+    def _browser_picture(self, workers: list[Worker], folder: Path) -> str | None:
+        """The page a working worker has open, if a surface can see that browser (the dashboard's dock). Only for a worker
+        whose code used the browser: a session keeps its browser open between turns, on what an earlier task left there."""
+        take = self.live_picture
+        if take is None or not any("browser." in text for w in workers for text in w.named_files()):
+            return None
+        try:
+            frame = take()
+            if not frame or not frame.get("jpeg") or str(frame.get("url") or "").startswith("about:"):
+                return None
+            folder.mkdir(parents=True, exist_ok=True)
+            dest = folder / "browser-now.jpg"
+            dest.write_bytes(frame["jpeg"])
+            return str(dest)
+        except Exception:  # noqa: BLE001 - mid-navigation, or the browser just closed: the files still go
+            return None
+
+    def _ask_workers(self, question: str) -> threading.Event | None:
+        """Tell the workers that can act on it that the user asked for an update: not one waiting on a hand-off (it can't hear
+        until that ends, when the news is old). None: nobody can answer."""
+        with self._ilock:
+            workers = list(self._workers)
+        waiting = {w.parent_id for w in workers}
+        asked = [w.ask_update(question) for w in workers if w.task_id not in waiting]
+        if not any(asked):
+            return None
+        ev = threading.Event()
+        with self._ilock:
+            self._update_waits.append(ev)
+        return ev
 
     def interject(self, text: str, kind: str | None = None) -> dict[str, Any]:
         """A message the user sent while a turn runs. By default it is added to the running task's prompt, except a
@@ -668,8 +936,9 @@ class Harness:
         stop: queueing and stopping are the /queue and /stop commands. Returns {"outcome": ..., "kind": ...}:
           idle       nothing is running: send it as an ordinary message
           corrected  the lead worker hears it: a model reply in progress is cut and asked for again with it
-          status     a question about progress: "answer" is the instant line; the task's model answers too, a
-                     little later, as an "aside" event
+          status     a question about progress: "answer" is the instant line. A "work" event then brings the files made so
+                     far, the worker sends its work with its next step (a "say" event), and if it can't within
+                     interject.worker_wait the task's model answers as an "aside" event (source "worker": it did)
           queued     (/queue, or a message that arrived after the task was done) another request: it runs as the
                      next turn
           stopped    (/stop) the turn was stopped
@@ -691,7 +960,9 @@ class Harness:
                 with self._ilock:   # (read once: the turn ending on its thread sets it to None between two reads)
                     lead_task, goal = self._lead_task, self._goal
                 task = lead_task.current if lead_task is not None else goal
-                probs = self._safe("interject", lambda: self.jev.interject_kind(text, task, st.get("doing", "")), {})
+                # the page shows the message now, before it is sorted (that asks a model, which may be busy)
+                self.on_event("interject_pending", {"text": text, "turn": self.turn_no})
+                probs = self._classify_soon(text, task, st.get("doing", ""), float(cfg["classify_timeout"]))
                 kind = decide_interject(probs, self.cfg.t("interject_status"))
             else:
                 kind = "correction"
@@ -705,7 +976,7 @@ class Harness:
                 out.update(outcome="queued", queue=list(self._queue))
         elif kind == "status":
             out.update(outcome="status", answer=interject.status_line(st, len(self.queued())),
-                       aside=bool(cfg["aside_model"]))   # (the task's own answer follows as an "aside" event)
+                       aside=bool(cfg["aside_model"] or cfg["ask_worker"]))   # (the task's own answer follows)
         else:
             # a clear swap ("check my calendar instead") replaces the request; anything else adds to it
             replaces = bool(probs) and probs.get("replace", 0.0) >= self.cfg.t("interject_replace")
@@ -714,9 +985,25 @@ class Harness:
             out["queue"] = self.queued()
         out["turn"] = self.turn_no
         self.on_event("interject", dict(out))
-        if kind == "status" and cfg["aside_model"]:
-            self._aside_async(text or "What is going on right now?")
+        if kind == "status":
+            self._update_async(text or "What is going on right now?", cfg)
         return out
+
+    def _classify_soon(self, text: str, task: str, doing: str, timeout: float) -> dict[str, float]:
+        """Jev's sort of a message sent mid-task, or {} (it is then added to the task, the forgiving default) when it
+        takes longer than `timeout` seconds: the model asked may be busy with the very task, or with a team, and the
+        message would wait unseen behind it. A late answer is dropped."""
+        got: dict[str, Any] = {}
+        done = threading.Event()
+
+        def ask() -> None:
+            got["probs"] = self._safe("interject", lambda: self.jev.interject_kind(text, task, doing), {})
+            done.set()
+        threading.Thread(target=ask, name="interject-sort", daemon=True).start()
+        if not done.wait(max(0.5, timeout)):
+            self.on_event("interject_slow", {"seconds": timeout})
+            return {}
+        return got.get("probs") or {}
 
     def _correct(self, text: str, redirect: bool, replaces: bool = False) -> str:
         """Give the lead worker a correction. Before it exists the message waits for it; once it is done there is
@@ -765,7 +1052,10 @@ class Harness:
         return {"answer": answer, "source": "model", "seconds": round(time.time() - started, 1), "context": mode,
                 "input_tokens": out.input_tokens, "output_tokens": out.output_tokens}
 
-    def _aside_async(self, question: str) -> None:
+    def _update_async(self, question: str, cfg: dict[str, Any]) -> None:
+        """Answer "how's it going?" with the work: the files so far at once, then the worker's own say() with its next step.
+        The quick reply is what's left for when the worker can't answer in time: on a server with one slot (Strata) any side
+        call costs the task its prompt cache, and a worker's own step costs only the new tokens."""
         turn_no = self.turn_no
         with self._ilock:
             lead, task = self._lead, self._lead_task
@@ -773,9 +1063,38 @@ class Harness:
         def run() -> None:
             self._tl.turn, self._tl.persona, self._tl.task, self._tl.kind = (
                 turn_no, lead.persona.name if lead else "", task.id if task else None, "aside")
-            res = self.aside(question)
-            self.on_event("aside", {"question": question, "turn": turn_no, **res})
-        threading.Thread(target=run, name="aside", daemon=True).start()
+            waiter = self._ask_workers(question) if cfg["ask_worker"] else None   # (first: the picture can take seconds)
+            if cfg["show_work"]:
+                try:
+                    files = self._show_work(int(cfg["show_files"]))
+                except Exception as e:  # noqa: BLE001 - an answer without files is still an answer
+                    files = []
+                    self.on_event("work", {"turn": turn_no, "files": [], "error": f"{type(e).__name__}: {e}"[:200]})
+                if files:
+                    self.on_event("work", {"turn": turn_no, "question": question, "files": files})
+            if waiter is not None and self._worker_answers(waiter, turn_no, float(cfg["worker_wait"])):
+                self.on_event("aside", {"question": question, "turn": turn_no, "answer": "", "source": "worker"})
+            elif cfg["aside_model"]:
+                res = self.aside(question)
+                self.on_event("aside", {"question": question, "turn": turn_no, **res})
+            elif waiter is not None:   # (nothing else will answer: the dashboard stops saying one is coming)
+                self.on_event("aside", {"question": question, "turn": turn_no, "answer": "", "source": "none"})
+        threading.Thread(target=run, name="update", daemon=True).start()
+
+    def _worker_answers(self, heard: threading.Event, turn_no: int, wait: float) -> bool:
+        """Wait for a worker's answer to the update note. The turn ending counts: its answer is on the way."""
+        end = time.time() + max(wait, 0.0)
+        while not heard.wait(0.2):
+            with self._ilock:
+                phase = self._phase
+            if self.turn_no != turn_no or not self._running or self._cancel.is_set() or phase in ("idle", "finishing"):
+                return True
+            if time.time() >= end:
+                with self._ilock:
+                    if heard in self._update_waits:
+                        self._update_waits.remove(heard)
+                return False
+        return True
 
     def pending_questions(self) -> list[dict[str, Any]]:
         with self._qlock:
@@ -790,14 +1109,26 @@ class Harness:
         q.event.set()
         return True
 
+    def _ask_location(self, task: Task, persona: Persona, why: str) -> dict[str, Any]:
+        """A worker's ask_location(): a question whose answer is this device's position, sent only when the user taps
+        Share (the page's shareLocation). The position goes to the worker, not into the turn's events."""
+        return parse_location(self._ask_user(task, persona, f"Can I use your location? {str(why).strip()}".strip(),
+                                             [LOCATION_NO], kind="location"))
+
     def _ask_user(self, task: Task, persona: Persona, question: str, options: list | None,
-                  secret: bool = False) -> str:
+                  secret: bool = False, kind: str = "question") -> str:
         # a free-text question that asks for a password or key is asked hidden whatever the worker passed: the
         # answer would otherwise sit in the transcript, memory and logs (buttons: an approval, left alone)
         options = _option_list(options)
         secret = bool(secret) or (not options and asks_for_secret(str(question)))
         q = PendingQuestion(f"q{next(self._qids)}", task.id, persona.name, str(question).strip(),
-                            [] if secret else [str(o) for o in options][:8], time.time(), secret=bool(secret))
+                            [] if secret else [str(o) for o in options][:8], time.time(), secret=bool(secret), kind=kind)
+        return self._await(q, task, kind)
+
+    def _await(self, q: PendingQuestion, task: Task | None, kind: str = "question") -> str:
+        """Wait for the user's answer to one question, and tell both interfaces about it. A question the enhancer
+        asks (jevh/enhance.py) has no task yet: its task is None, and the turn's own question still reaches the chat
+        and the CLI the way ask_user's do."""
         with self._qlock:
             self._questions[q.id] = q
         self.on_event("question", {"task": task, "question": q.public()})
@@ -816,7 +1147,7 @@ class Harness:
             return (f"(no answer from the user within {self.cfg.lim('ask_timeout') // 60} minutes: continue with "
                     f"your best judgement, or finish and say what you need)")
         self.on_event("answered", {"task": task, "question": q.public(),
-                                   "answer": "(hidden)" if q.secret else q.answer})
+                                   "answer": "(hidden)" if q.secret else "(answered)" if kind == "location" else q.answer})
         return q.answer
 
     def set_project(self, path: str | None) -> str | None:
@@ -908,14 +1239,19 @@ class Harness:
             out = None
             if learn:
                 out = self.learner.after_turn(persona, message, result.answer, result.transcript, result.steps,
-                                              used, result.llm, self.session)
+                                              used, result.llm, self.session,
+                                              result.worth_a_skill if lightmod.worker_learns(self.jev.light) else None)
                 if out.skill:  # a new or improved skill is picked up from the next turn on
                     self.roster = load_roster(self.cfg.skills_dirs, self.lesson_dirs)
             made = False
             try:
                 if out and out.skill and out.skill_action == "created":
                     skill = parse_skill(Path(out.skill))
-                    made = bool(skill and self.forge.note_skill(skill, result.llm))
+                    if skill and self.tiers.enabled and self.tiers.started():   # it gets a home like every other skill
+                        made = bool(self.forge.assign_skill(skill, result.llm).created)
+                        self.roster = load_roster(self.cfg.skills_dirs, self.lesson_dirs)
+                    else:
+                        made = bool(skill and self.forge.note_skill(skill, result.llm))
                 if check_fit and self._unfit(message) and self.forge.note_no_fit(
                         message, result.llm, f"{self.session}/{persona}"):
                     made = True
@@ -947,6 +1283,61 @@ class Harness:
         finally:
             self.reload_personas()
 
+    def assign_skills(self, fresh: bool = False, create: bool = True, dry_run: bool = False) -> list:
+        """Jev gives every skill not yet looked at its home, and a new persona is drafted for one that fits none (CLI
+        /assign, `paragon assign`). `fresh`: look at all of them again. The first run also dates the personas from memory."""
+        persona = self.personas.get(self.cfg.default_persona) or next(iter(self.personas.values()))
+        self.learner.cancel = threading.Event()
+        self._tl.turn, self._tl.persona, self._tl.task, self._tl.kind = self.turn_no, persona.name, None, "learn"
+        if not dry_run and not self.tiers.started():
+            self.tiers.seed("persona", self.memory.last_turns())
+        try:
+            return self.forge.assign_all(self.roster, None if dry_run else self._llm(persona), fresh, create, dry_run)
+        finally:
+            self.reload_personas()
+
+    def _persona_shelves(self, *also: str) -> tuple[dict[str, Persona], dict[str, Persona]]:
+        """(first tier, second tier) of personas; a broken tiers.db must not cost a turn: then every persona is read."""
+        try:
+            return self.tiers.persona_shelves(self.personas, (self.cfg.default_persona, self.current or "", *also))
+        except Exception as e:  # noqa: BLE001
+            self.on_event("tiers_error", {"error": f"{type(e).__name__}: {e}"[:300]})
+            return self.personas, {}
+
+    def _skill_shelves(self, persona: Persona, roster: dict) -> tuple[list[str], list[str]] | None:
+        try:
+            return self.tiers.skill_shelves(persona, roster)
+        except Exception as e:  # noqa: BLE001
+            self.on_event("tiers_error", {"error": f"{type(e).__name__}: {e}"[:300]})
+            return None
+
+    def _note_use(self, persona: Persona, skills: SkillDecision) -> None:
+        """What this task used moves to the first tier; a skill it found in its second tier is its own from now on."""
+        try:
+            self.tiers.touch("persona", persona.name)
+            for name in skills.skills:
+                self.tiers.touch("skill", name)
+                if skills.tier == 2:
+                    self.tiers.add_home(name, persona.name)
+        except Exception as e:  # noqa: BLE001 - bookkeeping must never cost a task
+            self.on_event("tiers_error", {"error": f"{type(e).__name__}: {e}"[:300]})
+
+    def _skill_index(self, task: Task, persona: Persona, roster: dict, shelves) -> list:
+        """No Jev: the skills listed in the worker's prompt for it to choose from - the ones Jev would have read (the first
+        tier and the second-tier ones sharing a word with the request), at most limits.tier_seats. A chat persona has no
+        REPL to read one with: none."""
+        if not persona.code:
+            return []
+        n = self.cfg.lim("tier_seats")
+        if shelves is None:
+            offered = {s.name: s.description for s in roster.values() if persona.offered_skill(s)}
+            names = seats(task.jev_text, offered, {}, n)
+        else:
+            first, second = shelves
+            names = seats(task.jev_text, {k: roster[k].description for k in first if k in roster},
+                          {k: roster[k].description for k in second if k in roster}, n)
+        return [roster[k] for k in names if k in roster]
+
     def reload_personas(self) -> None:
         """Pick up personas the forge created, approved or deleted (the hand-written ones are untouched,
         so changes made to them in memory stay), and the ownership it gave learned skills."""
@@ -956,9 +1347,27 @@ class Harness:
         self.personas = {n: (p if n in learned else self.personas.get(n, p)) for n, p in fresh.items()}
         self.roster = load_roster(self.cfg.skills_dirs, self.lesson_dirs)
 
+    def close(self) -> None:
+        """Let go of this harness: its MCP servers, stopped if this harness started them (the hub's devices,
+        browser dock and accounts belong to the hub and stay). Safe twice; never raises - a harness that will
+        be dropped has nothing left to fail at."""
+        mcp, self.mcp = getattr(self, "mcp", None), None   # (None stays None: close() before the hub is built)
+        if mcp is not None:
+            try:
+                mcp.close()
+            except Exception:  # noqa: BLE001
+                pass
+
     # -- tasks -----------------------------------------------------------------------
     def run_task(self, task: Task, goal: str, allow_collab: bool, resume: dict | None = None) -> WorkerResult:
         persona = self.personas[task.to]
+        swteim = goalmod.settings(self.cfg.raw) if task.parent is None and self._swteim else None
+        if swteim:   # /goal: the lead worker gets the long-task step limit (its hand-offs keep their own)
+            persona = replace(persona, max_steps=int(swteim["max_steps"]))
+        else:        # the Settings page's step limit (a Blueprint team's own, else every assistant's), over the persona's
+            cap = self.step_limit or (self.cfg.limits or {}).get("max_steps")
+            if cap:
+                persona = replace(persona, max_steps=int(cap))
         if "devices" in persona.tools and not self.devices_online():
             # no other computer is connected: the tool, its guide and its pointer would be noise in every prompt
             persona = replace(persona, tools=[t for t in persona.tools if t != "devices"])
@@ -967,9 +1376,16 @@ class Harness:
         # one roster for the whole task: learning (another thread) swaps self.roster for a fresh one when it writes a
         # skill, and a skill picked from the old roster but deleted meanwhile raised a KeyError that ended the turn
         roster = self.roster
-        skills = self._safe("skills", lambda: self.jev.pick_skills(task.jev_text, persona, roster),
-                            SkillDecision([]))
+        shelves = self._skill_shelves(persona, roster)
+        no_jev = lightmod.no_jev(self.jev.light)
+        index: list = []   # no Jev: the skills the worker may read, listed in its prompt (it picks one itself)
+        if no_jev:
+            skills, index = SkillDecision([]), self._skill_index(task, persona, roster, shelves)
+        else:
+            skills = self._safe("skills", lambda: self.jev.pick_skills(task.jev_text, persona, roster, shelves),
+                                SkillDecision([]))
         self.on_event("skills", {"task": task, "decision": skills})
+        self._note_use(persona, skills)
         candidates = self.memory.candidates(persona.name, self.cfg.lim("memory_candidates_own"),
                                             self.cfg.lim("memory_candidates_shared"), task.jev_text,
                                             self.cfg.lim("memory_search"),
@@ -977,12 +1393,16 @@ class Harness:
         if task.history:  # those turns are already in the conversation itself
             said = [f"User: {h[0]}\n" for h in task.history]
             candidates = [c for c in candidates if not any(s in c for s in said)]
-        mem = self._safe("memory", lambda: self.jev.gate_context(task.jev_text, candidates),
-                         MemoryDecision([], []))
+        if no_jev:   # the snippets sharing the most words with the request; recall() finds the rest
+            near = shortlist(task.jev_text, {str(i): c for i, c in enumerate(candidates)}, self.cfg.lim("max_memory_chunks"))
+            mem = MemoryDecision([candidates[int(i)] for i in near], [])
+        else:
+            mem = self._safe("memory", lambda: self.jev.gate_context(task.jev_text, candidates),
+                             MemoryDecision([], []))
         self.on_event("memory", {"task": task, "decision": mem, "candidates": len(candidates)})
         collab = CollabDecision([], {})
-        if allow_collab and persona.code:
-            collab = self._safe("collab", lambda: self.jev.collab(task.jev_text, persona, self.personas), collab)
+        if allow_collab and persona.code and self.cfg.lim("collab_suggest") and not no_jev:
+            collab = self._safe("collab", lambda: self.jev.collab(task.jev_text, persona, self._persona_shelves(persona.name)[0]), collab)
             self.on_event("collab", {"task": task, "decision": collab})
         requestable = {n: p.description for n, p in self.personas.items()
                        if persona.may_request(n) or n in collab.suggested}
@@ -994,15 +1414,25 @@ class Harness:
         self.on_event("tools", {"task": task, "decision": tools})
         catalog = self.mcp.catalog() if tools.mcp else {}
         picked = [roster[s] for s in skills.skills if s in roster]
-        notes = {"nango": self._nango_summary()} if "nango" in tools.tools else {}
+        notes = {"nango": self._nango_summary(loud=True)} if "nango" in tools.tools else {}
         if "devices" in persona.tools:   # (said with the guide or, when Jev did not pick it, with its pointer line)
             notes["devices"] = self._devices_note()
         where = self._where_note("devices" in persona.tools)
+        servers = self._mcp_servers_for(persona)
         system = build_system(persona, picked, requestable, collab.suggested, tools.tools,
-                              [catalog[k] for k in tools.mcp if k in catalog], tool_notes=notes, where=where)
-        ctx = {"request": task.text, "memory": mem.kept, "inputs": task.inputs,
-               "skills": {s.name: s.body for s in picked}}
+                              [catalog[k] for k in tools.mcp if k in catalog], tool_notes=notes, where=where,
+                              skill_index=index, mcp_servers=servers)
+        # what the worker is told to do: the enhanced text when the enhancer rewrote the request (jevh/enhance.py);
+        # task.text and task.current stay the user's own words for the gate, compaction and progress checks
+        request = task.enhanced or task.text
+        ctx = {"request": request, "memory": mem.kept, "inputs": task.inputs,
+               "skills": {s.name: s.body for s in [*picked, *index]}, "folders": self._folders()}
         env = dict(self.tool_env)   # (the REPL gets these; the process environment is left alone)
+        # tools_jev: local is the shipped default, not a choice: with no Jev there is no adapter to ask anyway
+        if no_jev and "JEVH_TOOLS_JEV" not in os.environ and str(self.cfg.tools.get("tools_jev", "")).strip().lower() != "cloud":
+            env["JEVH_TOOLS_JEV"] = "worker"   # the REPL tools' picks go to the task's model (tools/_pick.py HostJev)
+        if self.training is not None:
+            env[training.ENV_TURN] = str(self._where()["turn"])
         if "browser" in persona.tools:
             env["JEVH_BROWSER_HEADED"] = "1" if self.watch_browser else "0"
             # bot checks stop it on every site only when config tools.browser_bot_check is on; off (the default) stops it
@@ -1012,7 +1442,7 @@ class Harness:
                 "1", "true", "on", "yes") else "0"
             # the sites the request names: goto() points out a mistyped one (live: "blavedemo.com")
             env["JEVH_TASK_HOSTS"] = " ".join(dict.fromkeys(
-                re.findall(r"(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?=[/:\s)\"',]|$)", task.text.lower())))[:2000]
+                re.findall(r"(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?=[/:\s)\"',]|$)", request.lower())))[:2000]
             if self.browser_dock:   # (even with Watch browser off: browser_mode() asks for a visible browser to sign in on)
                 env["JEVH_BROWSER_DOCK"] = str(self.session_dir / "browsers")
                 env["JEVH_BROWSER_KEEP"] = "1"   # its Chrome stays open between turns; the dashboard closes it with the session
@@ -1033,7 +1463,7 @@ class Harness:
         if getattr(llm, "native_tools", False):   # acting is a `python` tool call, not a fenced block
             system = build_system(persona, picked, requestable, collab.suggested, tools.tools,
                                   [catalog[k] for k in tools.mcp if k in catalog], native=True, tool_notes=notes,
-                                  where=where)
+                                  where=where, skill_index=index, mcp_servers=servers)
         handles = Handles(self._start_request, task, goal, requestable)
         handlers = {
             "llm_query": lambda prompt, data=None: llm.chat([{"role": "user", "content": (
@@ -1045,11 +1475,13 @@ class Harness:
             "request_async": lambda to, text, inputs=None: handles.start(to, text, inputs),
             "wait": lambda h, timeout=None: handles.wait(h, timeout),
             "mcp": lambda key, arguments: self._mcp_call(persona, key, arguments),
+            "mcp_find": lambda query, server=None, n=8: self._mcp_find(persona, query, server, n),
             "recall": lambda query, k=5: self._recall(query, k),
             "remember": lambda fact: self.learner.remember(str(fact), f"{self.session}/{persona.name}"),
             "ask_user": lambda question, options=None, secret=False: self._ask_user(task, persona, question,
                                                                                     options, secret),
-            "say": lambda text: self._say(task, persona, text),
+            "ask_location": lambda why="": self._ask_location(task, persona, why),
+            "say": lambda text, files=None: self._say(task, persona, text, files),
             "report_failure": lambda what, detail="": self.failure_watch.report(task, what, detail),
         }
         workdir = Path(resume["workdir"]) if resume and resume.get("workdir") else \
@@ -1073,6 +1505,11 @@ class Harness:
         worker.measure, worker.archive = bool(cs.get("measure")), bool(cs.get("archive"))
         worker.log_share, worker.note_tail = float(cs.get("log_share") or 0), bool(cs.get("note_tail"))
         worker.retry_delay = float(interject.settings(self.cfg.raw)["retry_delay"])
+        worker.task_id, worker.parent_id = task.id, (task.parent.id if task.parent else None)
+        if swteim:
+            worker.method = goalmod.method(int(swteim["max_steps"]), bool(swteim["clarify"]), str(swteim["method"]))
+            if swteim["remind"]:   # the order the method asks for, checked by the harness (GOAL.md, then the deliverable)
+                worker.goal_watch = goalmod.Watch(workdir, task.text, int(swteim["goal_by"]), int(swteim["deliver_by"]))
         if task.parent is None and not resume and task.history:   # a follow-up: start where the last turn left off
             worker.carry_from = self._previous_folder(turn_no, persona.name)
             if worker.carry_from is not None and self.cfg.lim("session_context"):
@@ -1095,7 +1532,7 @@ class Harness:
         try:
             if self._cancel.is_set():
                 raise Cancelled("stopped by the user")
-            result = worker.run(task.text, ctx, system, task.history, resume)
+            result = worker.run(request, ctx, system, task.history, resume)
             result.skills, result.llm = list(skills.skills), worker.llm   # the loaded one, if it escalated
             if task.parent is None:   # its follow-ups start on the strong model: no swap back and forth
                 self._escalated = worker.escalated
@@ -1178,6 +1615,26 @@ class Harness:
         return fut
 
     # -- helpers ---------------------------------------------------------------------
+    def _open_training(self) -> training.TrainingLog | None:
+        """Training data (jevh/training.py), when config `training` asks for it. It never gets in a turn's way."""
+        s = training.settings(self.cfg.raw)
+        if not s["enabled"]:
+            return None
+        try:
+            log = training.TrainingLog(self.cfg.workspace / "training.db", s)
+        except Exception as e:  # noqa: BLE001
+            print(f"training data: {type(e).__name__}: {e}", file=sys.stderr)
+            return None
+
+        def note(step: str, where: str, state: Any, questions: dict, resp: Any) -> None:
+            w = self._where()
+            try:
+                log.decision(step, where, state, questions, resp, self.session, w["turn"], w["persona"])
+            except Exception as e:  # noqa: BLE001
+                print(f"training data: {type(e).__name__}: {e}", file=sys.stderr)
+        self.jev.on_decision = note
+        return log
+
     def _where(self) -> dict[str, Any]:
         return {"turn": getattr(self._tl, "turn", self.turn_no), "persona": getattr(self._tl, "persona", ""),
                 "task": getattr(self._tl, "task", None), "kind": getattr(self._tl, "kind", "llm")}
@@ -1203,6 +1660,8 @@ class Harness:
             self._narrated.append(data["text"])
             self.on_event("say", {"task": task, "persona": data.get("persona", task.to), "text": data["text"],
                                   "narration": True})
+            if data.get("update"):   # (the worker's answer to an update, with no code beside it)
+                self._update_heard()
             return
         self.on_event(kind, {**data, "task_id": task.id})
 
@@ -1222,7 +1681,14 @@ class Harness:
         if not own and not mcp:
             return ToolDecision([])
         fallback = ToolDecision(list(own))  # Jev down: all guides (capability beats a lean prompt)
-        return self._safe("tools", lambda: self.jev.pick_tools(task.jev_text, own, mcp), fallback)
+        if lightmod.no_jev(self.jev.light):   # every guide, and the MCP tools of a server the request names, by words
+            named = [srv for srv in dict.fromkeys(k.partition(".")[0] for k in mcp)
+                     if re.search(rf"\b{re.escape(srv)}\b", task.jev_text, re.I)]
+            near = shortlist(task.jev_text, {k: f"{k} {d}" for k, d in mcp.items() if k.partition(".")[0] in named},
+                             self.cfg.lim("max_mcp_tools"))
+            return ToolDecision(list(own), mcp=near)
+        servers = self.mcp.about() if mcp else None
+        return self._safe("tools", lambda: self.jev.pick_tools(task.jev_text, own, mcp, servers), fallback)
 
     def devices_online(self) -> list[str]:
         hub = self.devices
@@ -1287,8 +1753,8 @@ class Harness:
         from .devices import wire
         hub = self.devices
         if hub is None:
-            raise RuntimeError("no devices here: the user's other computers connect to the dashboard (jevh dashboard / "
-                               "jevh app), not to the command line")
+            raise RuntimeError("no devices here: the user's other computers connect to the dashboard (paragon dashboard / "
+                               "paragon app), not to the command line")
         if op == "list":
             return hub.list() + [{"name": hub.here or "this computer", "here": True, "online": True,
                                   "note": "the hub itself: use the ordinary tools for it"}]
@@ -1379,6 +1845,23 @@ class Harness:
                                        files_from=last if DELIVERABLE.search(last) else None)
         return check
 
+    def _mcp_servers_for(self, persona: Persona) -> list[str]:
+        """The MCP servers this persona may call tools of (mcp_find() lists their tools)."""
+        if not (persona.code and persona.mcp and self.mcp):
+            return []
+        keys = [k for k in self.mcp.catalog() if persona.allows_mcp(k)]   # (started already: _pick_tools read it)
+        return list(dict.fromkeys(k.partition(".")[0] for k in keys))
+
+    def _mcp_find(self, persona: Persona, query: str, server: str | None = None, n: int = 8) -> list[str]:
+        """mcp_find() in the REPL: the MCP tools this persona may call that share the most words with `query`, as
+        signatures with their descriptions (one server's only, when `server` is given)."""
+        cat = {k: t for k, t in self.mcp.catalog().items() if persona.allows_mcp(k)
+               and (not server or k.partition(".")[0] == server)}
+        near = shortlist(str(query), {k: f"{k.replace('.', ' ')} {t.description}" for k, t in cat.items()}, int(n))
+        if not near and server:   # nothing shares a word: the server's first tools, so the worker sees what is there
+            near = list(cat)[:int(n)]
+        return [f"{cat[k].signature()}: {cat[k].description[:300]}" for k in near]
+
     def _mcp_call(self, persona: Persona, key: str, arguments: dict) -> str:
         if not persona.allows_mcp(key):
             raise PermissionError(f"{persona.name} may not use MCP tool {key}")
@@ -1403,6 +1886,13 @@ class Harness:
         # Jev down -> persona's own model: a slow right answer beats a fast wrong one
         return self._safe("tier", lambda: self.jev.pick_tier(task.jev_text, persona),
                           TierDecision("strong", None, "jev unavailable"))
+
+    def _jev_cancel(self) -> threading.Event | None:
+        """What ends the Jev call this thread is about to make (Jev.cancel_for)."""
+        kind = getattr(self._tl, "kind", "llm")
+        if kind == "learn":
+            return self.learner.cancel_flag()
+        return self._cancel if self._running and kind == "llm" else None
 
     def _check_llm(self) -> LLM:
         """The model that answers the decisions light Jev hands off (jevh/light.py): the quick model when there is one,

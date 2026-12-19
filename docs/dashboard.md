@@ -1,6 +1,6 @@
 # The dashboard's look
 
-`jevh dashboard` is one page, `jevh/web/static/index.html`: markup, styles and script together. This page covers
+`paragon dashboard` is one page, `jevh/web/static/index.html`: markup, styles and script together. This page covers
 how it is laid out, what you can change from the browser, and how to add a theme for everyone. (What each panel shows is in
 the [README](../README.md#dashboard).)
 
@@ -10,7 +10,7 @@ The left rail (a bar along the bottom on a phone) opens two kinds of view:
 
 - **Panels** (Inspector, Artifacts, Memory, Browser, History, Review, Notebook) open beside the chat, which stays in view.
   The same tab again, Esc or the X closes one.
-- **Pages** (Newsroom and Cron, below the rail's divider, and Settings, the sliders icon above Appearance) take the place of the chat
+- **Pages** (Newsroom, Calendar and Blueprint, below the rail's divider, and Settings, the sliders icon above Appearance) take the place of the chat
   and its panel, so they can use the whole width: the Newsroom's tiles fill as many columns as fit (a Large tile takes two),
   and Settings has its sections in a column of their own. **Chat** at the top of a page, Esc (outside a text field) or the
   page's rail button again goes back to the chat as you left it, scrolled where you were, with the panel that was open. A
@@ -21,18 +21,39 @@ Artifacts panel (switch both off with *Open panels and pages for you* in Appeara
 `closePanel` drive the panels and `showPage` and `showChat` the pages (`S.tab` is the open panel, `S.view` is `"chat"` or
 the page shown).
 
-## Cron
+## Calendar
 
-The clock icon below the divider opens **Cron**: jobs the assistant does on a schedule. **Add job** takes a name, what the assistant should do each
-time, and when: a cron expression (`30 8 * * 1-5`) or a phrase (`weekdays at 8:30`, `every 15 minutes`, `every monday at 2pm`, `monthly on the 1st`).
-The form says what it understood and when the job runs next as you type, and refuses a schedule faster than every 5 minutes. A job can be pinned to
-one assistant or left to Jev's routing.
+The calendar icon below the divider opens **Calendar**: a month view of tasks the assistant does on a day. Click a day, **Add task**:
+a title, what the assistant should do, and when - a day (`today`, `tomorrow`, a date), an optional time, and an optional repeat
+(`daily`, `weekdays at 8:30`, `every monday at 2pm`, a cron expression `30 8 * * 1-5`). The form says what it understood and when the
+task runs next as you type, and refuses a repeat faster than every 5 minutes. A task can be pinned to one assistant or left to Jev's
+routing. An assistant can put tasks on your calendar itself with its `calendar` tool.
 
-Each run is a turn of its own in a new session, so it never touches the chat; **Runs** on a job shows what each one did (the answer, how long, or
-why it failed) with **Open in chat** to carry on that session. **Run now** runs it at once without moving its schedule; **Stop** ends a run. A
-finished run shows a toast and puts a count on the rail's clock until you open the job's runs. Jobs only run while the dashboard is open; one
-whose time passed while it was closed (or while you were mid-turn for more than 10 minutes) is listed as *missed*, not run late. How it works:
-[architecture/23-cron.md](architecture/23-cron.md). The same from a terminal: `jevh cron`.
+Each run is a turn of its own in a new session, so it never touches the chat; **Runs** on a task shows what each one did (the answer,
+how long, or why it failed) with **Open in chat** to carry on that session. **Run now** runs it at once without moving its day;
+**Stop** ends a run; **Done** takes a one-off task off the calendar (**Undo done** puts it back), **Pause** keeps a task from
+running. A finished run shows a toast and puts a count on the rail's calendar icon until you open the task's runs. Tasks only run
+while the dashboard is open; one whose time passed while it was closed (or while you were mid-turn for more than 10 minutes) is
+listed as *missed*, not run late. The old Cron page's jobs came over once, as repeating tasks. How it works:
+[architecture/23-calendar.md](architecture/23-calendar.md). The same from a terminal: `paragon calendar`.
+
+
+## Blueprint
+
+The node icon below the divider opens **Blueprint**: workflows of assistants, drawn as a node graph. **New blueprint** opens the
+editor: **+ Assistant** and **+ Block** place nodes on the canvas, drag to place them, click a node to describe its part in the
+inspector (title, which assistant plays it, what it should do), and click a node's right dot then another node to wire the order
+— each worker sees the request, its own description and what the nodes wired into it produced. **Save** keeps the drawing; a
+team can be marked **Save as block**, which makes it one node of any other blueprint.
+
+**Run** asks what the team should work on and starts it: the whole team works in one session of its own, each worker a turn of
+it in the wired order, with nobody there to answer their questions. Each node's dot shows its state as the team works; the run's
+answer, and every node's, is kept under **Runs**, with **Open session** to carry on that session in the chat. **Stop** ends a
+run. A blueprint used as a block by another cannot be deleted until those wires are removed. You can also have the assistant
+compose one for you in the chat ("spin up a team for X") — teams are made by request only, never on the assistant's own
+initiative: it casts the workers, writes the part each plays and wires the order, and the team lands here to review, edit and
+run. How it works:
+[architecture/26-blueprint.md](architecture/26-blueprint.md). The same from a terminal: `paragon blueprint`.
 
 ## The chat bar
 
@@ -55,6 +76,22 @@ Measured live, 2026-10-24 (Qwen3.8 on Strata, `python evals/bench/thinking_level
 computing F(39) for F(40)); **Low** about the same as Medium; **None** 23/24 at 22 s on tasks where code does the work, but
 only 16/36 on questions it must reason through. **High** is the same as Auto on Strata. Auto stays the default; Medium is
 the faster choice when an occasional slip is acceptable.
+
+## Artifacts
+
+The Artifacts panel shows a file the same way on a phone as on a computer (`jevh/web/preview.py`):
+
+- **Pictures, video and audio** play in place. A format the browser can't play (an `.avi`, usually) gets a card with a download.
+- **PDF, Word, Excel, PowerPoint, EPUB and TIFF** become one picture per page on the server, drawn as you scroll to it, so an iPhone
+  shows every page of a PDF. Office files are drawn from their text and structure, so expect the words, not the exact layout.
+- **Markdown** is rendered, **CSV** is a table (the first 500 rows), other **text** shows its first 200 KB, and a **zip** lists what
+  is inside.
+- **Web pages** run sandboxed, opened where they were built, so their neighbouring files and what their scripts load are there.
+- **Anything else** gets a card saying what it is, with a download.
+
+A preview link carries a capability for that one session instead of the API token, because a media player or a sandboxed frame
+may send no cookie, and a generated page can read its own address. It is read-only, never serves the harness's own files in the
+session, and stops working when the dashboard restarts. Live check: `python evals/bench/artifact_preview.py`.
 
 ## Sending files
 
@@ -100,7 +137,7 @@ the top on a phone; the arrow keys move between them) are:
 | Models and search | the choices below |
 | Devices | your other computers the assistant can use (pair one with a code, rename it, remove it), and signing in: accounts, invite links, passwords. In the desktop app on another computer, a "This computer" card. See [devices.md](devices.md). |
 | Status | each model server (LM Studio, a llama.cpp server), the Jev adapter and backend, ComfyUI, the GPUs, add-ons that were skipped, and LM Studio's model swaps. The three dots at the top of the chat show the same at a glance and open this section. |
-| Updates | the harness version on disk, the update channel, new commits on GitHub, **Update now** and **Undo update**. A count on the Settings icon (and on this section) says how many commits are new. Once the code on disk is not what is running (an update or undo here, or `jevh update`, a `git pull` or a merge in a terminal), **Restart now** starts the harness again on it: see below. |
+| Updates | the harness version on disk, the update channel, new commits on GitHub, **Update now** and **Undo update**. A count on the Settings icon (and on this section) says how many commits are new. Once the code on disk is not what is running (an update or undo here, or `paragon update`, a `git pull` or a merge in a terminal), **Restart now** starts the harness again on it: see below. |
 
 Settings opens on the section it was last on. **Models and search** holds the few choices that are easy to get wrong in YAML.
 Appearance is about this screen and stays in your browser; these belong to the harness, so they are saved on this machine and
@@ -111,6 +148,8 @@ apply to every browser, the phone page and the command line.
 | Model | The model every assistant runs on (`models.strong`). "Each assistant's own" leaves each one on the model in its persona file. The list is what your local servers say they serve (LM Studio's models, loaded or not; the model a llama.cpp server has loaded); "Other" takes any `provider:model`, such as `anthropic:claude-opus-5-5`. |
 | Quick model | Where Jev sends easy tasks (`models.fast`). Off: every task uses the main model. |
 | Chat glass | How see-through the desktop app's orb chat is (`appearance.orb_glass`, 0 to 100). Unlike the rest, it is saved as soon as you let go of the slider, even while a turn runs, and every signed-in app's orb picks it up. The strip under it previews the look. |
+| Chat hotkey | The keys that show and hide the orb's chat from any app (`appearance.orb_hotkey`, Alt+Win+J until you change it; Turn off for none). Click the box and press the keys; saved at once, like the glass. In the desktop app it says whether this computer could take them, or that another app already holds them. |
+| Limits | **Team time limit** (`blueprint.timeout_minutes`) and **Team worker steps** (`blueprint.max_steps`) for Blueprint teams; **Assistant steps** (`limits.max_steps`) for the chat and Calendar tasks; **Calendar task time limit** (`calendar.timeout_minutes`); **Code time limit** (`limits.repl_timeout`). "Each assistant's own" leaves the steps to the persona (usually 300); `/goal` keeps its own. Used from the next run: a team already running keeps the limit it started with. |
 | Web search | The engine behind `web.search` and `web.ask` (workers) and the Newsroom's web widgets. **DuckDuckGo** needs nothing (it reads a web page, which can ask for a human check). **SearXNG** takes your server's address; its `settings.yml` must allow the `json` format. **Brave Search** takes an API key (api.search.brave.com has a free plan). **Test search** runs one real search with what is on the page, before you save. |
 
 Save sends only what you changed, and refuses a choice that cannot work in plain words (an unknown provider, a missing address
@@ -132,7 +171,7 @@ same command line again, in the same folder with the same environment. The page 
 turn can start once it has begun.
 
 - In the **desktop app** the whole app restarts: its window closes and opens again (in the tray if that is where it was).
-- **`jevh dashboard` in a terminal** comes back in a new console window (Windows). Started hidden, or on Linux or macOS, it
+- **`paragon dashboard` in a terminal** comes back in a new console window (Windows). Started hidden, or on Linux or macOS, it
   comes back in the background, its output in `workspace/restart-output.log` (the last restart's). `workspace/restart.log`
   says what each restart did and how long the old process took to exit: usually under a second, longer while a request is
   still running (the Status section's probes can take 15 s), since the server finishes what it is doing first.

@@ -2,7 +2,7 @@
 
 The raw results and summaries committed beside each eval (evals/*_raw.json, evals/bench/*_summary.txt, ...) are the
 numbers the README quotes and what `--offline` re-sweeps. A live run used to write over them: running an eval on your
-machine, or against another Jev backend, replaced the committed results and dirtied the checkout (which `jevh update`
+machine, or against another Jev backend, replaced the committed results and dirtied the checkout (which `paragon update`
 then had to stash). Now:
 
 - A live run writes to `<workspace>/evals/<jev backend>/` (outside git; e.g. workspace/evals/semif/), keeping each

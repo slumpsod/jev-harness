@@ -1,4 +1,4 @@
-"""jevh home: moving your own things out of the checkout (jevh/home.py), on a fake install."""
+"""paragon home: moving your own things out of the checkout (jevh/home.py), on a fake install."""
 import pytest
 import yaml
 
@@ -98,4 +98,4 @@ def test_move_leaves_the_checkout_as_shipped_and_everything_still_loads(install)
 def test_main_dry_run_by_default(install, capsys):
     repo, home = install
     assert homemod.main([]) == 0
-    assert "jevh home move" in capsys.readouterr().out and not home.exists()
+    assert "paragon home move" in capsys.readouterr().out and not home.exists()

@@ -7,8 +7,17 @@
                   Chosen in the chat bar, not on the Settings page: saved at once, even while a turn runs (save_thinking)
     Jev           full (the System One model makes every decision) or light (UNVERIFIED: a small model that runs on a
                   CPU makes the decisions it is good at; the rest go to the task's model, or are skipped: jevh/light.py)
+    Enhance       whether the message gets one look from the task's model before the worker starts (jevh/enhance.py):
+                  on, the worker is asked to do a clearer request; off (the default), your words go to it as typed.
+                  Chosen in the chat bar, saved at once, even while a turn runs (save_enhance)
     Chat glass    how see-through the desktop app's orb chat is (appearance.orb_glass, 0 solid to 100): saved at once,
                   on every computer signed in to this hub (the orb's chat page reads it with the conversation's state)
+    Limits        how long a Blueprint team or a Calendar task may run (blueprint/calendar.timeout_minutes), how many steps
+                  an assistant gets (limits.max_steps; a team's workers: blueprint.max_steps; "each assistant's own" is the
+                  persona's max_steps) and how long one piece of code may run (limits.repl_timeout). Used from the next
+                  run, without a restart
+    Chat hotkey   the keys that show and hide the orb's chat from anywhere (appearance.orb_hotkey, "" for none;
+                  jevh/hotkey.py): saved at once, like the glass; each computer's app registers it
 
 They are saved in `<workspace>/settings.yaml`, which jevh/config.py lays over every other config file, so a choice made in the
 tab wins and `config.yaml` / `config.local.yaml` (with their comments) are never rewritten. Delete the file, or press Reset,
@@ -19,6 +28,7 @@ The file may hold a Brave key, so it is created readable by you only, and the ke
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -34,6 +44,8 @@ from typing import Any
 
 import yaml
 
+from . import enhance
+from . import hotkey
 from . import light
 from .llm import THINKING_LEVELS, thinking_level
 from .config import SETTINGS_FILE, Config, load_config, read_settings
@@ -44,6 +56,18 @@ LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}   # the servers whose models are
 DISCOVER_TTL = 10.0
 _discovered: dict[str, tuple[float, list[dict]]] = {}
 _lock = threading.Lock()
+_saving = threading.RLock()   # one save at a time: each reads settings.yaml, changes a part and writes it all back
+
+
+def _one_at_a_time(fn):
+    """Saves run in turn. Live: six quick clicks on the Enhance chip sent six saves at once; two writers each kept the
+    layer they read (one change lost) and a replace while another held the file failed on Windows (WinError 5)."""
+
+    @functools.wraps(fn)
+    def run(*args: Any, **kwargs: Any) -> Any:
+        with _saving:
+            return fn(*args, **kwargs)
+    return run
 
 
 class SettingsError(ValueError):
@@ -67,23 +91,78 @@ def view(cfg: Config) -> dict[str, Any]:
             "search": {"provider": str(s.get("provider") or "duckduckgo"), "searxng_url": str(s.get("searxng_url") or ""),
                        "brave_key": bool(s.get("brave_api_key") or os.environ.get("BRAVE_SEARCH_API_KEY"))},
             "appearance": appearance(cfg), "jev": jev_view(cfg), "thinking": thinking_level(cfg.raw),
+            "enhance": enhance_view(cfg), "limits": limits_view(cfg),
             "file": str(path(cfg)), "saved": path(cfg).is_file()}
 
 
+# -- limits: time and steps (the Limits card) -------------------------------------------------------------------------
+# key on the page -> (config section, key, what it is called, lowest, highest, None allowed: "each assistant's own")
+LIMITS = {"team_minutes": ("blueprint", "timeout_minutes", "Team time limit", 5, 24 * 60, False),
+          "team_steps": ("blueprint", "max_steps", "Team worker steps", 10, 5000, True),
+          "calendar_minutes": ("calendar", "timeout_minutes", "Calendar task time limit", 5, 24 * 60, False),
+          "steps": ("limits", "max_steps", "Assistant steps", 10, 5000, True),
+          "code_minutes": ("limits", "repl_timeout", "Code time limit", 1, 24 * 60, False)}
+LIMIT_DEFAULTS = {"team_minutes": 60, "calendar_minutes": 60, "code_minutes": 30}
+
+
+def limits_view(cfg: Config) -> dict[str, int | None]:
+    """The limits in force: minutes, or steps (None: each assistant's own max_steps)."""
+    out: dict[str, int | None] = {}
+    for key, (sec, name, _what, _lo, _hi, _none) in LIMITS.items():
+        v = (cfg.raw.get(sec) or {}).get(name)
+        if key == "code_minutes":
+            v = round(float(v) / 60) if v else LIMIT_DEFAULTS[key]
+        out[key] = int(v) if v not in (None, "") else LIMIT_DEFAULTS.get(key)
+    return out
+
+
+def _clean_limits(layer: dict[str, Any], given: dict[str, Any]) -> None:
+    """Lay the chosen limits into the settings layer (SettingsError for a value out of range)."""
+    for key, v in given.items():
+        if key not in LIMITS:
+            raise SettingsError(f"unknown limit: {key}")
+        sec, name, what, lo, hi, none_ok = LIMITS[key]
+        if v in (None, "", "own"):
+            if not none_ok:
+                raise SettingsError(f"{what}: choose a number")
+            value = None
+        else:
+            try:
+                n = int(v)
+            except (TypeError, ValueError):
+                raise SettingsError(f"{what}: {v!r} is not a number") from None
+            if not lo <= n <= hi:
+                raise SettingsError(f"{what}: choose between {lo} and {hi}")
+            value = n * 60 if key == "code_minutes" else n
+        part = dict(layer.get(sec) or {}) if isinstance(layer.get(sec), dict) else {}
+        part[name] = value             # (None is saved as null: what the config files set is removed)
+        layer[sec] = part
+
+
 def jev_view(cfg: Config) -> dict[str, str]:
-    """{mode: full|light, checks: worker|off}: light Jev and where its handed-off decisions go (jevh/light.py)."""
+    """{mode: full|light|none, checks: worker|off}: light Jev or none and where its handed-off decisions go (jevh/light.py)."""
     s = light.settings(cfg.jev)
     return {"mode": s["mode"], "checks": s["checks"]}
 
 
-def appearance(cfg: Config) -> dict[str, int]:
-    """How the desktop app looks: {orb_glass: 0..100}."""
+def enhance_view(cfg: Config) -> dict[str, bool]:
+    """Whether the enhancer looks at the next message (jevh/enhance.py): off unless a config file or this file says on."""
+    return {"enabled": bool(enhance.settings(cfg.raw)["enabled"])}
+
+
+def appearance(cfg: Config) -> dict[str, Any]:
+    """How the desktop app looks and is called up: {orb_glass: 0..100, orb_hotkey: "Alt+Win+J" or "" for none}."""
     a = cfg.raw.get("appearance") or {}
+    a = a if isinstance(a, dict) else {}
     try:
-        glass = int(a.get("orb_glass", ORB_GLASS)) if isinstance(a, dict) else ORB_GLASS
+        glass = int(a.get("orb_glass", ORB_GLASS))
     except (TypeError, ValueError):
         glass = ORB_GLASS
-    return {"orb_glass": min(100, max(0, glass))}
+    try:
+        key = hotkey.normalize(a.get("orb_hotkey", hotkey.DEFAULT))
+    except hotkey.HotkeyError:   # (written by hand, and wrong: the default rather than none)
+        key = hotkey.DEFAULT
+    return {"orb_glass": min(100, max(0, glass)), "orb_hotkey": key}
 
 
 def providers_view() -> list[dict[str, str]]:
@@ -140,7 +219,34 @@ def model_options(cfg: Config, timeout: float = 2.0, fresh: bool = False) -> dic
         for models in found:
             out += models
     have = {m["group"] for m in out}
+    for n, p in wanted.items():   # a server the harness starts itself (engine: block): running, or offered to start
+        model = str((p.get("engine") or {}).get("model") or "")
+        if not p.get("engine"):
+            continue
+        for m in out:
+            if m["group"] == n:
+                m["loaded"] = True
+        if n not in have and model:
+            out.append({"value": f"{n}:{model}", "label": model, "group": n, "loaded": False, "starts": True})
+            have.add(n)
     return {"models": out, "down": [n for n in wanted if n not in have]}
+
+
+def start_chosen(cfg: Config) -> str | None:
+    """After a save: when the main model's server is one the harness starts (engine: block) and it is down, start it
+    now in the background (stopping the ones it swaps with), so the swap happens on Save, not on the next message.
+    -> the provider being started, or None."""
+    block = cfg.models.get("strong")
+    if not isinstance(block, dict):
+        return None
+    prov = cfg.providers.get(str(block.get("provider") or "")) or {}
+    if not prov.get("engine"):
+        return None
+    from .engine import for_provider
+    eng = for_provider(block["provider"], prov, cfg.providers)
+    with _lock:
+        _discovered.clear()   # the list changes as the servers swap
+    return block["provider"] if eng is not None and eng.start_async() else None
 
 
 # -- saving -----------------------------------------------------------------------------------------------------------
@@ -187,8 +293,8 @@ def _clean_jev(current: dict[str, Any], given: dict[str, Any]) -> dict[str, Any]
     out = {k: v for k, v in current.items() if k in ("mode", "light")}
     if "mode" in given:
         mode = str(given["mode"] or "").strip().lower()
-        if mode not in ("full", "light"):
-            raise SettingsError("Jev: choose full or light")
+        if mode not in ("full", "light", "none"):
+            raise SettingsError("Jev: choose full, light or none")
         out["mode"] = mode
     if "checks" in given:
         checks = str(given["checks"] or "").strip().lower()
@@ -198,6 +304,17 @@ def _clean_jev(current: dict[str, Any], given: dict[str, Any]) -> dict[str, Any]
     return out
 
 
+def _clean_enhance(current: Any, given: Any) -> dict[str, bool]:
+    """The enhancer's toggle as {enabled: bool} (jevh/enhance.py): on/off as a word or a real boolean."""
+    if isinstance(given, str):
+        level = given.strip().lower()
+        if level not in ("on", "off", "true", "false", "1", "0", "yes", "no"):
+            raise SettingsError("Enhance: choose on or off")
+        given = level in ("on", "true", "1", "yes")
+    return {**(current if isinstance(current, dict) else {}), "enabled": bool(given)}
+
+
+@_one_at_a_time
 def save(cfg: Config, change: dict[str, Any]) -> dict[str, Any]:
     """Validate `change` ({model?, fast?, thinking?, search?: {provider, searxng_url?, brave_api_key?}, jev?: {mode?, checks?}}), write it into the settings
     file (keeping what was saved before for the parts not mentioned), and load it into `cfg`. -> view(cfg).
@@ -218,7 +335,11 @@ def save(cfg: Config, change: dict[str, Any]) -> dict[str, Any]:
         if level not in THINKING_LEVELS:
             raise SettingsError(f"Thinking: choose one of {', '.join(THINKING_LEVELS)}")
         layer["thinking"] = {"level": level}
-    unknown = set(change) - {"model", "fast", "search", "jev", "thinking"}
+    if "enhance" in change:
+        layer["enhance"] = _clean_enhance(layer.get("enhance"), change["enhance"])
+    if isinstance(change.get("limits"), dict):
+        _clean_limits(layer, change["limits"])
+    unknown = set(change) - {"model", "fast", "search", "jev", "thinking", "enhance", "limits"}
     if unknown:
         raise SettingsError(f"unknown setting: {', '.join(sorted(unknown))}")
     _write(path(cfg), layer)
@@ -226,23 +347,34 @@ def save(cfg: Config, change: dict[str, Any]) -> dict[str, Any]:
     return view(cfg)
 
 
-def save_appearance(cfg: Config, change: dict[str, Any]) -> dict[str, int]:
-    """Save how the app looks ({orb_glass: 0..100}) at once: it changes no model, so it needs no Save and no idle hub.
-    -> appearance(cfg)."""
-    unknown = set(change) - {"orb_glass"}
-    if unknown or "orb_glass" not in change:
+@_one_at_a_time
+def save_appearance(cfg: Config, change: dict[str, Any]) -> dict[str, Any]:
+    """Save how the app looks and is called up ({orb_glass: 0..100} and/or {orb_hotkey: "Alt+Win+J" | ""}) at once:
+    it changes no model, so it needs no Save and no idle hub. -> appearance(cfg)."""
+    unknown = set(change) - {"orb_glass", "orb_hotkey"}
+    if unknown or not change:
         raise SettingsError(f"unknown setting: {', '.join(sorted(unknown)) or '(none)'}")
-    glass = change["orb_glass"]
-    if isinstance(glass, bool) or not isinstance(glass, (int, float)) or not 0 <= glass <= 100:
-        raise SettingsError("Chat glass: a number from 0 to 100")
+    new: dict[str, Any] = {}
+    if "orb_glass" in change:
+        glass = change["orb_glass"]
+        if isinstance(glass, bool) or not isinstance(glass, (int, float)) or not 0 <= glass <= 100:
+            raise SettingsError("Chat glass: a number from 0 to 100")
+        new["orb_glass"] = round(glass)
+    if "orb_hotkey" in change:
+        if change["orb_hotkey"] is not None and not isinstance(change["orb_hotkey"], str):
+            raise SettingsError("Chat hotkey: keys written like Alt+Win+J")
+        try:
+            new["orb_hotkey"] = hotkey.normalize(change["orb_hotkey"])
+        except hotkey.HotkeyError as e:
+            raise SettingsError(f"Chat hotkey: {e}") from None
     layer = read_settings(cfg.workspace)
-    layer["appearance"] = {**(layer.get("appearance") if isinstance(layer.get("appearance"), dict) else {}),
-                           "orb_glass": round(glass)}
+    layer["appearance"] = {**(layer.get("appearance") if isinstance(layer.get("appearance"), dict) else {}), **new}
     _write(path(cfg), layer)
     reload(cfg)
     return appearance(cfg)
 
 
+@_one_at_a_time
 def save_thinking(cfg: Config, level: Any) -> str:
     """Save the thinking level at once (the chat bar's picker): it changes no model, only what the next client asks of it,
     so it needs no Save and no idle hub. -> the level."""
@@ -256,6 +388,23 @@ def save_thinking(cfg: Config, level: Any) -> str:
     return thinking_level(cfg.raw)
 
 
+@_one_at_a_time
+def save_enhance(cfg: Config, enabled: Any) -> bool:
+    """Save the enhancer's toggle at once (the chat bar's chip, `paragon --enhance`, /enhance on|off): it changes no model
+    and starts nothing, so it needs no Save and no idle hub - the next message is what it applies to. -> the new state."""
+    layer = read_settings(cfg.workspace)
+    layer["enhance"] = _clean_enhance(layer.get("enhance"), enabled)
+    _write(path(cfg), layer)
+    reload(cfg)
+    return bool(enhance.settings(cfg.raw)["enabled"])
+
+
+def enhance_enabled(cfg: Config) -> bool:
+    with _saving:   # (not halfway through a save)
+        return bool(enhance.settings(cfg.raw)["enabled"])
+
+
+@_one_at_a_time
 def reset(cfg: Config) -> dict[str, Any]:
     """Forget every saved choice: the config files say what is used again."""
     try:
@@ -277,7 +426,14 @@ def _write(target: Path, layer: dict[str, Any]) -> None:
             os.chmod(tmp, 0o600)   # (it can hold an API key; on Windows this only drops the read-only flag)
         except OSError:
             pass
-        os.replace(tmp, target)
+        for attempt in range(10):
+            try:
+                os.replace(tmp, target)
+                break
+            except PermissionError:   # (Windows: a reader has the file open for a moment)
+                if attempt == 9:
+                    raise
+                time.sleep(0.05)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -293,7 +449,8 @@ def reload(cfg: Config) -> None:
     fresh = load_config(cfg.source, settings_dir=cfg.workspace)   # (the folder save() wrote to)
     cfg.models = fresh.models
     cfg.jev = fresh.jev
-    for key in ("models", "search", "appearance", "jev", "thinking"):
+    cfg.limits = fresh.limits
+    for key in ("models", "search", "appearance", "jev", "thinking", "enhance", "blueprint", "calendar", "limits"):
         if fresh.raw.get(key) is None:
             cfg.raw.pop(key, None)
         else:

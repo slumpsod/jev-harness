@@ -150,10 +150,14 @@ def test_a_silent_server_is_retried_twice(cfg):
 
 def test_a_malformed_final_call_is_read_leniently():
     """Live (Gemma 4 in LM Studio): arguments packed into a key, or left as raw text."""
-    from jevh.worker import final_params
+    from jevh.worker import final_params, call_to_code
     assert final_params({"answer_var='test_output',artifacts=[],answer": "[[8, 8, 9]]"}) == {"answer_var": "test_output"}
     assert final_params({"code": "answer='[[8, 8, 9], [8, 2, 9]]',artifacts=[]"}) == {"answer": "[[8, 8, 9], [8, 2, 9]]"}
     assert final_params({"answer": "ok", "artifacts": []}) == {"answer": "ok", "artifacts": []}
+    # flag 21: artifacts typed as one string of paths ("C:\\a.md, C:\\b.pdf") reaches final() whole, not
+    # character by character: _artifact_list (tests/test_repl.py) cuts it there
+    assert final_params({"answer": "ok", "artifacts": "a.md, b.pdf"}) == {"answer": "ok", "artifacts": "a.md, b.pdf"}
+    assert "'artifacts': 'a.md, b.pdf'" in call_to_code("final", {"answer": "ok", "artifacts": "a.md, b.pdf"}, {})
 
 
 def test_template_tokens_are_cut_from_a_call_and_a_runaway_call_still_runs(cfg):

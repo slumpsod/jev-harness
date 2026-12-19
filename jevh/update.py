@@ -1,13 +1,13 @@
 """Update the harness to the latest version on GitHub (the checkout's upstream branch).
 
-    jevh update            # show what's new, then update to it (or python -m jevh.update)
-    jevh update --check    # only show what's new
-    jevh update --test     # also run the test suite on the new version; undo the update if it fails
-    jevh update --undo     # go back to the version before the last update
-    jevh update --channel main         # this once, update from main instead of stable
-    jevh update --set-channel main     # from now on (stable | main | default)
-    jevh update --snapshots            # the data snapshots taken before updates
-    jevh update --restore-data <name>  # put one back (CLI and dashboard stopped)
+    paragon update            # show what's new, then update to it (or python -m jevh.update)
+    paragon update --check    # only show what's new
+    paragon update --test     # also run the test suite on the new version; undo the update if it fails
+    paragon update --undo     # go back to the version before the last update
+    paragon update --channel main         # this once, update from main instead of stable
+    paragon update --set-channel main     # from now on (stable | main | default)
+    paragon update --snapshots            # the data snapshots taken before updates
+    paragon update --restore-data <name>  # put one back (CLI and dashboard stopped)
 
 The same is /update in the CLI chat and the Harness version card in the dashboard's Settings, Updates.
 
@@ -49,8 +49,8 @@ BACKUP_REF, LANDED_REF, EDITS_REF = "refs/jevh/pre-update", "refs/jevh/post-upda
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DEFAULT_CHANNEL = "stable"   # used when the remote has it; otherwise the branch's own upstream
 # git stash makes commits, which needs a name even when the user never set one up
-_IDENT = {"GIT_AUTHOR_NAME": "jevh update", "GIT_AUTHOR_EMAIL": "jevh@localhost",
-          "GIT_COMMITTER_NAME": "jevh update", "GIT_COMMITTER_EMAIL": "jevh@localhost"}
+_IDENT = {"GIT_AUTHOR_NAME": "paragon update", "GIT_AUTHOR_EMAIL": "jevh@localhost",
+          "GIT_COMMITTER_NAME": "paragon update", "GIT_COMMITTER_EMAIL": "jevh@localhost"}
 
 
 class UpdateError(RuntimeError):
@@ -160,7 +160,7 @@ def _move(target: str, root: Path, test: bool = False, before_change=None) -> di
     extra = before_change() if before_change else {}
     saved = None
     if dirty:
-        git("stash", "push", "--quiet", "-m", f"jevh update: your edits on {before[:7]}", root=root)
+        git("stash", "push", "--quiet", "-m", f"paragon update: your edits on {before[:7]}", root=root)
         saved = git("rev-parse", "stash@{0}", root=root)
         git("update-ref", EDITS_REF, saved, root=root)
     note, pipped = None, False
@@ -294,7 +294,7 @@ def check(root: Path | None = None, fetch: bool = True, channel: str | None = No
         chosen = channel or get_channel(root)
         if chosen and chosen not in out["channels"]:
             raise UpdateError(f"there's no '{chosen}' channel on {remote} (have: {', '.join(out['channels'])}); "
-                              "jevh update --set-channel default goes back to the default")
+                              "paragon update --set-channel default goes back to the default")
         if not chosen and DEFAULT_CHANNEL in out["channels"]:
             chosen = DEFAULT_CHANNEL
         if chosen:
@@ -304,7 +304,7 @@ def check(root: Path | None = None, fetch: bool = True, channel: str | None = No
                 target = git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}", root=root)
             except UpdateError:
                 raise UpdateError(f"branch {branch} doesn't track a GitHub branch: git checkout main, "
-                                  "or pick a channel: jevh update --set-channel main") from None
+                                  "or pick a channel: paragon update --set-channel main") from None
         out["channel"], out["upstream"] = chosen or target.split("/", 1)[-1], target
         out["latest"] = _info(target, root)
         ahead, behind = git("rev-list", "--left-right", "--count", f"HEAD...{target}", root=root).split()
@@ -384,9 +384,9 @@ def describe(st: dict) -> str:
     if st["in_way"]:
         lines.append(f"can't update: it adds {', '.join(st['in_way'])}, which you already have as your own file(s)")
     if st["previous"]:
-        lines.append(f"before the last update: {st['previous']['sha']} (jevh update --undo goes back)")
+        lines.append(f"before the last update: {st['previous']['sha']} (paragon update --undo goes back)")
     if st.get("channel"):
-        lines.append(f"channel: {st['channel']}" + ("" if st["channel"] == "main" else " (jevh update --set-channel main for every change as it lands)"))
+        lines.append(f"channel: {st['channel']}" + ("" if st["channel"] == "main" else " (paragon update --set-channel main for every change as it lands)"))
     return "\n".join(lines)
 
 
@@ -403,14 +403,14 @@ def done(r: dict) -> str:
         msg += f" {r['deps_note']}." if r["deps_note"] else " New dependencies installed."
     if r.get("undone") and r.get("pre_update_snapshot"):
         msg += (f" Your data is as you left it; if the older version has trouble reading it: "
-                f"jevh update --restore-data {r['pre_update_snapshot']} (with the harness stopped).")
+                f"paragon update --restore-data {r['pre_update_snapshot']} (with the harness stopped).")
     elif r.get("snapshot"):
         msg += f" Data snapshot: {r['snapshot']}."
     return msg + " Restart to use it."
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="jevh update", description="Update the harness from GitHub, keeping your edits.")
+    ap = argparse.ArgumentParser(prog="paragon update", description="Update the harness from GitHub, keeping your edits.")
     ap.add_argument("--check", action="store_true", help="only show what's new")
     ap.add_argument("--test", action="store_true", help="run the test suite on the new version; undo the update if it fails")
     ap.add_argument("--undo", action="store_true", help="go back to the version before the last update")

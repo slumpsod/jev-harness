@@ -1,25 +1,37 @@
-"""Terminal chat for the harness, and the `jevh` command.
+"""Terminal chat for the harness, and the `paragon` command.
 
     jevh [--as persona] [--project path] [--watch] [--verbose] [--config path]   # chat
-    jevh dashboard [--port 8740] [--no-browser]    # the dashboard (python -m jevh.web)
-    jevh update [--check]                          # update from GitHub (python -m jevh.update)
-    jevh failures | jevh review                    # the failure log, flagged sessions
-    jevh notebook                                  # your notebook of ideas and problems
-    jevh newsroom                                  # the Newsroom: widgets that follow news and posts (docs/newsroom.md)
-    jevh cron                                      # cron jobs: tasks done on a schedule (docs/architecture/23-cron.md)
-    jevh home [move]                               # move your own things out of the checkout
-    jevh app                                       # the desktop app: the dashboard in a window, a tray icon (docs/devices.md)
-    jevh users add|list|password|remove            # accounts that sign in to the dashboard from other devices
-    jevh device pair|run|status|pause|resume       # let a hub's assistant use this computer (docs/devices.md)
+    paragon dashboard [--port 8740] [--no-browser]    # the dashboard (python -m jevh.web)
+    paragon update [--check]                          # update from GitHub (python -m jevh.update)
+    paragon failures | paragon review                    # the failure log, flagged sessions
+    paragon skills consolidate [--apply] | paragon skills unmerge <name>  # merge skills that are one job (jevh/consolidate.py)
+    paragon notebook                                  # your notebook of ideas and problems
+    paragon newsroom                                  # the Newsroom: widgets that follow news and posts (docs/newsroom.md)
+    paragon calendar                                 # calendar: tasks the assistant does on a day (docs/architecture/23-calendar.md)
+    paragon blueprint                                 # blueprints: workflows of assistants as a node graph (docs/architecture/26-blueprint.md)
+    paragon home [move]                               # move your own things out of the checkout
+    paragon app                                       # the desktop app: the dashboard in a window, a tray icon (docs/devices.md)
+    paragon users add|list|password|remove            # accounts that sign in to the dashboard from other devices
+    paragon device pair|run|status|pause|resume       # let a hub's assistant use this computer (docs/devices.md)
 
-(`python -m jevh.cli` works the same as `jevh` without installing it.)
+(`python -m jevh.cli` works the same as `paragon` without installing it.)
 
 Ctrl-C during a turn stops it (model, running code, hand-offs); a worker's question is
 asked right here in the terminal. What you type while a task runs is added to its prompt (jevh/interject.py);
 a question about progress ("how's it going?") is answered on the side instead. /queue <text> holds a message
 for after, /btw <question> asks, /stop stops (Ctrl-C does too), /steer <text> always adds.
 
-Commands: /as <persona> (pin), /auto (let Jev route), /tier auto|fast|strong,
+/goal <request> runs a long task the S.W.T.E.I.M. way (Start With The End In Mind, jevh/goal.py): the finished
+product is described as checkable behaviour first, unclear points are asked about, the plan is worked out backwards
+from the end and each step is tested, with up to 600 steps (goal.max_steps). Benched in evals/bench/goal_swteim.py.
+
+/enhance [on|off] turns the prompt enhancer on for the session (jevh/enhance.py): before the worker starts, the
+model that will do the task takes one look at your message - clear messages go to it untouched, a vague one is
+rewritten from what the conversation already says, and a request that could be two different things is asked about
+first. `*` before a message skips the look once. What you typed stays what the turn records. `paragon --enhance` starts
+the session with it on (not saved); /enhance on|off is saved (settings.yaml) for the next session too.
+
+Commands: /as <persona> (pin), /auto (let Jev route), /tier auto|fast|strong, /enhance [on|off],
 /project <path> (open a project folder; "/project off" closes it), /watch [on|off] (see the
 browser tool work in a visible window), /facts, /forget <id>, /usage, /failures [n|kind],
 /bad [what was wrong] (the last answer was wrong: logged as a failure for refinement),
@@ -30,6 +42,7 @@ and says whether it failed), /verdict failure|not_failure [why] (your own verdic
 /idea <text>, /problem <text>, /jot <text> (write it in the notebook), /notebook [ideas|problems|notes|done|all|words]
 (list it; /notebook done|reopen|pin|unpin|rm|show <id>),
 /personas, /persona approve|activate|delete <name> (personas the harness created), /forge,
+/assign [dry] [fresh] (Jev gives each skill a home persona; jevh/tiers.py), /tiers (what Jev reads first),
 /skills, /trace, /verbose, /jev (health), /update [check|test|undo|channel [name]] (update the harness from GitHub),
 /reset, /quit
 """
@@ -48,6 +61,7 @@ from rich.markdown import Markdown
 from rich.markup import escape as esc
 from rich.panel import Panel
 
+from . import enhance as enh
 from .config import load_config
 from .orchestrator import Harness
 from . import update
@@ -280,6 +294,11 @@ class Printer:
                 console.print("[yellow]  → stopping...[/]")
         elif kind == "say":
             console.print(f"[bold cyan]  {esc(data['persona'])}:[/] {esc(data['text'])}")
+            for f in data.get("files") or []:
+                console.print(f"[cyan]    file: {esc(f)}[/]")
+        elif kind == "work":   # what the task has made so far, for "how's it going?" (jevh/show_work.py)
+            for f in data.get("files") or []:
+                console.print(f"[cyan]    so far: {esc(f)}[/]")
         elif kind == "resuming":
             console.print(f"[cyan]  continuing the turn that was cut off at step {data.get('step')}:[/] "
                           f"{esc(data['task'][:120])}")
@@ -342,26 +361,84 @@ def notebook_chat(h, cmd: str, arg: str) -> None:
                   if c["all"] else "the notebook is empty (/idea, /problem or /jot to start it)")
 
 
+def assignment_lines(done: list) -> list[str]:
+    """What /assign did, one line per skill; the skills that fit no persona last."""
+    if not done:
+        return ["every skill already has a home (/assign fresh looks at them all again)"]
+    out = [f"{a.skill} -> {', '.join(a.personas)} ({a.by})" for a in done if a.personas]
+    for a in done:
+        if not a.personas:
+            what = (f"drafted {a.created}, which did not go live" if a.created else "would get a new persona" if a.orphan
+                    else "no clear home")
+            out.append(f"{a.skill} -> second tier for everyone: {what}" + (f" (none {a.none:.2f})" if a.none is not None else ""))
+    return out
+
+
+def tier_lines(h) -> list[str]:
+    """What Jev reads first, for each persona, and what waits behind it."""
+    first, back = h._persona_shelves()
+    out = [f"personas read first: {', '.join(first)}", f"personas behind them: {', '.join(back) or 'none'}"]
+    if not h.tiers.started():
+        return out + ["skills: not assigned yet, every persona reads all it is allowed (run /assign)"]
+    for name, p in h.personas.items():
+        shelves = h.tiers.skill_shelves(p, h.roster) or ([], [])
+        out.append(f"{name}: reads {len(shelves[0])} skills first ({', '.join(shelves[0]) or 'none'}); {len(shelves[1])} behind them")
+    return out
+
+
+def read_answer(q: dict, console) -> str:
+    """The reply typed at the terminal for a question (hidden when it is a secret one), or "(no answer)" when nobody
+    is at the terminal: `paragon -c` started by a script has no terminal, and the EOF there must not kill the turn."""
+    try:
+        reply = getpass.getpass("answer (hidden) › ") if q.get("secret") else input("answer › ")
+    except EOFError:
+        console.print("[dim]  nobody is at the terminal: answering (no answer)[/]")
+        return "(no answer)"   # (what an empty reply already answers with)
+    return reply.strip() or "(no answer)"
+
+
+def assign_main(argv: list[str]) -> int:
+    """`paragon assign [--dry-run] [--fresh] [--no-create]`: give every skill its home persona."""
+    ap = argparse.ArgumentParser(prog="paragon assign", description=assign_main.__doc__)
+    ap.add_argument("--dry-run", action="store_true", help="say where each would go; write nothing and draft no persona")
+    ap.add_argument("--fresh", action="store_true", help="look at every skill again, not just the new ones")
+    ap.add_argument("--no-create", action="store_true", help="leave a skill that fits nothing in the second tier, no new persona")
+    a = ap.parse_args(argv)
+    h = Harness()
+    print("\n".join(assignment_lines(h.assign_skills(a.fresh, not a.no_create, a.dry_run))))
+    return 0
+
+
 def subcommand(name: str):
     """`jevh <name> ...` -> that module's main(argv), imported only when used (the dashboard needs fastapi)."""
+    if name == "assign":
+        return assign_main
     if name in ("dashboard", "web"):
         from .web.__main__ import main
     elif name == "update":
         main = update.main
     elif name == "failures":
         from .failures import main
+    elif name == "training":
+        from .training import main
     elif name == "review":
         from .review import main
+    elif name == "skills":
+        from .consolidate import main
     elif name == "notebook":
         from .notebook import main
     elif name == "newsroom":
         from .newsroom import main
-    elif name == "cron":
-        from .cron import main
+    elif name == "calendar":
+        from .calendar import main
+    elif name == "blueprint":
+        from .blueprint import main
     elif name == "home":
         from .home import main
     elif name == "context":
         from .context import main
+    elif name == "engine":
+        from .engine import main
     elif name == "users":
         from .accounts import main
     elif name == "device":
@@ -377,7 +454,7 @@ def main(argv: list[str] | None = None) -> int | None:
     argv = sys.argv[1:] if argv is None else argv
     if argv and (sub := subcommand(argv[0])):
         return sub(argv[1:])
-    ap = argparse.ArgumentParser(prog="jevh", epilog="other commands: jevh dashboard | app | users | device | update | home | failures | review | context "
+    ap = argparse.ArgumentParser(prog="paragon", epilog="other commands: paragon dashboard | app | users | device | update | home | failures | review | skills | context | engine "
                                                       "(each takes --help)")
     ap.add_argument("--config")
     ap.add_argument("--as", dest="pin", help="pin a persona (skip routing)")
@@ -388,7 +465,10 @@ def main(argv: list[str] | None = None) -> int | None:
     ap.add_argument("--model", help="put every persona on one model for testing, e.g. lmstudio:qwen3-4b")
     ap.add_argument("--project", help="open a project folder for personas with the project tool")
     ap.add_argument("--watch", action="store_true", help="show the browser tool's window with Jev's picks outlined")
-    ap.add_argument("--update", action="store_true", help="same as: jevh update")
+    ap.add_argument("--enhance", nargs="?", const="on", default=None, choices=["on", "off"], metavar="on|off",
+                    help="the prompt enhancer (jevh/enhance.py): the task's model takes one look at your message "
+                         "before the worker starts. This run only: /enhance on|off saves it for the next session")
+    ap.add_argument("--update", action="store_true", help="same as: paragon update")
     a = ap.parse_args(argv)
     if a.update:
         return update.main([])
@@ -400,6 +480,8 @@ def main(argv: list[str] | None = None) -> int | None:
         h.set_project(a.project)
     if a.watch:
         h.watch_browser = True
+    if a.enhance:
+        h.set_enhance(a.enhance, persist=False)
     pin = a.pin
     last = None
     hints: list[int] = []   # the typing hint is shown once per session
@@ -434,8 +516,7 @@ def main(argv: list[str] | None = None) -> int | None:
                     reader.clear()
                     opts = f"  [{' / '.join(q['options'])}]" if q["options"] else ""
                     console.print(f"\n[bold magenta]{esc(q['persona'])} asks:[/] {esc(q['question'])}{esc(opts)}")
-                    reply = getpass.getpass("answer (hidden) › ") if q.get("secret") else input("answer › ")
-                    h.answer(q["id"], reply.strip() or "(no answer)")
+                    h.answer(q["id"], read_answer(q, console))
                 said = reader.poll() if not h.pending_questions() else None
                 if said and said.strip():   # a message for the running task (jevh/interject.py)
                     res = h.interject(said)
@@ -472,7 +553,7 @@ def main(argv: list[str] | None = None) -> int | None:
         h.wait_learning()
         return
 
-    console.print(f"[bold]jev harness[/] · session {h.session} · personas: {', '.join(h.personas)}"
+    console.print(f"[bold]Paragon[/] · session {h.session} · personas: {', '.join(h.personas)}"
                   f" · skills: {len(h.roster)}  [dim](/help for commands)[/]")
     show_problems(h)
     while True:
@@ -505,6 +586,13 @@ def main(argv: list[str] | None = None) -> int | None:
             elif cmd == "watch":
                 h.watch_browser = not h.watch_browser if arg.strip() not in ("on", "off") else arg.strip() == "on"
                 console.print(f"watch browser: {'on (a visible window from the next task)' if h.watch_browser else 'off'}")
+            elif cmd == "enhance":
+                try:
+                    want = arg.strip().lower()
+                    state = h.set_enhance(want if want in ("on", "off") else not enh.settings(h.cfg.raw)["enabled"])
+                    console.print(f"enhance: {'on (the next message gets one look from the model; settings.yaml keeps it)' if state else 'off (your words go to the worker as typed)'}")
+                except (ValueError, OSError) as e:
+                    console.print(f"[red]{esc(str(e))}[/]")
             elif cmd == "resume":
                 found = h.resumable(10)
                 if not found:
@@ -619,6 +707,14 @@ def main(argv: list[str] | None = None) -> int | None:
                 with console.status("checking learned skills for one no persona wants..."):
                     made = h.forge_sweep()
                 console.print(", ".join(f"created {m.name}" for m in made) or "no learned skill needed a new persona")
+            elif cmd == "assign":
+                with console.status("asking Jev where each skill belongs..."):
+                    done = h.assign_skills(fresh="fresh" in arg, dry_run="dry" in arg)
+                for line in assignment_lines(done):
+                    console.print(esc(line))
+            elif cmd == "tiers":
+                for line in tier_lines(h):
+                    console.print(esc(line))
             elif cmd == "skills":
                 for s in h.roster.values():
                     tag = " [yellow](draft: learned, not reviewed)[/]" if s.draft else ""
@@ -673,9 +769,16 @@ def main(argv: list[str] | None = None) -> int | None:
                     console.print(f"[green]{esc(update.done(r))}[/]" + (" (/quit, then start jevh again)" if r.get("to") != r.get("from") else ""))
                 except update.UpdateError as e:
                     console.print(f"[red]{'undo' if sub == 'undo' else 'update'} failed: {esc(str(e))}[/]")
+            elif cmd == "goal":
+                if not arg.strip():
+                    console.print("usage: /goal <request>  (a long task: described end to end first, then built backwards)")
+                    continue
+                run(msg)
             elif cmd == "reset":
                 mode, project, watch = h.tier_mode, h.project, h.watch_browser
+                old = h
                 h = Harness(h.cfg, on_event=printer, model_override=a.model)
+                old.close()   # (the new session is in: the old harness would else keep its MCP servers running)
                 h.tier_mode, h.project, h.watch_browser = mode, project, watch
                 console.print(f"new session {h.session}")
             else:

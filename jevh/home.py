@@ -1,7 +1,7 @@
 """Move your own things out of the checkout into a home folder, so updates never touch them.
 
-    jevh home              # where your things are now, and what `jevh home move` would do (changes nothing)
-    jevh home move         # do it (asks first; --yes to skip the question). Stop the CLI and dashboard first.
+    paragon home              # where your things are now, and what `paragon home move` would do (changes nothing)
+    paragon home move         # do it (asks first; --yes to skip the question). Stop the CLI and dashboard first.
 
 The home folder is JEVH_HOME, default ~/.jevh. Once it exists, the harness lays <home>/config.yaml over
 config.yaml and looks in <home>/personas and <home>/skills before the built-in ones (jevh/config.py).
@@ -34,7 +34,7 @@ import yaml
 from .config import PATH_KEYS, PATH_LISTS, ROOT, home_path, load_config, merged
 
 LESSONS_HEADING = "## Lessons from past runs"
-HOME_README = """# Your jev-harness folder
+HOME_README = """# Your Paragon folder
 
 The harness keeps your own things here, outside its code checkout, so updates never touch them.
 
@@ -239,7 +239,7 @@ def show(steps: list[dict], home: Path) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="jevh home", description="Move your own things out of the checkout.")
+    ap = argparse.ArgumentParser(prog="paragon home", description="Move your own things out of the checkout.")
     ap.add_argument("action", nargs="?", choices=["show", "move"], default="show")
     ap.add_argument("--yes", action="store_true", help="don't ask before moving")
     a = ap.parse_args(argv)
@@ -248,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     print(show(steps, home))
     if a.action == "show" or not any(s["how"] != "list" for s in steps):
         if a.action == "show" and steps:
-            print("\njevh home move does this (stop the CLI and dashboard first)")
+            print("\nparagon home move does this (stop the CLI and dashboard first)")
         return 0
     if not a.yes and input("\nmove them now? (stop the CLI and dashboard first) [y/N] ").strip().lower() not in ("y", "yes"):
         return 1

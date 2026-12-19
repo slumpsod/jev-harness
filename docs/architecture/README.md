@@ -1,4 +1,4 @@
-# Jev Harness architecture
+# Paragon architecture
 
 These pages map every part of the harness and show what data crosses between its loops. Each
 diagram is Mermaid (GitHub renders it), and every arrow names the function that sends the data
@@ -24,12 +24,15 @@ name.
 | [14 Skill / hook router](14-skill-hook-router.md) | Proposed: checks that run in the final() gate, and a router that turns checkable skills into hooks |
 | [15 Persona creation](15-persona-creation.md) | A persona drafted when a request or a learned skill fits none: live but fenced, gated, reviewed in the dashboard (live bench: `evals/bench/persona_creation.py`) |
 | [16 Interjection](16-interjection.md) | A message sent while a task runs: added to the task's prompt (cuts the model's reply in progress and steers the task), unless it is a question about progress (an instant line, then a quick reply by the task's own model); `/queue` and `/stop` are commands; how a reply is cut, what LM Studio and vLLM do with it (live bench: `evals/bench/interject.py`) |
-| [17 Context length](17-context-length.md) | The context window a model is loaded with, asked of LM Studio (or set in config), and the compaction limit made of it; `jevh context` (live check: `evals/bench/context_detect.py`) |
+| [17 Context length](17-context-length.md) | The context window a model is loaded with, asked of LM Studio (or set in config), and the compaction limit made of it; `paragon context` (live check: `evals/bench/context_detect.py`) |
 | [19 The desktop tool](19-desktop.md) | `desktop`: the worker operates apps on the user's own Windows computer (UI Automation): windows, controls, typing, keys, dialogs; Jev picks the window, control, value and checks the result (benches: `evals/bench/desktop_tasks.py`, `evals/desktop_cases.py`, `evals/tool_cases.py`) |
 | [20 The Newsroom](20-newsroom.md) | Dashboard widgets that follow news, X posts and feeds and notify the user: asked for in the chat (the `newsroom` tool), refreshed by a timer in the dashboard, alerts by keyword or by Jev's judgement (unverified; benches: `evals/newsroom_cases.py`, `evals/bench/newsroom.py`) |
 | [21 Settings](21-settings.md) | The dashboard's Settings page (Models and search): the model, the quick model and the web search engine, saved as one more config layer (`workspace/settings.yaml`) and applied to a running harness between turns |
-| [22 Devices and sign-in](22-devices.md) | The user's other computers (files, shell, screen, browser and desktop tools) connected to the dashboard by one outgoing WebSocket each; accounts that sign in from other devices; `jevh app` (window, tray, device agent) (offline tests; live: `evals/devices_cases.py`, `evals/bench/devices.py`) |
-| [23 Cron jobs](23-cron.md) | The dashboard's Cron page: requests the assistant carries out on a schedule, each in a session of its own; the schedule, the timer (waits while you work, missed runs, two dashboards), one run with nobody to answer (unverified; bench: `evals/bench/cron.py`) |
+| [22 Devices and sign-in](22-devices.md) | The user's other computers (files, shell, screen, browser and desktop tools) connected to the dashboard by one outgoing WebSocket each; accounts that sign in from other devices; `paragon app` (window, tray, device agent) (offline tests; live: `evals/devices_cases.py`, `evals/bench/devices.py`) |
+| [23 Calendar](23-calendar.md) | The dashboard's Calendar page: a month view of tasks the assistant does on a day (made by you, by `paragon calendar`, or by an assistant's `calendar` tool), each run in a session of its own; the day and repeat, the timer (waits while you work, missed runs, two dashboards), one run with nobody to answer, the migration from the old Cron page (unverified; bench: `evals/bench/calendar.py`) |
+| [24 Tiers](24-tiers.md) | What Jev reads first: each skill's home persona, skills and personas moving back a tier when unused and forward when used, the fallback, `paragon assign` |
+| [25 Training data](25-training.md) | Keeping real decisions for the next small Jev: who answered each one, what happened after, the strong model judging when idle, masking, and the export. Off by default. |
+| [26 Blueprints](26-blueprint.md) | The dashboard's Blueprint page: workflows of assistants drawn as a node graph — place them, describe their part, wire the order, run the team in one session; a saved team is a block another blueprint can use as one node. The assistant composes and edits them from the chat too (the `blueprint` worker tool, the `blueprint-teams` skill) |
 | [18 Session history](18-session-history.md) | The dashboard's History tab: past sessions, each put by Jev in the category of the assistant whose field it is about (asked once per session in the background; live check: `evals/bench/history.py`, eval: `evals/session_category_cases.py`) |
 
 Keeping them current: [tools/](tools/README.md) re-anchors every `file:line` after the code moves, checks
@@ -222,7 +225,7 @@ usage row and model call is tagged from it (`_where`, `orchestrator.py:592`).
 | Docked browser ports | `workspace/sessions/<session>/browsers/<pid>.json` | browser `Session` (`tools/browser.py:440`) | dashboard BrowserDock |
 | Learned skills and lessons | `skills/learned/learned-*/SKILL.md`, `skills/_lessons/<name>.md` | Learner | `load_roster` (next turn) |
 | Failures | `workspace/failures.db` table `failures` | `FailureLog.record` (`failures.py:87`) | `/failures`, dashboard, `python -m jevh.failures`, refine |
-| Newsroom widgets, items, notifications | `workspace/newsroom.db` tables `widgets`, `items`, `notes`, `meta` | `Newsroom` (`newsroom.py`) from the worker's `newsroom` tool and the dashboard's runner | the Newsroom page, `jevh newsroom` |
+| Newsroom widgets, items, notifications | `workspace/newsroom.db` tables `widgets`, `items`, `notes`, `meta` | `Newsroom` (`newsroom.py`) from the worker's `newsroom` tool and the dashboard's runner | the Newsroom page, `paragon newsroom` |
 | Flagged sessions, notes, verdicts | `workspace/reviews.db` tables `flags`, `notes` | `ReviewLog` (`review.py:51`) | `/flags`, dashboard, `python -m jevh.review` |
 | Refinement attempts | `workspace/refine/<id>/`: state, `cases.json`, `results.jsonl`, `try<k>.diff`, `report.md`; `rejections.jsonl` | `Refiner` (`refine/loop.py:117`) | `python -m jevh.refine status / report` |
 | Config | `config.yaml` + `config.local.yaml` | you | `load_config` (`config.py:73`) |

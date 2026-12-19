@@ -131,7 +131,21 @@ CHARS_PER_TOKEN = 3.2      # conservative for code-heavy transcripts (context-si
 STEER_NOTE = ('[Message from the user, sent while you were working: "{text}"\n'
               "Take it into account from here on: if it changes what they want, follow it instead of the earlier "
               "request. If it asks you something, answer it now with say(\"...\") - they are waiting and see nothing "
-              "of your thinking - then carry on. Your REPL variables and files are as you left them.]")
+              "of your thinking - and if it asks to see the work, send it: say(\"...\", files=[paths]). Then carry on. "
+              "Your REPL variables and files are as you left them.]")
+# A question about progress (jevh/interject.py). Not a change to the request: it never joins the text the final() gate
+# judges, and it cuts nothing.
+UPDATE_NOTE = ('[The user asked for an update while you work: "{text}"\n'
+               "They want to see the work, not read about it. In your next step call say(\"where it stands, in a sentence "
+               "or two\", files=[paths]) with what you have right now: the file as it is (a draft is fine), a screenshot "
+               "of what you are working on (browser.screenshot() and desktop.screenshot() return a path), or, if there "
+               "is no file yet, the partial results themselves in the text. Answer anything specific they asked. Send "
+               "what exists: don't make a file just for this. Do it in the same step as your next piece of work if you "
+               "can, then carry on with the task. This changes nothing about what they asked for: don't start again, "
+               "and don't call final() until the task is really done.]")
+UPDATE_SHOWN = ("\n[Already in their chat, as they are now: {names}. Send what is newer or different, if anything; if nothing is, "
+                "just say where it stands.]")
+UPDATE_SENT = "[That went to the user as your update. Carry on with the task; call final() when it is really done.]"
 STEER_REPLACE = ('[Message from the user, sent while you were working: "{text}"\n'
                  "This replaces the request you were given: drop what you were doing for it, do this instead, and "
                  "hand over only what this asks for. Your REPL variables and files are as you left them.]")
@@ -252,11 +266,11 @@ OPEN_FENCE_RE = re.compile(r"```(?:python|py)[ \t]*\n")
 XML_CALL_RE = re.compile(r"<function=(\w+)>(.*?)(?:</function>|</tool_call>|\Z)", re.DOTALL)
 XML_PARAM_RE = re.compile(r"<parameter=(\w+)>\s*(.*?)\s*(?:</parameter>|(?=<parameter=)|\Z)", re.DOTALL)
 PRIMARY = {"web": "ask", "browser": "do", "project": "find", "comfy": "run"}   # a bare "question=" etc.
-REPL_CALLS = {"final", "ask_user", "say", "recall", "remember", "request", "save_artifact", "load_artifact", "peek",
+REPL_CALLS = {"final", "ask_user", "ask_location", "say", "recall", "remember", "request", "save_artifact", "load_artifact", "peek",
               "report_failure"}
 
 
-FINAL_KEYS = {"answer", "answer_var", "artifacts"}
+FINAL_KEYS = {"answer", "answer_var", "artifacts", "worth_a_skill"}
 
 
 def final_params(params: dict[str, Any]) -> dict[str, Any]:
@@ -425,7 +439,9 @@ FINAL_TOOL = {"type": "function", "function": {
     "parameters": {"type": "object", "properties": {
         "answer_var": {"type": "string", "description": "name of the REPL variable holding the answer"},
         "answer": {"type": "string", "description": "a short answer written out"},
-        "artifacts": {"type": "array", "items": {"type": "string"}, "description": "file paths to hand over"}}}}}
+        "artifacts": {"type": "array", "items": {"type": "string"}, "description": "file paths to hand over"},
+        "worth_a_skill": {"type": "boolean", "description": "true only if this work is worth a written guide (your guide "
+                                                            "says when); it is written after you finish"}}}}}
 
 WORKDIR_MARK = "<your working folder>"   # the worker fills in the real path
 PACKAGES = ["numpy", "pandas", "scipy", "PIL", "pymupdf", "matplotlib", "requests", "bs4", "sklearn", "networkx",
@@ -479,13 +495,23 @@ In the REPL:
   anything hard to undo, like an order, a payment, sending or deleting - or a change to this computer's
   setup: installing into the harness's Python, editing environment variables or the registry, removing
   Docker volumes).
-- say(text): tell the user something now and keep working - above all the answer to a question they
-  send while you work (they see nothing of your thinking or code until you finish).
+- ask_location(why) -> dict: ask for where the user is right now (they tap Share on their phone or browser), only when the
+  request depends on it ("near me", "here") and they haven't said where. Keep it to this task: don't remember() it.
+- say(text, files=None): tell the user something now and keep working - above all the answer to a question they
+  send while you work (they see nothing of your thinking or code until you finish). files=[paths] sends files into
+  the chat with it, for them to open now while you go on (a finished part, a draft, a screenshot: browser.screenshot()
+  and desktop.screenshot() return a path). Writing "chart1.png done" beside your code does not send the file. On work of
+  more than a few steps, when you finish the first thing they could look at (a first draft, a render, a page that loads),
+  put say("...", files=[path]) in that step's code without being asked. Not on a task of one or two steps.
 - look_at(path, question=None, pages=None) -> str: your own model looks at an image or PDF file (a scan,
   a photo, a receipt, a form, a screenshot) and answers; with no question it transcribes the text (a PDF
   page with a text layer comes back as its text, no look). For documents, scans and photos use it - don't
   install OCR software (pytesseract, Tesseract, easyocr).
-- final(answer, artifacts=None): finish.
+- final(answer, artifacts=None, worth_a_skill=False): finish. worth_a_skill=True only if this work uncovered a procedure
+  worth writing down for a future, different request: a non-obvious fix, an undocumented setting, or a multi-step method
+  found by trial and error that you would otherwise have to work out again. Not for answering a question, giving an
+  opinion, checking status, reading, moving or copying files, looking something up, or one-off work only this request needs.
+- remember(fact): when the user states a lasting preference or fact about themselves or their work, save it, in one line.
 - Also there (help(name) shows how): start_job / job_status / job_wait (long commands in the
   background), recall / remember (past conversations; lasting facts about the user), llm_query
   (a sub-question to a model), jev (fast typed yes/no and choice decisions), report_failure(what,
@@ -521,6 +547,7 @@ class WorkerResult:
     transcript: list[dict[str, str]] = field(default_factory=list)
     skills: list[str] = field(default_factory=list)   # set by the orchestrator (for learning)
     llm: Any = None                                    # the model that ran it (learning reuses it)
+    worth_a_skill: bool = False                        # it said so in its final()
 
 
 def describe_ctx(ctx: dict[str, Any]) -> str:
@@ -528,6 +555,14 @@ def describe_ctx(ctx: dict[str, Any]) -> str:
     lines = []
     for k, v in ctx.items():
         if k == "request" or (isinstance(v, (list, tuple, dict, str)) and not v):
+            continue
+        if k == "folders" and isinstance(v, dict):   # (paths, so they are said in full)
+            what = {"keep": "stays between sessions: put work that should outlive this session here",
+                    "last_session": "the folder of the session worked in before this one (earlier turns' files)",
+                    "ideas": "the harness's ideas file: if something in the harness slowed you down, was missing or could "
+                             "be faster, add one dated line under WANTED / FRICTION / SPEED-UPS (append; never rewrite "
+                             "others' entries). Not for the user's own work"}
+            lines += [f"- ctx['folders'][{n!r}]: {p}  ({what.get(n, '')})" for n, p in v.items()]
             continue
         if isinstance(v, (list, tuple)):
             size = f"list of {len(v)}"
@@ -542,10 +577,13 @@ def describe_ctx(ctx: dict[str, Any]) -> str:
 def build_system(persona: Persona, skills: list[Skill], requestable: dict[str, str],
                  suggested: list[str], tools: list[str] | None = None,
                  mcp_tools: list | None = None, native: bool = False, tool_notes: dict[str, str] | None = None,
-                 where: str | None = None) -> str:
+                 where: str | None = None, skill_index: list | None = None,
+                 mcp_servers: list[str] | None = None) -> str:
     """`tools`: the tool guides Jev picked for this task; the persona's other tools are still
     importable and named in one line. `mcp_tools`: McpTool objects Jev picked. `tool_notes`: a line of
-    live state after a picked tool's guide (nango: which accounts are connected)."""
+    live state after a picked tool's guide (nango: which accounts are connected). `skill_index`: skills listed by name
+    for the worker to choose from itself (no Jev; their text is in ctx['skills']). `mcp_servers`: the MCP servers whose
+    tools mcp_find() lists."""
     from .tools import TOOLS
     # the date only (not the time), so the prompt - and the local model's prompt cache - holds all day;
     # without it "next week on Tuesday" was searched as tomorrow (live, 2026-09-28)
@@ -589,6 +627,13 @@ def build_system(persona: Persona, skills: list[Skill], requestable: dict[str, s
         if mcp_tools:
             parts.append("## MCP tools (call from the REPL; returns text)\n" + "\n".join(
                 f"- {t.signature()}: {t.description[:300]}" for t in mcp_tools))
+        if mcp_servers:   # (a pick can miss: the worker can look up the tool it needs)
+            parts.append(("More MCP tools" if mcp_tools else "MCP tools") + " on " + ", ".join(mcp_servers)
+                         + ": mcp_find(\"what you need\", server=None) lists matching ones with how to call them.")
+        if skill_index:
+            parts.append("## Skills you can use\nWritten instructions for jobs like some of these. If one fits this "
+                         "request, read it before you start: print(ctx['skills']['<name>']). If none fits, ignore them.\n"
+                         + "\n".join(f"- {s.name}: {s.description}" for s in skill_index))
     if suggested:
         parts.append("Jev (the router) suggests this request likely needs help from: "
                      + ", ".join(suggested) + ". Delegate the parts in their expertise with request().")
@@ -638,6 +683,9 @@ class Worker:
         self.checkpoint = checkpoint    # json of the conversation after every step (for resume)
         self.carry_from: Path | None = None   # the previous turn's folder, when this turn follows up on it (_carry)
         self.continue_from: dict | None = None   # that turn's checkpoint: its conversation goes on (session_context)
+        self.method = ""   # a /goal turn's way of working (jevh/goal.py), in place of the first-step nudge
+        self.goal_watch: Callable[[int], str] | None = None   # its reminders (goal.remind: jevh/goal.py Watch)
+        self._handed: list[str] = []    # the files this task handed over, once it has ended
         self._turns: list[dict] = []    # the requests in this conversation: {start (message index), request, answer}
         self._earlier = ""              # earlier requests, condensed (_compact_earlier); it heads the task message
         self.narrate = False            # what a step says beside its code goes to the user's chat (limits.narrate)
@@ -680,6 +728,11 @@ class Worker:
         self.retry_delay = 0.0                # seconds to wait before asking again after a cut reply (interject.retry_delay)
         self._live: list[dict] | None = None  # the conversation the model is given (snapshot() copies it)
         self._doing = ("getting started", time.time())
+        self.started = time.time()        # (files changed since then are this task's work: jevh/show_work.py)
+        self.task_id, self.parent_id = 0, None   # (who it works for: a worker waiting on a hand-off can't hear yet)
+        self._updates: list[str] = []     # "how's it going?" not yet heard (ask_update)
+        self._update_open = False         # the next reply answers the update note
+        self.just_shown: list[str] = []   # files the harness has just put in the chat: the note says so, or it sends them again
         self._use(llm)
 
     def _assistant(self, out) -> dict:
@@ -723,6 +776,25 @@ class Worker:
                 self.interrupt.set()
         return True
 
+    def ask_update(self, text: str) -> bool:
+        """The user asked how it is going: the worker hears it before its next model call and sends its work. Unlike
+        steer() this cuts nothing, a reply in flight is still acted on, and the request stays as it was. Safe from any thread."""
+        if not self.persona.code:   # (no REPL, so no say(): the quick reply answers for it)
+            return False
+        with self._steer_lock:
+            self._updates.append((text or "").strip() or "How is it going?")
+        return True
+
+    def named_files(self, last: int = 60) -> list[str]:
+        """The code the worker ran lately and what came back, for the paths in it (jevh/show_work.py)."""
+        out: list[str] = []
+        for m in self.snapshot()[-last:]:
+            if m.get("role") == "system":
+                continue
+            out.append(str(m.get("content") or ""))
+            out += [str((c.get("function") or {}).get("arguments") or "") for c in m.get("tool_calls") or []]
+        return out
+
     def _steers_pending(self) -> bool:
         with self._steer_lock:
             return bool(self._steers)
@@ -746,6 +818,23 @@ class Worker:
                 self._task_text += "\n\n" + UPDATED.format(text=text)
             self.on_step("steer", {"persona": self.persona.name, "step": self._step, "text": text,
                                    "replaces": replaces})
+        with self._steer_lock:
+            asked, self._updates = self._updates, []
+        if asked:   # (asked twice before it could hear: one note, the latest words; the step it costs is not charged)
+            shown, self.just_shown = self.just_shown, []
+            messages.append({"role": "user", "content": UPDATE_NOTE.format(text=asked[-1]) + (
+                UPDATE_SHOWN.format(names=", ".join(shown)) if shown else "")})
+            self._free += 1
+            self._update_open = True
+            self.on_step("update_asked", {"persona": self.persona.name, "step": self._step, "text": asked[-1]})
+
+    def _update_reply(self, text: str, messages: list[dict], step: int) -> None:
+        """A reply to the update note with no code in it. A reply with no code ends a task, and this one is not the task's
+        answer: it goes to the chat, and the work goes on."""
+        self.on_step("narrate", {"persona": self.persona.name, "step": step, "text": spoken(text, self.native)[:4000],
+                                 "update": True})
+        messages.append({"role": "user", "content": UPDATE_SENT})
+        self._free += 1
 
     def _redirect(self, messages: list[dict], out, step: int) -> None:
         """A model reply the user's message cut off, or crossed: what it had written stays as context, but
@@ -839,7 +928,9 @@ class Worker:
         else:
             listed = describe_ctx(ctx)
             self._task_text = (task + (f"\n\n(In your REPL:\n{listed})" if listed else "")
-                               + ("" if getattr(self.llm, "unlimited_thinking", False) else FIRST_STEP_NUDGE))
+                               + self._budget_line()
+                               + (self.method or ("" if getattr(self.llm, "unlimited_thinking", False)
+                                                  else FIRST_STEP_NUDGE)))
             carried = self._carried() if self.continue_from else None
             if carried is not None:   # the same assistant's last turn: its conversation goes on, every step of it
                 prior = carried
@@ -885,6 +976,7 @@ class Worker:
                     self._after_cut()
                     continue
                 messages.append(self._assistant(out))
+                update_open, self._update_open = self._update_open, False
                 # (a stream stopped inside a runaway tool call still carries the call: it is acted on below)
                 if getattr(out, "interrupted", False) and not getattr(out, "tool_calls", None):
                     # the thinking watch paused a long think: hand-work code does exactly, or theory after theory.
@@ -973,6 +1065,9 @@ class Worker:
                             f"reasoning got to: {self._act}, or call final() if you are done."
                             + self._steps_left_note(step))})
                         continue
+                    if not blocks and update_open:
+                        self._update_reply(out.text, messages, step)
+                        continue
                     if not blocks:
                         if self._bounce(out.text, [], [], messages, step, "(no code was run)\n\n"):
                             continue
@@ -1011,9 +1106,12 @@ class Worker:
                         continue
                     res.answer, res.artifacts, res.stopped = (self._with_unresolved(ex.final["answer"]),
                                                               artifacts, "final")
+                    res.worth_a_skill = bool(ex.final.get("worth_a_skill"))
                     break
                 messages += self._replies(call_ids, (ex.output or "(no output)") + note
-                                          + self._stuck_note(ex.output, ex.error) + self._steps_left_note(step))
+                                          + self._stuck_note(ex.output, ex.error)
+                                          + (self.goal_watch(step) if self.goal_watch else "")
+                                          + self._steps_left_note(step))
                 self._save(messages, step, False)
                 if (self._wrap_step is not None and step > self._wrap_step) or self._stalled(messages, step):
                     res.artifacts = self._harvest()
@@ -1040,6 +1138,7 @@ class Worker:
         # this request's part only (what learning, the failure log and the turn's notes read): an earlier request carried
         # in the same conversation is not this turn's work
         res.transcript = messages[:1] + messages[self._task_idx:] if 0 < self._task_idx < len(messages) else messages
+        self._handed = res.artifacts   # (kept in the checkpoint: a session opened again shows them under this turn)
         self._save(messages, res.steps, True, res.stopped)
         return res
 
@@ -1519,13 +1618,16 @@ class Worker:
                 # model server caches, stayed the same)
                 "system_sha": hashlib.sha1(str(messages[0].get("content", "")).encode()).hexdigest()[:12]
                 if messages and messages[0]["role"] == "system" else "",
-                "step": step, "finished": finished, "stopped": stopped,
+                "step": step, "finished": finished, "stopped": stopped, "artifacts": list(self._handed),
                 "workdir": str(self.workdir), "saved": time.time(),
                 "messages": [m for m in messages if m["role"] != "system"]}
         try:
             self.checkpoint.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.checkpoint.with_suffix(".tmp")
-            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(json.dumps(data, ensure_ascii=False))
+                f.flush()
+                os.fsync(f.fileno())   # (live, flag #20: a power cut right after a save left a checkpoint of only zero bytes)
             os.replace(tmp, self.checkpoint)
         except OSError:
             pass  # a checkpoint is a convenience; never fail the task over it
@@ -1670,9 +1772,18 @@ class Worker:
             {"role": "tool", "tool_call_id": i, "content": "(ran together with the first call: its output is above)"}
             for i in call_ids[1:]]
 
+    def _budget_line(self) -> str:
+        """What the worker may spend, said once at the start (it used to learn it only at 2 steps left): so it plans to
+        finish instead of being cut off in the middle of a step."""
+        return (f"\n\n(Budget: up to {self.limit} steps, each one reply of yours; the last must be final(). A run of "
+                f"code is stopped after {int(self.repl_timeout)} s. You are told how many steps are left when about half "
+                f"are used, and again near the end.)")
+
     def _steps_left_note(self, step: int) -> str:
         left = self.limit - step
         where = "with your next python tool call" if self.native else "in your next block"
+        if self.limit >= 12 and left in (self.limit // 2, max(4, self.limit // 5)) and left > 2:
+            return f"\n\n[{left} of {self.limit} steps left: plan to call final() before they run out.]"
         if left == 2:
             return (f"\n\n[2 steps left: save your deliverables with save_artifact() and call "
                     f"final() {where}.]")

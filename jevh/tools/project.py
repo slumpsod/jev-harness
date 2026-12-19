@@ -51,7 +51,7 @@ def open(path: str) -> str:  # noqa: A001 - `project.open(path)` reads naturally
     global root
     p = Path(path).expanduser().resolve()
     if not p.is_dir():
-        raise NotADirectoryError(path)
+        raise NotADirectoryError(f"{path} is not a folder (looked for {p}); give the path of an existing folder")
     root = str(p)
     return root
 

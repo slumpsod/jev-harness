@@ -210,6 +210,30 @@ def test_the_models_on_offer_are_what_the_local_servers_say_and_a_cloud_provider
     assert len(lms.seen) == n
 
 
+def test_a_server_the_harness_starts_itself_is_offered_while_stopped_and_marked_loaded_while_running(conf):
+    _, llama = conf.llm_fakes
+    conf.providers["llamacpp"]["engine"] = {"command": ["x"], "model": "qwen3.8-27b-q5"}
+    conf.providers["big"] = {"type": "openai", "base_url": "http://127.0.0.1:9/v1",
+                             "engine": {"command": ["x"], "model": "deepseek-v4.1"}}
+    o = st.model_options(conf, fresh=True)
+    by = {m["value"]: m for m in o["models"]}
+    assert by["llamacpp:qwen3.8-27b-q5"]["loaded"] is True                # running: it answered
+    assert by["big:deepseek-v4.1"]["loaded"] is False and by["big:deepseek-v4.1"]["starts"] is True   # down: offered to start
+    assert "big" not in o["down"] and o["down"] == ["down"]
+
+
+def test_saving_a_model_whose_server_the_harness_starts_starts_it_in_the_background(conf, monkeypatch):
+    from jevh import engine
+    started = []
+    monkeypatch.setattr(engine.Engine, "start_async", lambda self: started.append(self.name) or True)
+    conf.providers["big"] = {"type": "openai", "base_url": "http://127.0.0.1:9/v1",
+                             "engine": {"command": ["x"], "model": "deepseek-v4.1"}}
+    st.save(conf, {"model": "big:deepseek-v4.1"})
+    assert st.start_chosen(conf) == "big" and started == ["big"]
+    st.save(conf, {"model": "lmstudio:qwen3.8-27b"})                          # no engine block: nothing to start
+    assert st.start_chosen(conf) is None and started == ["big"]
+
+
 # ---------------------------------------------------------------- web search
 
 def test_a_searxng_search_asks_for_json_and_reads_the_results(conf, fakes):
@@ -413,31 +437,74 @@ def test_a_save_takes_effect_even_when_the_workspace_was_changed_after_the_confi
 # ---------------------------------------------------------------- the desktop app's chat glass
 
 def test_the_chat_glass_is_saved_at_once_kept_beside_the_other_choices_and_checked(conf, tmp_path):
-    assert st.view(conf)["appearance"] == {"orb_glass": st.ORB_GLASS}                      # nothing saved: the look it was made with
+    assert st.view(conf)["appearance"] == {"orb_glass": st.ORB_GLASS, "orb_hotkey": "Alt+Win+J"}                      # nothing saved: the look it was made with
     st.save(conf, {"search": {"provider": "searxng", "searxng_url": "http://h:1"}})
-    assert st.save_appearance(conf, {"orb_glass": 72.4}) == {"orb_glass": 72}
+    assert st.save_appearance(conf, {"orb_glass": 72.4}) == {"orb_glass": 72, "orb_hotkey": "Alt+Win+J"}
     saved = read_settings(tmp_path / "ws")
     assert saved["appearance"] == {"orb_glass": 72} and saved["search"]["provider"] == "searxng"   # the other choice stays
     assert load_config(conf.source, settings_dir=conf.workspace).raw["appearance"]["orb_glass"] == 72
-    for bad in ({"orb_glass": 101}, {"orb_glass": -1}, {"orb_glass": "lots"}, {"orb_glass": True}, {}, {"glow": 3}):
+    for bad in ({"orb_glass": 101}, {"orb_glass": -1}, {"orb_glass": "lots"}, {"orb_glass": True}, {}, {"glow": 3}, {"orb_hotkey": "Alt+Space"}, {"orb_hotkey": "Q"}, {"orb_hotkey": 5}):
         with pytest.raises(st.SettingsError):
             st.save_appearance(conf, bad)
-    assert st.view(conf)["appearance"] == {"orb_glass": 72}
+    assert st.view(conf)["appearance"] == {"orb_glass": 72, "orb_hotkey": "Alt+Win+J"}
     conf.raw["appearance"] = {"orb_glass": "nonsense"}                                       # a hand-edited file: the default
-    assert st.appearance(conf) == {"orb_glass": st.ORB_GLASS}
+    assert st.appearance(conf) == {"orb_glass": st.ORB_GLASS, "orb_hotkey": "Alt+Win+J"}
     st.reset(conf)
-    assert st.view(conf)["appearance"] == {"orb_glass": st.ORB_GLASS}
+    assert st.view(conf)["appearance"] == {"orb_glass": st.ORB_GLASS, "orb_hotkey": "Alt+Win+J"}
 
 
 def test_the_chat_glass_saves_even_while_a_turn_runs_and_every_orb_hears_of_it(conf):
     client, app, auth = api(conf, delay=1.0)
     client.post("/api/chat", json={"message": "build a page"}, headers=auth())              # a turn is now running
     r = client.post("/api/config/appearance", json={"orb_glass": 60}, headers=auth())
-    assert r.status_code == 200 and r.json() == {"appearance": {"orb_glass": 60}}
-    assert client.get("/api/state", headers=auth()).json()["appearance"] == {"orb_glass": 60}   # the orb's chat page reads this
-    assert any(e["kind"] == "appearance" and e["data"] == {"orb_glass": 60} for e in app.state.hub.events)
+    assert r.status_code == 200 and r.json() == {"appearance": {"orb_glass": 60, "orb_hotkey": "Alt+Win+J"}}
+    assert client.get("/api/state", headers=auth()).json()["appearance"] == {"orb_glass": 60, "orb_hotkey": "Alt+Win+J"}   # the orb's chat page reads this
+    assert any(e["kind"] == "appearance" and e["data"]["orb_glass"] == 60 for e in app.state.hub.events)
     bad = client.post("/api/config/appearance", json={"orb_glass": 500}, headers=auth())
     assert bad.status_code == 400 and "0 to 100" in bad.json()["detail"]
-    assert client.get("/api/config", headers=auth()).json()["appearance"] == {"orb_glass": 60}
+    assert client.get("/api/config", headers=auth()).json()["appearance"] == {"orb_glass": 60, "orb_hotkey": "Alt+Win+J"}
     from test_web import wait_done
     wait_done(client)
+
+
+def test_the_chat_hotkey_is_saved_tidied_checked_and_can_be_turned_off(conf, tmp_path):
+    assert st.save_appearance(conf, {"orb_hotkey": "alt + ctrl + k"})["orb_hotkey"] == "Ctrl+Alt+K"   # tidied
+    saved = read_settings(tmp_path / "ws")["appearance"]
+    assert saved["orb_hotkey"] == "Ctrl+Alt+K" and "orb_glass" not in saved                     # only what was changed
+    assert st.save_appearance(conf, {"orb_glass": 40}) == {"orb_glass": 40, "orb_hotkey": "Ctrl+Alt+K"}   # kept beside it
+    assert st.save_appearance(conf, {"orb_hotkey": ""})["orb_hotkey"] == ""                       # off
+    assert st.save_appearance(conf, {"orb_hotkey": None})["orb_hotkey"] == ""
+    for bad in ("Alt+Space", "K", "Shift+K", "Ctrl+Banana", "Hyper+K"):
+        with pytest.raises(st.SettingsError, match="Chat hotkey"):
+            st.save_appearance(conf, {"orb_hotkey": bad})
+    conf.raw["appearance"] = {"orb_hotkey": "Ctrl+Nope"}                                         # a hand-edited file
+    assert st.appearance(conf)["orb_hotkey"] == "Alt+Win+J"
+
+
+# ---------------------------------------------------------------- limits (time and steps)
+
+def test_limits_are_saved_in_the_settings_file_and_used_without_a_restart(conf, tmp_path):
+    v = st.view(conf)["limits"]
+    assert v["team_minutes"] == 60 and v["team_steps"] is None and v["steps"] is None and v["code_minutes"] == 30
+    out = st.save(conf, {"limits": {"team_minutes": 240, "team_steps": 800, "steps": 500, "calendar_minutes": 90,
+                                    "code_minutes": 60}})
+    assert out["limits"] == {"team_minutes": 240, "team_steps": 800, "calendar_minutes": 90, "steps": 500, "code_minutes": 60}
+    assert conf.raw["blueprint"]["timeout_minutes"] == 240 and conf.raw["blueprint"]["max_steps"] == 800
+    assert conf.raw["calendar"]["timeout_minutes"] == 90
+    assert conf.limits["max_steps"] == 500 and conf.lim("repl_timeout") == 3600            # (the live config has them)
+    assert conf.raw["blueprint"]["check"] is True                                          # the rest of the section stays
+    saved = yaml.safe_load((tmp_path / "ws" / SETTINGS_FILE).read_text(encoding="utf-8"))
+    assert saved["blueprint"] == {"timeout_minutes": 240, "max_steps": 800}               # only what was chosen is written
+    assert load_config(conf.source).raw["blueprint"]["timeout_minutes"] == 240            # and a fresh start reads it
+    st.save(conf, {"limits": {"steps": None}})                                             # back to each assistant's own
+    assert st.view(conf)["limits"]["steps"] is None and "max_steps" not in conf.limits
+    assert st.view(conf)["limits"]["team_minutes"] == 240                                  # (the others are kept)
+
+
+@pytest.mark.parametrize("given, message", [({"team_minutes": None}, "choose a number"),
+                                            ({"team_minutes": 0}, "between"), ({"steps": "lots"}, "not a number"),
+                                            ({"bogus": 3}, "unknown limit")])
+def test_a_limit_that_cannot_be_used_is_refused_and_nothing_is_written(conf, tmp_path, given, message):
+    with pytest.raises(st.SettingsError, match=message):
+        st.save(conf, {"limits": given})
+    assert not (tmp_path / "ws" / SETTINGS_FILE).exists()
