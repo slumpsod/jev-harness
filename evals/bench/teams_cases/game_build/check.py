@@ -255,7 +255,9 @@ def c_contact(e):
     S(pg, "G.enemies = [{x: G.player.x + 5, y: G.player.y, hp: 9, type: 'enemy_1'}];")
     pg.evaluate("window.__game.step(0.2)")
     assert G(pg, "G.hp") == hp0 - 1, "no brief invulnerability after a hit"
-    pg.evaluate("window.__game.step(1.5)")
+    for _ in range(30):   # 1.5 s in small steps, the enemy kept on the player (a game may cap one step's dt; one
+        S(pg, "G.enemies = [{x: G.player.x + 5, y: G.player.y, hp: 9, type: 'enemy_1'}];")   # step(1.5) failed two of
+        pg.evaluate("window.__game.step(0.05)")                                              # three builds live)
     assert G(pg, "G.hp") < hp0 - 1, "never hit again after the invulnerability"
 
 
