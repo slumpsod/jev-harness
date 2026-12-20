@@ -898,7 +898,7 @@ def run_arm(cfg, name: str, arm: str, minutes: float, rep: int = 0, parallel: in
     project = cfg.workspace / "project"
     setup_project(name, project)
     request = request_for(name, project)
-    if kit_arm(arm):
+    if kit_arm(arm) and arm != "studio_kit":   # (the studio sets up a kit in each attempt's folder: no second copy here)
         setup_kit(name, project)
         request += "\n\n" + _studio.kit_note(_studio.KIT_NAME.get(t["kit"], t["kit"]), project)
     bcfg = {"timeout_minutes": minutes}

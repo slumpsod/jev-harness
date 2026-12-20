@@ -260,6 +260,9 @@ def make_critic(cfg) -> Callable[[dict, Path], dict]:
     personas = load_personas(cfg.personas_dirs)
     persona = personas.get(cfg.default_persona) or next(iter(personas.values()))
     block = {k: v for k, v in persona.model.items() if k != "fallback"}
+    if cfg.models.get("strong"):          # what the workers run on (as the orchestrator picks it), not the persona's own
+        block = {**block, **cfg.models["strong"]}
+    block.pop("think", None)              # a critique has to end: no unlimited thinking
     llm = make_llm(block, cfg.providers)
 
     def critic(job: dict, folder: Path) -> dict:
