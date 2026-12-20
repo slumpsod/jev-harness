@@ -815,6 +815,19 @@ def run_event(ev: dict, make_harness: Callable[[Callable[[str, dict], None]], An
                                    if data["question"].get("kind") == "location" else NOBODY + standing.block())
             except Exception:  # noqa: BLE001
                 pass
+    if ev.get("prompt", "").lstrip().startswith("/studio run"):   # a studio booking (jevh/studio.py): the job runs for its time
+        try:
+            from . import studio
+            first = make_harness(on_event)
+            ws = Path(first.cfg.workspace)
+            if on_session:
+                on_session(first.session)
+            spare = [first]
+            out = studio.from_calendar(ev["prompt"], ws, lambda: spare.pop() if spare else make_harness(on_event),
+                                       cal=Calendar(ws / "calendar.db"), cancel=cancel)
+            return {**out, "session": first.session}
+        except Exception as e:  # noqa: BLE001
+            return {"status": "error", "answer": "", "error": f"studio: {type(e).__name__}: {e}", "session": ""}
     try:
         h = holder["h"] = make_harness(on_event)
         if on_session:

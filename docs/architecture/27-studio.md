@@ -53,4 +53,17 @@ The definition of done is written before anything is built: the checkers the job
   - **On the kit:** the clean demo is playable, and every planted bug is caught (hit once, a boss that can't be hurt, a black screen, a thrown error, NaN enemies).
 - **`evals/bench/teams.py` arms `single_kit` and `owner_kit`:** the same request, with the kit copied into the project. The open set's score now comes from the player bot.
 
-Nothing in `jevh/studio/` exists yet: the search, the critic, memory and Calendar booking are next. None of this has run live.
+- **`jevh/studio.py`:** the studio itself (`paragon studio new|run|status`).
+  - **Attempts:** a job makes N separate attempts, each in its own folder. Each writes `DONE.md` first and is told what the earlier ones chose, so they differ.
+  - **Measuring:** each attempt is measured by the harness's checker, never one the worker wrote. A kit game is played by the player bot; any other job uses its own check command.
+  - **Fixing:** the best attempt gets the findings back for fix rounds. A round that measures worse is undone.
+  - **Saving:** the state is saved after every step in `workspace/studio/<job>/studio.json`. The final copy is in `final/`.
+- **GPU time:**
+  - `new` estimates the minutes, finds the next free Calendar slot (30 minutes clear of any other task, never inside another booking), asks, and books it as a Calendar task, `/studio run <job> --minutes M`.
+  - The Calendar runner hands that prompt to the studio (`calendar.run_event`), and the run stops at the end of its booking, or on Stop.
+  - Work left over is booked into the next free slot. The booking shows on the Calendar, where it can be moved or removed.
+  - Not yet: asking in the chat (today the question is asked in the terminal), and asking for better times while you are out.
+- **`evals/bench/teams.py` arm `studio_kit`:** the studio on the side-scroller request, judged like any arm. It takes about 4 times one run's time, so it is compared with `single_kit` at the same total minutes too.
+- **Tests:** `tests/test_studio.py` covers attempts, fix rounds, undo, resuming, Stop, the check command, slots and the Calendar hook. `STUDIO_FULL=1` also has the real bot play the kit demo.
+
+Nothing here has run on live models yet. The critic (a local model comparing attempts side by side) and memory across jobs are next.

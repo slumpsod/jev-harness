@@ -668,13 +668,8 @@ for _n in ("studio_build", "studio_build_b", "platform_build", "platform_build_b
 # numbered: what counts is judgement (design, polish, testing by playing). The score here is only that it opens and runs; the work is judged blind,
 # side by side, by evals/bench/teams_judge.py.
 def _playbot():
-    """evals/bench/playbot.py, loaded by path (this folder is off sys.path: its calendar.py shadows the stdlib's)."""
-    if "playbot" not in sys.modules:
-        spec = importlib.util.spec_from_file_location("playbot", HERE / "playbot.py")
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules["playbot"] = mod
-        spec.loader.exec_module(mod)
-    return sys.modules["playbot"]
+    from jevh import playbot   # (the studio's game checker)
+    return playbot
 
 
 def _score_open(task: dict, project: Path, sessions: Path) -> dict:
@@ -780,14 +775,14 @@ TASKS.update({
 })
 OPEN_TASKS = ("open_game",)
 
-ARMS = ("single", "pipeline", "pipeline_read", "lead", "owner", "single_kit", "owner_kit")
-KITS = ROOT / "kits"
-KIT_NOTE = ("Build it on the {kind} kit already in {folder}{sep}kit: a finished, tested engine (controls with rebinding, physics, combat, five enemy "
-            "behaviours, a boss framework, every menu, sound, saving and the test hooks). Read kit{sep}README.md first, then make the game by writing "
-            "its content (game{sep}content{sep}config.js, art.js and levels.js); start from a copy of kit{sep}examples{sep}tinydemo{sep}game. Do not change "
-            "anything in kit{sep}: if the kit cannot do something you need, do it in your content and say so in NOTES.md. Spend your time on what makes "
-            "this game yours: the theme and the art, the levels, the enemies, the boss, the feel numbers, the story. kit{sep}tools{sep}release.py makes "
-            "the store page, screenshots, capsule and the zip.")
+ARMS = ("single", "pipeline", "pipeline_read", "lead", "owner", "single_kit", "owner_kit", "studio_kit")
+# studio_kit: the studio (jevh/studio.py) on the kit: STUDIO_N attempts of the run's minutes each, then STUDIO_ROUNDS fix rounds
+# of half that on the best, measured by the player bot; its final copy is scored and judged like any arm. It takes about
+# (N + ROUNDS / 2) times one run's time: compare it with single_kit at the same total minutes too (--minutes), so what the
+# search adds is told apart from what more time adds.
+STUDIO_N, STUDIO_ROUNDS = 3, 2
+# the kit and its note are the studio's (jevh/studio.py): the bench measures what the studio does
+from jevh import studio as _studio  # noqa: E402
 
 
 def kit_arm(arm: str) -> bool:
@@ -795,21 +790,10 @@ def kit_arm(arm: str) -> bool:
 
 
 def setup_kit(name: str, folder: Path) -> None:
-    """Copy the task's kit into the project: folder/kit holds the engine files, README.md, CONTRACT.md, examples/ and tools/."""
     kind = TASKS[name].get("kit")
     if not kind:
         raise SystemExit(f"{name} has no kit (only the side-scroller task has one so far)")
-    src = KITS / kind
-    dest = folder / "kit"
-    shutil.copytree(src / "kit", dest, ignore=shutil.ignore_patterns("__pycache__"))
-    for extra in ("README.md",):
-        shutil.copy(src / extra, dest / extra)
-    shutil.copy(KITS / "CONTRACT.md", dest / "CONTRACT.md")
-    for sub in ("examples", "tools"):
-        shutil.copytree(src / sub, dest / sub, ignore=shutil.ignore_patterns("__pycache__", "release"))
-    # the examples load the kit from ../../../kit/ in the repo; here the kit is ../../ from examples/<x>/game
-    for html in (dest / "examples").rglob("index.html"):
-        html.write_text(html.read_text(encoding="utf-8").replace("../../../kit/", "../../../"), encoding="utf-8")
+    _studio.setup_kit(kind, folder)
 
 
 def request_for(name: str, folder: Path) -> str:
@@ -886,6 +870,26 @@ def _keep_build(cfg, out, task: str, arm: str, rep: int) -> Path | None:
         return None
 
 
+def _run_studio(cfg, name: str, project: Path, minutes: float, make) -> dict:
+    """The studio_kit arm: a studio job in this run's workspace; its final attempt becomes the project."""
+    t = TASKS[name]
+    request = _task_text(t["dir"], t.get("request_file", "request.txt"), folder="your folder (named below)")
+    try:
+        job = _studio.new_job(cfg.workspace, request, candidates=STUDIO_N, minutes=minutes, rounds=STUDIO_ROUNDS)
+        job["fix_minutes"] = minutes / 2
+        r = _studio.run(cfg.workspace, job, make, _studio.minutes_left(job) + 10)
+        final = _studio.studio_dir(cfg.workspace) / job["id"] / "final"
+        if final.is_dir():
+            shutil.rmtree(project, ignore_errors=True)
+            shutil.copytree(final, project)
+        nodes = [{"title": f"attempt {m['n']}", "seconds": m["seconds"], "error": ""} for m in job["made"]]
+        return {"status": "ok" if r["status"] == "done" else r["status"], "answer": _studio.summary(job, cfg.workspace),
+                "error": "", "nodes": nodes, "studio": {"made": [{k: m[k] for k in ("n", "score", "verdict", "pitch", "rounds")} for m in job["made"]],
+                                                         "best": job.get("best")}}
+    except Exception as e:  # noqa: BLE001
+        return {"status": "error", "answer": "", "error": f"studio: {type(e).__name__}: {e}", "nodes": []}
+
+
 def run_arm(cfg, name: str, arm: str, minutes: float, rep: int = 0, parallel: int = 2) -> dict:
     """One task on one arm on a fresh workspace and project folder; scored by the hidden checks afterwards."""
     t = TASKS[name]
@@ -895,7 +899,7 @@ def run_arm(cfg, name: str, arm: str, minutes: float, rep: int = 0, parallel: in
     request = request_for(name, project)
     if kit_arm(arm):
         setup_kit(name, project)
-        request += "\n\n" + KIT_NOTE.format(kind={"side": "side-scroller"}.get(t["kit"], t["kit"]), folder=project, sep=os.sep)
+        request += "\n\n" + _studio.kit_note({"side": "side-scroller"}.get(t["kit"], t["kit"]), project)
     bcfg = {"timeout_minutes": minutes}
     if arm == "pipeline_read":
         bcfg["check_mode"] = "read"    # (through the cfg: an engine without the option ignores it)
@@ -915,10 +919,13 @@ def run_arm(cfg, name: str, arm: str, minutes: float, rep: int = 0, parallel: in
             calls["out"] += c.get("output_tokens") or 0
             return r
     t0 = time.time()
-    try:
+    if arm == "studio_kit":
+        out = _run_studio(cfg, name, project, minutes, lambda: Counted(cfg))
+    else:
+      try:
         out = blueprint.run_blueprint(bp, request, bps.get, lambda oe: Counted(cfg, on_event=oe), threading.Event(),
                                       minutes * 60, cfg=bps.cfg, team_dir=project)
-    except Exception as e:  # noqa: BLE001 - one broken run is a zero, not the end of the sweep
+      except Exception as e:  # noqa: BLE001 - one broken run is a zero, not the end of the sweep
         out = {"status": "error", "answer": "", "error": f"{type(e).__name__}: {e}", "nodes": []}
     secs = time.time() - t0
     bps.close()
@@ -928,14 +935,14 @@ def run_arm(cfg, name: str, arm: str, minutes: float, rep: int = 0, parallel: in
         sc = {"gate": False, "score": 0.0, "detail": f"the scorer failed: {type(e).__name__}: {e}"}
     chk = out.get("check") or {}
     timed_out = "stopped after" in (out.get("error") or "") or any("stopped after" in (n.get("error") or "") for n in out.get("nodes", [])) \
-        or secs >= minutes * 60 - 5
+        or (arm != "studio_kit" and secs >= minutes * 60 - 5)
     return {"stage": "teams", "task": name, "split": t["split"], "arm": arm, "rep": rep, "seconds": round(secs, 1),
             "status": out["status"], "error": (out.get("error") or "")[:300], "timed_out": bool(timed_out),
             "score": sc["score"], "gate": sc["gate"], "detail": sc["detail"], "pass": sc["score"] >= PASS_AT,
             "bugs_fixed": sc.get("bugs_fixed"), "regressions": sc.get("regressions"),
             "turns": calls["turns"], "calls": calls["calls"], "output_tokens": calls["out"],
             "check": chk.get("verdict"), "redo": chk.get("retries"), "node_seconds": [(n["title"], n.get("seconds")) for n in out.get("nodes", [])],
-            "answer": (out.get("answer") or "")[-300:]}
+            "answer": (out.get("answer") or "")[-300:], **({"studio": out["studio"]} if out.get("studio") else {})}
 
 
 # ---------------------------------------------------------------- the summary
@@ -990,7 +997,8 @@ def parse_args(argv=None):
                          "can fail), core (cli_app, browser_game, seeded_bugs, chain_control: a single assistant did all four perfectly in 1-5 minutes; "
                          "keep them as the regression and cost set) or all")
     ap.add_argument("--tasks", default="", help="comma list of task names (e.g. big_app,cross_bugs,cli_app); with --holdout their _b variants are used")
-    ap.add_argument("--arms", default=",".join(ARMS), help=f"comma list of {', '.join(ARMS)}")
+    ap.add_argument("--arms", default=",".join(a for a in ARMS if not a.endswith("_kit")),
+                    help=f"comma list of {', '.join(ARMS)} (the _kit arms only on --open: the side-scroller task has a kit)")
     ap.add_argument("--repeat", type=int, default=2)
     ap.add_argument("--minutes", type=float, default=None, help="the team's time limit per run, the same for every arm (default 45 for the frontier set, 30 for the build set, 20 otherwise)")
     ap.add_argument("--parallel", type=int, choices=[1, 2], default=2,

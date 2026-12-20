@@ -9,6 +9,7 @@
     paragon newsroom                                  # the Newsroom: widgets that follow news and posts (docs/newsroom.md)
     paragon calendar                                 # calendar: tasks the assistant does on a day (docs/architecture/23-calendar.md)
     paragon blueprint                                 # blueprints: workflows of assistants as a node graph (docs/architecture/26-blueprint.md)
+    paragon studio new|run|status                     # the studio: big jobs as attempts, measured, fixed; GPU time booked (docs/architecture/27-studio.md)
     paragon home [move]                               # move your own things out of the checkout
     paragon app                                       # the desktop app: the dashboard in a window, a tray icon (docs/devices.md)
     paragon users add|list|password|remove            # accounts that sign in to the dashboard from other devices
@@ -433,6 +434,8 @@ def subcommand(name: str):
         from .calendar import main
     elif name == "blueprint":
         from .blueprint import main
+    elif name == "studio":
+        from .studio import main
     elif name == "home":
         from .home import main
     elif name == "context":

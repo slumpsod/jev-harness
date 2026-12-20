@@ -803,7 +803,8 @@ def test_a_kit_arm_copies_the_kit_into_the_project_and_its_example_still_loads(t
         assert (kit / f).is_file(), f
     html = (kit / "examples/tinydemo/game/index.html").read_text(encoding="utf-8")
     assert "../../../kit/" not in html and '"../../../core.js"' in html
-    note = tb.KIT_NOTE.format(kind="side-scroller", folder=project, sep=os.sep)
+    from jevh import studio
+    note = studio.kit_note("side-scroller", project)
     assert "README.md" in note and "content" in note and "Do not change" in note
     assert tb.kit_arm("owner_kit") and tb.kit_arm("single_kit") and not tb.kit_arm("owner")
     assert tb.build_arm("open_game", "owner_kit".removesuffix("_kit")) == tb.build_arm("open_game", "owner")
@@ -824,3 +825,33 @@ def test_a_kit_arm_copies_the_kit_into_the_project_and_its_example_still_loads(t
     except Exception as e:  # noqa: BLE001
         pytest.skip(f"no chromium: {e}")
     assert state == "title" and not errs
+
+
+def test_the_studio_arm_runs_a_studio_job_and_its_final_becomes_the_project(tb, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from jevh import studio
+    seen = []
+
+    class H:
+        session = "s"
+
+        def cancel(self):
+            pass
+
+        def turn(self, prompt, force=None):
+            folder = Path(re.findall(r"(?:Put the project in|The project in) (\S.+?)(?:\.\n| was measured)", prompt)[-1])
+            seen.append(prompt)
+            (folder / "DONE.md").write_text(f"Game {len(seen)}\n")
+            (folder / "game").mkdir(exist_ok=True)
+            (folder / "game" / "index.html").write_text(f"<p>{len(seen)}</p>")
+            return SimpleNamespace(answer="", cancelled=False)
+    monkeypatch.setattr(studio, "measure", lambda job, folder: {"score": 1.0 if "<p>2</p>" in (folder / "game/index.html").read_text() else 0.5,
+                                                                "verdict": "playable", "findings": []})
+    cfg = SimpleNamespace(workspace=tmp_path / "ws")
+    project = tmp_path / "project"
+    project.mkdir()
+    out = tb._run_studio(cfg, "open_game", project, 10, H)
+    assert out["status"] == "ok" and out["studio"]["best"] == 2, out
+    assert len(seen) == tb.STUDIO_N + tb.STUDIO_ROUNDS
+    assert "{folder}" not in seen[0] and "your folder (named below)" in seen[0] and "kit" in seen[0]
+    assert (project / "game" / "index.html").read_text() == "<p>2</p>"   # both fix rounds measured worse: undone
