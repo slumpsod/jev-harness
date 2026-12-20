@@ -271,18 +271,31 @@ def make_critic(cfg) -> Callable[[dict, Path], dict]:
     llm = make_llm(block, cfg.providers)
 
     def critic(job: dict, folder: Path) -> dict:
-        shots = critic_shots(folder, folder.parent / f".critic-{folder.name}-{int(time.time())}", job.get("kit"))
-        if not shots:
-            return {"ok": False, "fixes": []}
-        return critique(llm, job["request"], pitch(folder), shots)
+        out = folder.parent / f".critic-{folder.name}-{int(time.time())}"
+        try:
+            shots = critic_shots(folder, out, job.get("kit"))
+            if not shots:
+                return {"ok": False, "fixes": [], "error": "no screenshots"}
+            c = critique(llm, job["request"], pitch(folder), shots)
+            if not c.get("ok"):                   # one more try: a reply it could not read is usually a one-off
+                c = critique(llm, job["request"], pitch(folder), shots)
+            return c
+        finally:
+            shutil.rmtree(out, ignore_errors=True)
     return critic
+
+
+CRITIC_NEUTRAL = 5.0
 
 
 def with_critic(m: dict, c: dict) -> dict:
     """The bot's measure, weighted by how the build looks: a playable build scores 0.4 + 0.6 x overall/10 of its verdict's
     score, so of two playable builds the better-looking one wins; the critic's fixes go back to the worker."""
-    if not c.get("ok") or m["verdict"] in ("missing", "broken"):
+    if m["verdict"] in ("missing", "broken"):
         return {**m, "looks": c if c.get("ok") else None}
+    if not c.get("ok"):         # unrated is not a free pass: it scores as a middling build (live: an unrated 1.00 beat 0.64)
+        return {**m, "score": round(m["score"] * (0.4 + 0.6 * CRITIC_NEUTRAL / 10), 3),
+                "looks": {"ok": False, "neutral": CRITIC_NEUTRAL, "error": str(c.get("error", ""))[:200]}}
     score = round(m["score"] * (0.4 + 0.6 * c["overall"] / 10), 3)
     return {**m, "score": score, "looks": c, "findings": m["findings"] + [f"How it looks (art director, {c['overall']:.0f}/10): {f}" for f in c["fixes"]]}
 
@@ -547,8 +560,8 @@ def run(workspace: Path, job: dict, make_harness: Callable[[], Any], minutes: fl
         if critic is not None and m["verdict"] not in ("missing", "broken"):
             try:
                 m = with_critic(m, critic(j, f))
-            except Exception as e:  # noqa: BLE001 - a critic that fails leaves the bot's measure
-                m = {**m, "looks": {"ok": False, "error": f"{type(e).__name__}: {e}"[:200]}}
+            except Exception as e:  # noqa: BLE001 - a critic that fails scores the build as middling (with_critic)
+                m = with_critic(m, {"ok": False, "fixes": [], "error": f"{type(e).__name__}: {e}"[:200]})
         return m
     deadline = now() + minutes * 60
     base = studio_dir(workspace) / job["id"]

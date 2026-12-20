@@ -233,7 +233,8 @@ def test_the_critic_weighs_a_playable_build_by_its_looks_and_its_fixes_go_back()
     assert any("draw a real hero" in f for f in plain["findings"])
     broken = studio.with_critic({"score": 0.25, "verdict": "broken", "findings": ["x"]}, {"ok": True, "overall": 9, "fixes": []})
     assert broken["score"] == 0.25                                     # looks never rescue a broken game
-    assert studio.with_critic(m, {"ok": False, "fixes": []})["score"] == 1.0   # a critic that failed changes nothing
+    unrated = studio.with_critic(m, {"ok": False, "fixes": []})        # a critic that failed: a middling build, not a free 1.0
+    assert unrated["score"] == 0.7 and plain["score"] < unrated["score"] < pretty["score"]
 
 
 def test_critique_reads_the_models_json_and_drops_nonsense(tmp_path):
