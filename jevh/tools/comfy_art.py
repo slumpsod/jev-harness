@@ -213,20 +213,255 @@ def upscale(image: str, scale: float = 2.0, prefix: str = "upscale") -> str:
     return out
 
 
+def _hard_alpha(image: str, erode: int = 1) -> str:
+    """For 3D input: alpha becomes 0/255 (cut at 50%), the edge shrinks `erode` px, and the colour under transparent
+    pixels becomes neutral grey, so a background colour left in faint pixels (a magenta cut-out) cannot reach the
+    model's texture. A picture with no transparency is returned unchanged."""
+    Image, np = _pil(), _np()
+    im = Image.open(image)
+    if im.mode != "RGBA" or im.getchannel("A").getextrema()[0] >= 250:
+        return image
+    from PIL import ImageFilter
+    al = im.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
+    if erode:
+        al = al.filter(ImageFilter.MinFilter(2 * erode + 1))
+    a = np.array(im.convert("RGBA"))
+    a[..., 3] = np.asarray(al)
+    a[a[..., 3] == 0, :3] = 128
+    dest = _out(image, "hard")
+    Image.fromarray(a, "RGBA").save(dest)
+    return str(dest)
+
+
+PREP_3D = ("Redraw the character from <image1> as one full-body figure in a front three-quarter view, turned "
+           "slightly to its right, standing straight in a relaxed neutral pose with the arms a little away from the "
+           "body and both feet visible. Keep the exact same character, costume, colours and proportions. Soft even "
+           "studio light, no cast shadows, no rim light, no motion lines, no ground, no text. {extra}")
+
+
+def prep_3d(sprite: str, extra: str = "", seeds: int = 2) -> list[str]:
+    """Makes good inputs for to_3d from a game sprite: a side-view cartoon sprite gives a flat, shattered model, so
+    redraw it in a front 3/4 view with even light (from the sprite, so the look stays), on alpha. Returns `seeds`
+    candidates; pick one with look_at (whole figure, both arms and feet, nothing cut off) before to_3d."""
+    return [clean(edit(PREP_3D.format(extra=extra).strip(), [sprite], aspect="3:4", mp=1.0, alpha=True,
+                       prefix="prep3d")) for _ in range(seeds)]
+
+
 def to_3d(image: str, faces: int = 30000, texture: int = 2048, pixal: bool = True, prefix: str = "model3d") -> dict:
     """Image to a textured 3D model (.glb with PBR texture): one object or character, centred, whole, plain or
     transparent background, front or 3/4 view, even light. faces: 5-15k for a prop in a browser game, 30k for a hero;
     texture: 1024/2048. pixal=True uses Pixal3D (sharper on game-art inputs), False TRELLIS.2. ~3-5 min on the 4080.
-    Returns {"glb": path, "previews": [renders of the texture/normal/AO], "mb": size}."""
+    The input's alpha is hardened first. Returns {"glb", "previews" (texture maps, not views), "mb", "views" (renders
+    from 4 sides: look_at them), "check" (check_3d: "problems" must be empty)}. A sprite drawn in side view gives a
+    flat, broken model: make the input with prep_3d(sprite) first."""
     wf = comfy.load("paragon/trellis2_image_to_3d.json")
+    image = _hard_alpha(image)
     comfy.set(wf, {"122.image": comfy.upload(str(image)), "186.target_face_count": int(faces),
                    "288.value": int(texture), "316.value": not pixal, "322.filename_prefix": "paragon/3d"})
     paths = comfy.run(wf, timeout=3600, prefix=prefix)
     glbs = [p for p in paths if p.lower().endswith(".glb")]
     if not glbs:
         raise RuntimeError(f"no .glb was saved (outputs: {paths})")
+    chk = check_3d(glbs[0], image)
     return {"glb": glbs[0], "previews": [p for p in paths if p.lower().endswith(".png")],
-            "mb": round(Path(glbs[0]).stat().st_size / 2**20, 1)}
+            "mb": chk["mb"], "views": chk.pop("views"), "check": chk}
+
+
+_GL_DT = {5120: "i1", 5121: "u1", 5122: "i2", 5123: "u2", 5125: "u4", 5126: "f4"}
+_GL_N = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+
+
+def _glb_mesh(glb: str):
+    """Positions, triangles, UVs and base-colour texture of every primitive in a .glb (node transforms ignored)."""
+    np, Image = _np(), _pil()
+    import struct
+    b = Path(glb).read_bytes()
+    n = struct.unpack_from("<I", b, 12)[0]
+    j = json.loads(b[20:20 + n])
+    binoff = 20 + n + 8
+    def view(i):
+        bv = j["bufferViews"][i]
+        o = binoff + bv.get("byteOffset", 0)
+        return b[o:o + bv["byteLength"]], bv.get("byteStride")
+    def acc(i):
+        a = j["accessors"][i]
+        raw, stride = view(a["bufferView"])
+        k, dt = _GL_N[a["type"]], np.dtype(_GL_DT[a["componentType"]])
+        off = a.get("byteOffset", 0)
+        if stride and stride != k * dt.itemsize:
+            rows = np.frombuffer(raw, np.uint8, count=a["count"] * stride, offset=off).reshape(-1, stride)
+            return rows[:, :k * dt.itemsize].copy().view(dt).reshape(a["count"], k)
+        return np.frombuffer(raw, dt, count=a["count"] * k, offset=off).reshape(a["count"], k)
+    Vs, Fs, UVs, tex = [], [], [], None
+    for mesh in j.get("meshes", []):
+        for pr in mesh["primitives"]:
+            if pr.get("mode", 4) != 4:
+                continue
+            v = acc(pr["attributes"]["POSITION"]).astype(np.float32)
+            f = (acc(pr["indices"]).reshape(-1, 3) if "indices" in pr
+                 else np.arange(len(v)).reshape(-1, 3)).astype(np.int64)
+            uv = (acc(pr["attributes"]["TEXCOORD_0"]).astype(np.float32) if "TEXCOORD_0" in pr["attributes"]
+                  else np.zeros((len(v), 2), np.float32))
+            Fs.append(f + sum(len(x) for x in Vs)); Vs.append(v); UVs.append(uv)
+            if tex is None and "material" in pr:
+                bct = j["materials"][pr["material"]].get("pbrMetallicRoughness", {}).get("baseColorTexture")
+                if bct is not None:
+                    raw, _ = view(j["images"][j["textures"][bct["index"]]["source"]]["bufferView"])
+                    tex = Image.open(io.BytesIO(raw)).convert("RGB")
+    if not Vs:
+        raise ValueError(f"{glb} has no triangle mesh")
+    return np.concatenate(Vs), np.concatenate(Fs), np.concatenate(UVs), tex
+
+
+def _mesh_parts(V, F) -> list[int]:
+    """Face counts of the mesh's connected pieces (vertices welded by position), largest first."""
+    np = _np()
+    key = np.round(V / max(float(np.ptp(V, axis=0).max()), 1e-9) * 2e4).astype(np.int64)
+    _, weld = np.unique(key, axis=0, return_inverse=True)
+    weld = weld.reshape(-1)
+    parent = np.arange(weld.max() + 1)
+    def root(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]; x = parent[x]
+        return x
+    for a, b_ in ((0, 1), (1, 2)):
+        for u, w in zip(weld[F[:, a]], weld[F[:, b_]]):
+            ru, rw = root(u), root(w)
+            if ru != rw:
+                parent[ru] = rw
+    roots = np.array([root(x) for x in weld[F[:, 0]]])
+    return sorted(np.bincount(np.unique(roots, return_inverse=True)[1].reshape(-1)).tolist(), reverse=True)
+
+
+def _raster(V, F, UV, tex, yaw: float, pitch: float, size: int):
+    """Orthographic textured render (Y up, camera on +Z after the yaw). Returns RGBA image as an array."""
+    np = _np()
+    a, p = math.radians(yaw), math.radians(pitch)
+    ry = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]], np.float32)
+    rx = np.array([[1, 0, 0], [0, math.cos(p), -math.sin(p)], [0, math.sin(p), math.cos(p)]], np.float32)
+    P = (V - (V.max(0) + V.min(0)) / 2) @ (rx @ ry).T
+    s = 0.9 * size / max(float(np.ptp(P[:, 0])), float(np.ptp(P[:, 1])), 1e-9)
+    X, Y, Z = P[:, 0] * s + size / 2, size / 2 - P[:, 1] * s, P[:, 2]
+    T = tex and np.asarray(tex, np.float32) / 255
+    th, tw = (T.shape[0], T.shape[1]) if T is not None else (1, 1)
+    img = np.zeros((size, size, 4), np.float32)
+    depth = np.full((size, size), -np.inf, np.float32)
+    nrm = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+    nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12
+    light = np.array([-0.4, 0.5, 0.77], np.float32)
+    shade = 0.35 + 0.65 * np.abs(nrm @ light)          # double sided
+    for t, (i0, i1, i2) in enumerate(F):
+        xs, ys = X[[i0, i1, i2]], Y[[i0, i1, i2]]
+        x0, x1 = max(int(xs.min()), 0), min(int(xs.max()) + 1, size - 1)
+        y0, y1 = max(int(ys.min()), 0), min(int(ys.max()) + 1, size - 1)
+        if x1 < x0 or y1 < y0:
+            continue
+        den = (ys[1] - ys[2]) * (xs[0] - xs[2]) + (xs[2] - xs[1]) * (ys[0] - ys[2])
+        if abs(den) < 1e-12:
+            continue
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((ys[1] - ys[2]) * (gx - xs[2]) + (xs[2] - xs[1]) * (gy - ys[2])) / den
+        w1 = ((ys[2] - ys[0]) * (gx - xs[2]) + (xs[0] - xs[2]) * (gy - ys[2])) / den
+        w2 = 1 - w0 - w1
+        m = (w0 >= 0) & (w1 >= 0) & (w2 >= 0)
+        if not m.any():
+            continue
+        z = w0 * Z[i0] + w1 * Z[i1] + w2 * Z[i2]
+        sub = depth[y0:y1 + 1, x0:x1 + 1]
+        m &= z > sub
+        if not m.any():
+            continue
+        sub[m] = z[m]
+        if T is not None:
+            u = w0 * UV[i0, 0] + w1 * UV[i1, 0] + w2 * UV[i2, 0]
+            v = w0 * UV[i0, 1] + w1 * UV[i1, 1] + w2 * UV[i2, 1]
+            c = T[np.clip((v[m] * th).astype(int), 0, th - 1), np.clip((u[m] * tw).astype(int), 0, tw - 1)]
+        else:
+            c = np.full((int(m.sum()), 3), 0.7, np.float32)
+        img[y0:y1 + 1, x0:x1 + 1][m] = np.concatenate([c * shade[t], np.ones((len(c), 1), np.float32)], 1)
+    return (np.clip(img, 0, 1) * 255).astype(np.uint8)
+
+
+def render_3d(glb: str, yaws: tuple = (0, 45, 90, 180), pitch: float = 10, size: int = 360,
+              name: str | None = None) -> str:
+    """Renders a .glb (textured, lit) from several sides into one picture, so you can look_at the model.
+    No GPU or browser needed (~5-20 s for 15-30k faces). Returns the png path."""
+    np, Image = _np(), _pil()
+    V, F, UV, tex = _glb_mesh(glb)
+    views = [Image.fromarray(_raster(V, F, UV, tex, y, pitch, size)) for y in yaws]
+    paths = []
+    for y, im in zip(yaws, views):
+        p = comfy.ARTIFACTS / f"{name or Path(glb).stem}_view{int(y)}.png"
+        im.save(p); paths.append(str(p))
+    return contact(paths, name=f"{name or Path(glb).stem}_views", cols=len(paths), cell=size,
+                   labels=[f"turned {int(y)} deg" for y in yaws])
+
+
+def check_3d(glb: str, image: str | None = None, max_mb: float | None = None) -> dict:
+    """Numbers that catch a broken 3D model before anyone looks at it. image = the picture it was made from.
+    Problems: the model is in pieces (main piece < 90% of the faces), its outline does not match the picture
+    (best silhouette IoU < 0.7 over the turns), dark texture holes (> 20% of the visible surface near-black when
+    the picture is not dark), or the file is over max_mb. Also returns 'views' (render_3d) to look_at.
+    UNTUNED thresholds: set from one broken model, not yet from a set of good and bad ones."""
+    np, Image = _np(), _pil()
+    V, F, UV, tex = _glb_mesh(glb)
+    parts = _mesh_parts(V, F)
+    main_share = parts[0] / max(sum(parts), 1)
+    out = {"faces": int(len(F)), "parts": len(parts), "main_share": round(main_share, 3),
+           "mb": round(Path(glb).stat().st_size / 2**20, 1), "problems": []}
+    size = 160
+    best_iou, best_yaw, dark = 0.0, 0, 0.0
+    ref = ref_dark = None
+    if image:
+        im = Image.open(image).convert("RGBA")
+        a = np.asarray(im)[..., 3] > 127 if im.getchannel("A").getextrema()[0] < 250 else None
+        if a is not None and a.any():
+            ys, xs = np.nonzero(a)
+            crop = Image.fromarray((a[ys.min():ys.max() + 1, xs.min():xs.max() + 1] * 255).astype(np.uint8))
+            ref = crop
+            rgb = np.asarray(im.convert("RGB"), np.float32)[a]
+            ref_dark = float((rgb.max(1) < 40).mean())
+    def norm_mask(m):
+        ys, xs = np.nonzero(m)
+        if not len(ys):
+            return None
+        return Image.fromarray((m[ys.min():ys.max() + 1, xs.min():xs.max() + 1] * 255).astype(np.uint8))
+    for y in range(0, 360, 30):
+        r = _raster(V, F, UV, tex, y, 0, size)
+        m = r[..., 3] > 0
+        if y == 0 or ref is not None:
+            vis = r[..., :3][m].astype(np.float32)
+            d = float((vis.max(1) < 40).mean()) if len(vis) else 1.0
+        if ref is not None:
+            got = norm_mask(m)
+            if got is None:
+                continue
+            # compare outlines at the same height, centred (the model may be mirrored: try both)
+            H = 128
+            def fitto(img):
+                w = max(1, round(img.width * H / img.height))
+                c = Image.new("L", (H * 2, H)); c.paste(img.resize((min(w, H * 2), H)), ((H * 2 - min(w, H * 2)) // 2, 0))
+                return np.asarray(c) > 127
+            A = fitto(ref)
+            for G in (fitto(got), fitto(got.transpose(Image.FLIP_LEFT_RIGHT))):
+                iou = float((A & G).sum() / max((A | G).sum(), 1))
+                if iou > best_iou:
+                    best_iou, best_yaw, dark = iou, y, d
+        elif y == 0:
+            dark = d
+    out["dark_share"] = round(dark, 3)
+    if ref is not None:
+        out["silhouette_iou"], out["front_yaw"] = round(best_iou, 3), best_yaw
+        if best_iou < 0.7:
+            out["problems"].append(f"outline does not match the picture (IoU {best_iou:.2f} < 0.7)")
+    if main_share < 0.9:
+        out["problems"].append(f"model is in pieces: main piece has {main_share:.0%} of the faces ({len(parts)} pieces)")
+    if dark > 0.2 and (ref_dark is None or dark > ref_dark + 0.15):
+        out["problems"].append(f"dark holes in the texture ({dark:.0%} of the surface near-black)")
+    if max_mb is not None and out["mb"] > max_mb:
+        out["problems"].append(f"file is {out['mb']} MB > {max_mb} MB")
+    out["views"] = render_3d(glb, name=Path(glb).stem)
+    return out
 
 
 # -- art direction --------------------------------------------------------------------------------------------------------

@@ -62,7 +62,7 @@ reference pictures, named <image1>, <image2>... in the prompt. Consistency comes
 | sharper, bigger | `upscale(image, 2)` (SeedVR2; keeps alpha; not for pixel art) |
 | relight, restyle, recolour | `edit("Relight <image1>: moonlight from the right, blue shadows, keep everything else identical", [img], resolution=0)`; `recolour(img, B.palette, 0.4)` |
 | remove a background | prefer `alpha=True`; else `cutout(image)` (BiRefNet) |
-| 3D model | `to_3d(front_view_png_alpha, faces=15000, texture=2048)` -> {"glb", "mb"} (~5 min; measured 13 MB at 15k faces: for the web use faces=5000, texture=1024, and say the textures still need compressing) |
+| 3D model | never from a side-view sprite (it gives a flat, broken model): `c = prep_3d(hero)` (front 3/4 view, even light; look_at, pick one) -> `m = to_3d(c[0], faces=15000, texture=2048)` (~7 min) -> `m["check"]["problems"]` must be empty and `look_at(m["views"], "is this one whole, solid figure that looks like the picture from every side?")`. For the web: faces=5000, texture=1024, say the textures still need compressing |
 | animated background / cutscene / trailer shot | `video(MOTION, first_frame=scene, last_frame=scene, seconds=4, aspect="21:9")` (same first+last = loop; ~75 s; say "the camera is locked" for backgrounds). For the game: webm/mp4 under 2 MB, or `video_frames()` for a few frames |
 
 ### Prompt patterns (fill in; keep the bible's words)
@@ -98,7 +98,9 @@ reference pictures, named <image1>, <image2>... in the prompt. Consistency comes
 3. Sheets: `gif(frames)` and look - same size in every frame, no frame missing a part, feet on one line.
 4. Tiles and parallax: `seam_score(p)` < 2 and `look_at(tile_preview(p, 3), "is there a visible seam or an
    obvious repeat?")`.
-5. Fail -> new seed (cheap), then a more exact prompt, then inpaint the broken part. Never ship a failing asset.
+5. 3D: `check_3d(glb, input_png)` -> "problems" empty (model in one piece, outline matches the picture, no dark
+   texture holes), and look at `render_3d(glb)`. A file that came out is not a model that works.
+6. Fail -> new seed (cheap), then a more exact prompt, then inpaint the broken part. Never ship a failing asset.
 
 ## Step 4 - into the game (browser, canvas/WebGL)
 
