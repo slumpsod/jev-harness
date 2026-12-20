@@ -155,6 +155,11 @@ def bot_findings(r: dict) -> list[str]:
     out = []
     for c in r.get("failed", []):
         d = r.get(c) or {}
+        if c == "errors":     # every error, whole (a game missing 20 art pieces must hear all 20, not the first two)
+            errs = list(dict.fromkeys([str(e)[:300] for e in (d.get("page") or []) + (d.get("game") or [])]))
+            detail = "\n  " + "\n  ".join(errs[:40]) + (f"\n  ... and {len(errs) - 40} more" if len(errs) > 40 else "")
+            out.append(BOT_SAYS[c].format(detail=detail))
+            continue
         detail = json.dumps({k: v for k, v in d.items() if k != "pass"})[:300]
         out.append(BOT_SAYS.get(c, c + ": {detail}").format(detail=detail))
     return out
@@ -288,6 +293,15 @@ DONE_FIRST = ("Before anything else, write DONE.md in the project folder: its fi
               "something that runs.")
 
 
+# Live (2026-12-20): attempts read the kit's .js source for most of their time and ended with the starter's empty art file
+WORK_ORDER = ("Work in this order, saving a game that runs after each step: (1) in your first few minutes, draw every piece in "
+              "art.js simply (plain shapes in your palette), so window.__game.errors is empty and nothing is magenta; (2) your "
+              "title, palette and story in config.js, and your own levels, enemies and boss in levels.js; (3) only then make the "
+              "art beautiful, piece by piece, checking window.__game.errors after each change. The comment at the top of art.js "
+              "and kit/README.md describe every field: look a field up there when you need it, and do not read the kit's .js "
+              "source unless something does not work as the README says.")
+
+
 def kit_note(kind: str, folder: Path) -> str:
     sep = "\\" if "\\" in str(folder) else "/"
     if kind == "top-down":
@@ -304,11 +318,10 @@ def kit_note(kind: str, folder: Path) -> str:
                 f"art is missing it shows a magenta box saying what it is, and window.__game.errors lists every missing piece. "
                 f"Your job is the game's content, in game{sep}content: config.js (title, palette, feel numbers, story), levels.js "
                 f"(your own enemies, levels and boss; the starter's are Tiny Tower's, replace them) and art.js (draw every piece "
-                f"listed at its top, in this game's own style, in code). Keep the game running after every step: change a little, "
-                f"open it, check window.__game.errors, go on. Do not copy art or levels from kit{sep}examples (a checker compares "
-                f"them), and do not change anything in kit{sep}: if the kit cannot do something you need, do it in your content and "
-                f"say so in NOTES.md. kit{sep}README.md says what every field does; read the parts you need, when you need them. "
-                f"kit{sep}tools{sep}release.py makes the store page, screenshots, capsule and the zip.")
+                f"listed at its top, in this game's own style, in code). {WORK_ORDER} Do not copy art or levels from kit{sep}examples "
+                f"(a checker compares them), and do not change anything in kit{sep}: if the kit cannot do something you need, do it "
+                f"in your content and say so in NOTES.md. kit{sep}tools{sep}release.py makes the store page, screenshots, capsule and "
+                f"the zip.")
     return (f"Build it on the {kind} kit already in {folder}{sep}kit: {what}. Read kit{sep}README.md "
             f"first, then make the game by writing its content {files}. Do not change anything in kit{sep}: if the kit cannot do "
             f"something you need, do it in your content and say so in NOTES.md. Spend your time on what makes this game yours: "
@@ -385,8 +398,10 @@ def fix_prompt(job: dict, folder: Path, m: dict) -> str:
     lines = [f"The project in {folder} was measured by a checker that plays it with real input (it is not yours to edit "
              f"or to see). It scored {m['score']:.2f} ({m['verdict']}). What it found:"]
     lines += [f"- {f}" for f in m["findings"]] or ["- nothing failed; it could not check some parts (they hide their state)."]
-    lines.append("Fix what it found, in the game itself, without debug shortcuts. Keep everything that works. Then make the "
-                 "rest better where it is weakest against DONE.md. Do not change anything in kit/.")
+    lines.append("Start fixing at once (you have little time, and the kit is documented in kit/README.md: do not read its .js "
+                 "source again). Fix what it found, in the game itself, without debug shortcuts, a little at a time, keeping a "
+                 "game that runs saved after each change. Keep everything that works. Then make the rest better where it is "
+                 "weakest against DONE.md. Do not change anything in kit/.")
     return "\n".join(lines)
 
 

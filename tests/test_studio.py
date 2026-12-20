@@ -268,3 +268,11 @@ def test_critic_shots_capture_the_title_play_a_later_level_and_the_boss(tmp_path
     folder = studio.KITS / "side" / "examples" / "tinydemo"
     shots = studio.critic_shots(folder, tmp_path / "shots", "side")
     assert [l for l, _ in shots] == ["title screen", "early play", "a later level", "the boss"]
+
+
+def test_errors_finding_lists_every_error_and_the_kit_note_orders_the_work():
+    errs = [f"art.piece{i} is missing: the kit has no default art, draw it in content/art.js" for i in range(20)]
+    f = studio.bot_findings({"failed": ["errors"], "errors": {"pass": False, "page": [], "game": errs + errs[:3]}})
+    assert len(f) == 1 and all(f"art.piece{i} is" in f[0] for i in range(20)) and f[0].count("piece0 ") == 1
+    note = studio.kit_note("side-scroller", Path("/x"))
+    assert "first few minutes" in note and "do not read the kit's .js" in note
