@@ -780,7 +780,8 @@ ARMS = ("single", "pipeline", "pipeline_read", "lead", "owner", "single_kit", "o
 # of half that on the best, measured by the player bot; its final copy is scored and judged like any arm. It takes about
 # (N + ROUNDS / 2) times one run's time: compare it with single_kit at the same total minutes too (--minutes), so what the
 # search adds is told apart from what more time adds.
-STUDIO_N, STUDIO_ROUNDS = 3, 2
+STUDIO_N, STUDIO_ROUNDS = int(os.environ.get("STUDIO_N", 3)), int(os.environ.get("STUDIO_ROUNDS", 2))
+STUDIO_FIX_MINUTES = os.environ.get("STUDIO_FIX_MINUTES")          # (default: half the run's minutes)
 # the kit and its note are the studio's (jevh/studio.py): the bench measures what the studio does
 from jevh import studio as _studio  # noqa: E402
 
@@ -876,7 +877,7 @@ def _run_studio(cfg, name: str, project: Path, minutes: float, make) -> dict:
     request = _task_text(t["dir"], t.get("request_file", "request.txt"), folder="your folder (named below)")
     try:
         job = _studio.new_job(cfg.workspace, request, candidates=STUDIO_N, minutes=minutes, rounds=STUDIO_ROUNDS)
-        job["fix_minutes"] = minutes / 2
+        job["fix_minutes"] = float(STUDIO_FIX_MINUTES) if STUDIO_FIX_MINUTES else minutes / 2
         critic = None if os.environ.get("STUDIO_NO_CRITIC") == "1" else _studio.make_critic(cfg)
         r = _studio.run(cfg.workspace, job, make, _studio.minutes_left(job) + 10, critic=critic)
         final = _studio.studio_dir(cfg.workspace) / job["id"] / "final"
