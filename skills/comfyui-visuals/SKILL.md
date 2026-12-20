@@ -1,5 +1,5 @@
 ---
-name: comfyui-game-art
+name: comfyui-visuals
 description: Premium game art and visuals with local ComfyUI - art direction (style bible, palette, anchor), sprites and enemies with transparent backgrounds, animation sprite sheets, side-scroller level scenes and parallax layers, tiles, icons and UI, store capsules and key art, inpaint/outpaint/upscale/relight fixes, image to 3D models, video backgrounds and trailers, and packing it all for a browser game.
 ---
 # Game art with ComfyUI (comfy.art)

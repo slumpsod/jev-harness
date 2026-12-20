@@ -7,7 +7,7 @@
 
 Server URL from JEVH_COMFY_URL (default http://127.0.0.1:8188); workflow folder from
 JEVH_COMFY_WORKFLOWS (default C:/Comfyui workflows). The harness's own workflows (jevh/tools/comfy_workflows/)
-load as "paragon/<name>.json"; comfy.art has the game-art helpers built on them (skill comfyui-game-art).
+load as "paragon/<name>.json"; comfy.art has the game-art helpers built on them (skill comfyui-visuals).
 """
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 """Game-art helpers on top of `comfy`, available as `comfy.art` in the comfyui_manager's REPL.
 
-Every image helper returns the path of a saved PNG (in the artifact store). The skill `comfyui-game-art` says which
+Every image helper returns the path of a saved PNG (in the artifact store). The skill `comfyui-visuals` says which
 to use for which job; `help(comfy.art.<name>)` shows the arguments.
 
     bible = comfy.art.bible("Ember Woods", style="...", palette=["#1b1f3b", ...], ...)   # step 1, always

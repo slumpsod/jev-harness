@@ -1,4 +1,4 @@
-"""Does the comfyui-game-art skill make the ComfyUI assistant's game art better? (skills/comfyui-game-art, jevh/tools/comfy_art.py)
+"""Does the comfyui-visuals skill make the ComfyUI assistant's game art better? (skills/comfyui-visuals, jevh/tools/comfy_art.py)
 
 Live: Jed's ComfyUI (Qwen Image 2.1, BiRefNet, SeedVR2, TRELLIS.2/Pixal3D, MiniMax H3 on the RTX 4080) and the harness's
 own worker model (models.strong; designed for Qwen4 35B A3B on Strata, no-Jev mode), through Harness.turn with the
@@ -63,7 +63,7 @@ JUDGE_RAW = HERE / "comfy_game_art_judge_raw.json"
 SUMMARY = HERE / "comfy_game_art_summary.txt"
 INPUTS = HERE / "comfy_game_art_inputs"
 RUNS = HERE / "runs" / "comfy_game_art"
-SKILL = "comfyui-game-art"
+SKILL = "comfyui-visuals"
 HARD_LIMIT = 45 * 60
 
 GAME = ("I'm making a 2D side-scroller called Ember Woods: a fox knight in an autumn fantasy forest kingdom at dusk, "
