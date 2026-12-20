@@ -14,7 +14,7 @@ process. Several of them run their own Jev loops, talking straight to the adapte
 | `project` | `tools/project.py` + `tools/rules.py` | the user's project folder, shell | `find` / `find_files` ranking; rule enforcer on every edit | — |
 | `nango` | `tools/nango.py` + `tools/nango_setup.py` | Nango API proxy → the user's apps; Docker, the Nango on this machine, the providers' consoles | — | `ask_user` for every change, and for setup (the secret one is hidden) |
 | `newsroom` | `tools/newsroom.py` over `newsroom.py` | `workspace/newsroom.db`; feeds, Google News, X (token / Nango / a bridge) when it takes a widget's first look ([20](20-newsroom.md)) | — (Jev's `about` judgement runs in the dashboard's timer, not here) | — |
-| `comfy` | `tools/comfy.py` | ComfyUI `:8188` | — | — |
+| `comfy` | `tools/comfy.py` (+ `comfy.art`: `tools/comfy_art.py`, workflows in `tools/comfy_workflows/`) | ComfyUI `:8188` | — | — (`comfy.art` calls `look_at` nowhere itself: the skill `comfyui-visuals` tells the worker when to look) |
 | MCP | `mcp.py` (in the harness) | stdio JSON-RPC servers | `mcp_rank` / `mcp_fits` at task setup | `mcp(key, **args)` callback |
 
 ## browser.do(goal): the Jev-driven browser loop

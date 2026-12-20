@@ -6,7 +6,8 @@
     paths = comfy.run(wf)                                      # queue, wait, save outputs as artifacts
 
 Server URL from JEVH_COMFY_URL (default http://127.0.0.1:8188); workflow folder from
-JEVH_COMFY_WORKFLOWS (default C:/Comfyui workflows).
+JEVH_COMFY_WORKFLOWS (default C:/Comfyui workflows). The harness's own workflows (jevh/tools/comfy_workflows/)
+load as "paragon/<name>.json"; comfy.art has the game-art helpers built on them (skill comfyui-visuals).
 """
 from __future__ import annotations
 
@@ -23,6 +24,8 @@ from pathlib import Path
 URL = os.environ.get("JEVH_COMFY_URL", "http://127.0.0.1:8188").rstrip("/")
 WORKFLOWS = Path(os.environ.get("JEVH_COMFY_WORKFLOWS", "C:/Comfyui workflows"))
 ARTIFACTS = Path(os.environ.get("JEVH_ARTIFACTS", "artifacts"))
+MODEL_EXTS = (".glb", ".gltf", ".fbx", ".obj", ".stl", ".usdz", ".ply")
+BUNDLED = Path(__file__).resolve().parent / "comfy_workflows"   # "paragon/<name>.json"
 
 
 class ComfyDown(RuntimeError):
@@ -67,14 +70,16 @@ def status() -> dict:
 
 
 def workflows(pattern: str = "**/*.json") -> list[str]:
-    """Workflow files available (paths relative to the workflows folder)."""
-    return sorted(str(p.relative_to(WORKFLOWS)) for p in WORKFLOWS.glob(pattern))
+    """Workflow files available (paths relative to the workflows folder; the harness's own as paragon/<name>)."""
+    own = sorted(str(p.relative_to(WORKFLOWS)) for p in WORKFLOWS.glob(pattern)) if WORKFLOWS.is_dir() else []
+    return own + sorted(f"paragon/{p.name}" for p in BUNDLED.glob(pattern.split("/")[-1]))
 
 
 def load(path: str) -> dict:
     p = Path(path)
     if not p.is_absolute():
-        p = WORKFLOWS / p
+        parts = p.parts
+        p = BUNDLED / Path(*parts[1:]) if parts and parts[0] == "paragon" and not (WORKFLOWS / p).exists() else WORKFLOWS / p
     wf = json.loads(p.read_text(encoding="utf-8"))
     if "nodes" in wf and "links" in wf:
         raise ValueError(f"{p.name} is a UI-format workflow; export it with 'Save (API format)'")
@@ -123,7 +128,15 @@ def upload(path: str) -> str:
 
 def run(wf: dict, timeout: float = 1800, poll: float = 2.0, prefix: str = "comfy") -> list[str]:
     """Queue, wait, download every output file into the artifact store. Returns paths."""
-    pid = _post("/prompt", {"prompt": wf, "client_id": uuid.uuid4().hex})["prompt_id"]
+    queued = _post("/prompt", {"prompt": wf, "client_id": uuid.uuid4().hex})
+    if queued.get("node_errors"):   # ComfyUI runs the outputs it can and drops the rest: a half-run workflow is a failure
+        try:
+            _post("/queue", {"delete": [queued["prompt_id"]]})
+        except Exception:  # noqa: BLE001
+            pass
+        raise RuntimeError("ComfyUI rejected nodes of this workflow (nothing was made): "
+                           + json.dumps(queued["node_errors"])[:1500])
+    pid = queued["prompt_id"]
     deadline = time.time() + timeout
     while time.time() < deadline:
         hist = _get(f"/history/{pid}")
@@ -150,4 +163,21 @@ def _save_outputs(outputs: dict, prefix: str) -> list[str]:
                 dest = ARTIFACTS / f"{prefix}_{f['filename']}"
                 dest.write_bytes(_get(f"/view?{q}", raw=True, timeout=300))
                 paths.append(str(dest))
+        # 3D savers report {"result": ["3d/name.glb", camera...]}; "... [temp]" is a viewer preview, not a saved file
+        result = node_out.get("result")
+        if isinstance(result, list) and result and isinstance(result[0], str) and not result[0].endswith("[temp]") \
+                and result[0].lower().endswith(MODEL_EXTS):
+            sub, _, name = result[0].replace("\\", "/").rpartition("/")
+            q = urllib.parse.urlencode({"filename": name, "subfolder": sub, "type": "output"})
+            dest = ARTIFACTS / f"{prefix}_{name}"
+            dest.write_bytes(_get(f"/view?{q}", raw=True, timeout=600))
+            paths.append(str(dest))
     return paths
+
+
+def __getattr__(name: str):
+    if name == "art":   # comfy.art: imported on first use (it needs pillow + numpy)
+        from . import comfy_art
+        globals()["art"] = comfy_art
+        return comfy_art
+    raise AttributeError(name)

@@ -197,7 +197,9 @@ on a timer, so you only set them up). Use it to follow something over time; for 
     "comfy": ToolInfo(
         "generate or edit images and video with ComfyUI workflows",
         """comfy (ComfyUI): wf = comfy.load(name); comfy.find(wf, class_type); comfy.set(wf, {"node.input": v});
-comfy.seed(); paths = comfy.run(wf) -> saved artifacts. comfy.workflows() lists the available files."""),
+comfy.seed(); paths = comfy.run(wf) -> saved artifacts. comfy.workflows() lists the available files.
+comfy.art: game-art helpers (transparent sprites, sprite sheets, parallax and tiling, fixes, 3D, video, export for a
+game) - the skill comfyui-visuals says how to use them; help(comfy.art.<name>) shows one."""),
     "blueprint": ToolInfo(
         "compose a project as a team of assistants on a Blueprint - ONLY when the user asks for a team, "
         "never proactively: cast the workers, write the part each plays, wire the order, and save it for "
