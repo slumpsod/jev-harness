@@ -160,6 +160,124 @@ def bot_findings(r: dict) -> list[str]:
     return out
 
 
+
+# ---------------------------------------------------------------- the critic: does it look like its own, finished game?
+# The player bot says a game works; it cannot see. On the first live run (2026-12-20) the studio picked the attempt
+# with the kit's placeholder art because every "playable" scored the same, and a blind judge put it 7th of 8. The
+# critic shows the local model (with vision) the game's own screens and asks how it looks, against fixed anchors.
+CRITIC_RUBRIC = """You are the art director of a game studio, reviewing one build of a browser game before it ships. Be harsh and
+specific: you are deciding which build the studio keeps. The request was:
+
+{request}
+
+The build's own pitch: {pitch}
+
+Below are screenshots of the build: the title screen, early play, a later level and the boss. Score each from 1 to 10:
+- identity: does it look like THIS game (its pitch) and no other? Plain coloured boxes, generic blobs and stock shapes are 1-3.
+- art: the drawing itself: shapes, detail, light, colour; would it pass on a store page?
+- readability: can you tell the hero, the enemies, the hazards and the ground apart at a glance? Is the text readable?
+- coherence: one style across hero, enemies, boss, world, HUD and menus?
+- polish: no overlaps, clipped or doubled text, empty or broken screens, placeholder or debug things showing.
+Anchors: 2 = the kit's placeholder shapes; 5 = a tidy game-jam entry; 7 = a good indie release; 9 = close to a top indie release.
+
+Answer with JSON only:
+{{"identity": n, "art": n, "readability": n, "coherence": n, "polish": n, "overall": n,
+  "fixes": ["the three changes that would most improve how it looks, each concrete: what, where, how"]}}"""
+
+
+def critic_shots(folder: Path, out: Path, kit: str | None) -> list[tuple[str, Path]]:
+    """Screens of the build through its test hooks (the critic looks; it does not play): title, early play, a later level, the boss."""
+    from playwright.sync_api import sync_playwright
+    index = folder / "game" / "index.html"
+    out.mkdir(parents=True, exist_ok=True)
+    shots: list[tuple[str, Path]] = []
+    if not index.is_file():
+        return shots
+    hold = "KeyD" if kit != "topdown" else "KeyW"
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        try:
+            pg = b.new_page(viewport={"width": 960, "height": 540})
+            pg.goto(index.resolve().as_uri())
+            pg.wait_for_timeout(1500)
+
+            def snap(label: str, name: str) -> None:
+                path = out / name
+                pg.screenshot(path=str(path))
+                shots.append((label, path))
+            snap("title screen", "1_title.png")
+            for _ in range(3):
+                pg.keyboard.press("Enter")
+                pg.wait_for_timeout(700)
+            pg.keyboard.down(hold)
+            pg.wait_for_timeout(2500)
+            pg.keyboard.up(hold)
+            snap("early play", "2_play.png")
+            has = pg.evaluate("!!(window.__game && window.__game.test)")
+            if has:
+                n = pg.evaluate("window.__game.levelCount || window.__game.floorCount || 0") or 0
+                if n > 1:
+                    pg.evaluate(f"window.__game.test.goto({max(1, n // 2)})")
+                    pg.wait_for_timeout(2800)
+                    pg.keyboard.down(hold)
+                    pg.wait_for_timeout(1500)
+                    pg.keyboard.up(hold)
+                    snap("a later level", "3_later.png")
+                pg.evaluate("window.__game.test.toBoss && window.__game.test.toBoss()")
+                pg.wait_for_timeout(3500)
+                snap("the boss", "4_boss.png")
+        except Exception:  # noqa: BLE001 - whatever was captured is the evidence
+            pass
+        finally:
+            b.close()
+    return shots
+
+
+def critique(llm, request: str, pitch_text: str, shots: list[tuple[str, Path]]) -> dict:
+    import base64
+    content = [{"type": "text", "text": CRITIC_RUBRIC.format(request=request[:1500], pitch=pitch_text or "(none given)")}]
+    for label, path in shots:
+        content.append({"type": "text", "text": label})
+        content.append({"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode("ascii")}})
+    content.append({"type": "text", "text": "Now the JSON only."})
+    text = llm.chat([{"role": "user", "content": content}]).text or ""
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        v = json.loads(m.group(0)) if m else {}
+    except ValueError:
+        v = {}
+    out = {k: float(v[k]) for k in ("identity", "art", "readability", "coherence", "polish", "overall")
+           if isinstance(v.get(k), (int, float)) and 0 <= float(v[k]) <= 10}
+    out["fixes"] = [str(f)[:300] for f in (v.get("fixes") or []) if f][:3]
+    out["ok"] = "overall" in out
+    return out
+
+
+def make_critic(cfg) -> Callable[[dict, Path], dict]:
+    """The critic on the harness's own main model (local first): -> critic(job, folder) -> critique dict."""
+    from .llm import make_llm
+    from .personas import load_personas
+    personas = load_personas(cfg.personas_dirs)
+    persona = personas.get(cfg.default_persona) or next(iter(personas.values()))
+    block = {k: v for k, v in persona.model.items() if k != "fallback"}
+    llm = make_llm(block, cfg.providers)
+
+    def critic(job: dict, folder: Path) -> dict:
+        shots = critic_shots(folder, folder.parent / f".critic-{folder.name}-{int(time.time())}", job.get("kit"))
+        if not shots:
+            return {"ok": False, "fixes": []}
+        return critique(llm, job["request"], pitch(folder), shots)
+    return critic
+
+
+def with_critic(m: dict, c: dict) -> dict:
+    """The bot's measure, weighted by how the build looks: a playable build scores 0.4 + 0.6 x overall/10 of its verdict's
+    score, so of two playable builds the better-looking one wins; the critic's fixes go back to the worker."""
+    if not c.get("ok") or m["verdict"] in ("missing", "broken"):
+        return {**m, "looks": c if c.get("ok") else None}
+    score = round(m["score"] * (0.4 + 0.6 * c["overall"] / 10), 3)
+    return {**m, "score": score, "looks": c, "findings": m["findings"] + [f"How it looks (art director, {c['overall']:.0f}/10): {f}" for f in c["fixes"]]}
+
 # ---------------------------------------------------------------- prompts
 DONE_FIRST = ("Before anything else, write DONE.md in the project folder: its first line is the one-line pitch (the name and "
               "what makes it this one), then what the finished thing does, as a short list of checks a person could run on "
@@ -302,9 +420,20 @@ def _turn(make_harness: Callable[[], Any], prompt: str, minutes: float, left: fl
 
 
 def run(workspace: Path, job: dict, make_harness: Callable[[], Any], minutes: float,
-        measure_fn: Callable[[dict, Path], dict] | None = None, now: Callable[[], float] = time.time, cancel=None) -> dict:
-    """Work the job for at most `minutes`: -> {status: done | needs_time | stopped, minutes_left}. Saves after every step."""
-    measure_fn = measure_fn or measure
+        measure_fn: Callable[[dict, Path], dict] | None = None, now: Callable[[], float] = time.time, cancel=None,
+        critic: Callable[[dict, Path], dict] | None = None) -> dict:
+    """Work the job for at most `minutes`: -> {status: done | needs_time | stopped, minutes_left}. Saves after every step.
+    `critic(job, folder)` (make_critic) weighs each playable build by how it looks."""
+    base_measure = measure_fn or measure
+
+    def measure_fn(j: dict, f: Path) -> dict:
+        m = base_measure(j, f)
+        if critic is not None and m["verdict"] not in ("missing", "broken"):
+            try:
+                m = with_critic(m, critic(j, f))
+            except Exception as e:  # noqa: BLE001 - a critic that fails leaves the bot's measure
+                m = {**m, "looks": {"ok": False, "error": f"{type(e).__name__}: {e}"[:200]}}
+        return m
     deadline = now() + minutes * 60
     base = studio_dir(workspace) / job["id"]
     job["stage"] = job.get("stage") or "candidates"
@@ -360,7 +489,9 @@ def run(workspace: Path, job: dict, make_harness: Callable[[], Any], minutes: fl
                     shutil.rmtree(folder)
                     shutil.copytree(keep, folder)
                 else:
-                    best.update({k: m[k] for k in ("score", "verdict", "findings")})
+                    best.update({k: m[k] for k in ("score", "verdict", "findings") if k in m})
+                    if "looks" in m:
+                        best["looks"] = m["looks"]
                 shutil.rmtree(keep, ignore_errors=True)
                 best["rounds"].append({"score": m["score"], "verdict": m["verdict"], "kept": kept, "seconds": t["seconds"]})
                 _log(job, f"fix round {job['rounds_done']} on attempt {best['n']}: {m['verdict']} {m['score']:.2f}"
@@ -432,7 +563,7 @@ def ask_text(job: dict, start: float, minutes: float) -> str:
 CALENDAR_RE = re.compile(r"^\s*/studio\s+run\s+(\S+)(?:\s+--minutes\s+(\d+(?:\.\d+)?))?\s*$")
 
 
-def from_calendar(prompt: str, workspace: Path, make_harness: Callable[[], Any], cal=None, cancel=None) -> dict | None:
+def from_calendar(prompt: str, workspace: Path, make_harness: Callable[[], Any], cal=None, cancel=None, critic=None) -> dict | None:
     """The Calendar's hook: a task whose prompt is `/studio run <job> --minutes M` runs the job for its booking
     (-> {status, answer, error}); any other prompt -> None. Work left over books the next free slot (asking ahead was done
     when the job was booked: a follow-up booking is shown on the Calendar, where it can be moved or removed)."""
@@ -442,7 +573,7 @@ def from_calendar(prompt: str, workspace: Path, make_harness: Callable[[], Any],
     try:
         job = load(workspace, m.group(1))
         minutes = float(m.group(2) or minutes_left(job) or 30)   # (the booking is the limit, not calendar.timeout_minutes)
-        r = run(workspace, job, make_harness, minutes, cancel=cancel)
+        r = run(workspace, job, make_harness, minutes, cancel=cancel, critic=critic)
         answer = summary(job, workspace)
         if r["status"] == "needs_time" and cal is not None:
             start = free_slot(cal, r["minutes_left"], time.time())
@@ -461,7 +592,8 @@ def summary(job: dict, workspace: Path | None = None) -> str:
     for x in job["made"]:
         star = " <- best" if x["n"] == job.get("best") else ""
         rounds = "".join(f", round {i + 1}: {r['score']:.2f}{'' if r['kept'] else ' undone'}" for i, r in enumerate(x["rounds"]))
-        lines.append(f"  attempt {x['n']}: {x['verdict']} {x['score']:.2f}{rounds}  {x.get('pitch') or ''}{star}")
+        looks = f" looks {x['looks']['overall']:.0f}/10" if isinstance(x.get("looks"), dict) and x["looks"].get("ok") else ""
+        lines.append(f"  attempt {x['n']}: {x['verdict']} {x['score']:.2f}{looks}{rounds}  {x.get('pitch') or ''}{star}")
     if job["stage"] == "done":
         lines.append(f"  final: {studio_dir(workspace) / job['id'] / 'final'}" if workspace else "  final: <job>/final")
     else:
@@ -484,6 +616,8 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("run")
     r.add_argument("job")
     r.add_argument("--minutes", type=float)
+    for x in (a, r):
+        x.add_argument("--no-critic", action="store_true", help="measure with the checker alone (no look at the screens)")
     s = sub.add_parser("status")
     s.add_argument("job", nargs="?")
     args = ap.parse_args(argv)
@@ -495,6 +629,7 @@ def main(argv: list[str] | None = None) -> int:
     def make():
         from .orchestrator import Harness
         return Harness(cfg)
+    critic = make_critic(cfg) if getattr(args, "cmd", "") in ("new", "run") and not getattr(args, "no_critic", False) else None
 
     if args.cmd == "status":
         for j in ([load(ws, args.job)] if args.job else jobs(ws)):
@@ -505,7 +640,7 @@ def main(argv: list[str] | None = None) -> int:
         need = minutes_left(job)
         print(f"job {job['id']}: kit {job['kit'] or 'none'}, checker {'player bot' if job['kit'] else (args.check or 'none (unverified)')}")
         if args.now:
-            run(ws, job, make, need)
+            run(ws, job, make, need, critic=critic)
             print(summary(job, ws))
             return 0
         from .calendar import Calendar
@@ -521,7 +656,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"booked: Calendar task {ev['id']} on {ev['date']} {ev['time']}")
         return 0
     job = load(ws, args.job)
-    res = run(ws, job, make, args.minutes or minutes_left(job) or 30)
+    res = run(ws, job, make, args.minutes or minutes_left(job) or 30, critic=critic)
     print(summary(job, ws))
     return 0 if res["status"] == "done" else 3
 

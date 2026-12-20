@@ -877,14 +877,15 @@ def _run_studio(cfg, name: str, project: Path, minutes: float, make) -> dict:
     try:
         job = _studio.new_job(cfg.workspace, request, candidates=STUDIO_N, minutes=minutes, rounds=STUDIO_ROUNDS)
         job["fix_minutes"] = minutes / 2
-        r = _studio.run(cfg.workspace, job, make, _studio.minutes_left(job) + 10)
+        critic = None if os.environ.get("STUDIO_NO_CRITIC") == "1" else _studio.make_critic(cfg)
+        r = _studio.run(cfg.workspace, job, make, _studio.minutes_left(job) + 10, critic=critic)
         final = _studio.studio_dir(cfg.workspace) / job["id"] / "final"
         if final.is_dir():
             shutil.rmtree(project, ignore_errors=True)
             shutil.copytree(final, project)
         nodes = [{"title": f"attempt {m['n']}", "seconds": m["seconds"], "error": ""} for m in job["made"]]
         return {"status": "ok" if r["status"] == "done" else r["status"], "answer": _studio.summary(job, cfg.workspace),
-                "error": "", "nodes": nodes, "studio": {"made": [{k: m[k] for k in ("n", "score", "verdict", "pitch", "rounds")} for m in job["made"]],
+                "error": "", "nodes": nodes, "studio": {"made": [{**{k: m[k] for k in ("n", "score", "verdict", "pitch", "rounds")}, "looks": m.get("looks")} for m in job["made"]],
                                                          "best": job.get("best")}}
     except Exception as e:  # noqa: BLE001
         return {"status": "error", "answer": "", "error": f"studio: {type(e).__name__}: {e}", "nodes": []}

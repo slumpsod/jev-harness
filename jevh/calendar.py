@@ -824,7 +824,8 @@ def run_event(ev: dict, make_harness: Callable[[Callable[[str, dict], None]], An
                 on_session(first.session)
             spare = [first]
             out = studio.from_calendar(ev["prompt"], ws, lambda: spare.pop() if spare else make_harness(on_event),
-                                       cal=Calendar(ws / "calendar.db"), cancel=cancel)
+                                       cal=Calendar(ws / "calendar.db"), cancel=cancel,
+                                       critic=studio.make_critic(first.cfg) if hasattr(first.cfg, "personas_dirs") else None)
             return {**out, "session": first.session}
         except Exception as e:  # noqa: BLE001
             return {"status": "error", "answer": "", "error": f"studio: {type(e).__name__}: {e}", "session": ""}

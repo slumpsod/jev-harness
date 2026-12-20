@@ -216,8 +216,55 @@ def test_the_kit_demo_measures_playable(tmp_path):
     folder = tmp_path / "a"
     studio.setup_kit("side", folder)
     import shutil
+    shutil.rmtree(folder / "game")                     # (the starter: this test plays the finished demo instead)
     shutil.copytree(folder / "kit" / "examples" / "tinydemo" / "game", folder / "game")
     html = folder / "game" / "index.html"
     html.write_text(html.read_text(encoding="utf-8").replace('src="../../../', 'src="../kit/').replace('href="../../../', 'href="../kit/'), encoding="utf-8")
-    m = studio.measure({"kit": "side"}, folder)
-    assert m["verdict"] == "playable", m
+    from jevh import playbot
+    r = playbot.run(folder, "side", log=lambda s: None)
+    assert r["verdict"] == "playable", r                # (studio.measure would say unverified: the demo's content is a copy)
+
+
+def test_the_critic_weighs_a_playable_build_by_its_looks_and_its_fixes_go_back():
+    m = {"score": 1.0, "verdict": "playable", "findings": []}
+    plain = studio.with_critic(m, {"ok": True, "overall": 2, "fixes": ["draw a real hero"]})
+    pretty = studio.with_critic(m, {"ok": True, "overall": 8, "fixes": []})
+    assert plain["score"] < pretty["score"] <= 1.0 and plain["score"] == 0.52
+    assert any("draw a real hero" in f for f in plain["findings"])
+    broken = studio.with_critic({"score": 0.25, "verdict": "broken", "findings": ["x"]}, {"ok": True, "overall": 9, "fixes": []})
+    assert broken["score"] == 0.25                                     # looks never rescue a broken game
+    assert studio.with_critic(m, {"ok": False, "fixes": []})["score"] == 1.0   # a critic that failed changes nothing
+
+
+def test_critique_reads_the_models_json_and_drops_nonsense(tmp_path):
+    img = tmp_path / "a.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+    seen = {}
+
+    class LLM:
+        def chat(self, messages):
+            seen["content"] = messages[0]["content"]
+            return SimpleNamespace(text='ok: {"identity": 3, "art": 2, "readability": 6, "coherence": 4, "polish": 12, "overall": 3, '
+                                        '"fixes": ["a", "b", "c", "d"]}')
+    c = studio.critique(LLM(), "Make a game", "MAINSPRING", [("title screen", img)])
+    assert c["ok"] and c["overall"] == 3 and "polish" not in c and c["fixes"] == ["a", "b", "c"]
+    assert any(p.get("type") == "image_url" for p in seen["content"]) and "MAINSPRING" in seen["content"][0]["text"]
+    assert not studio.critique(SimpleNamespace(chat=lambda m: SimpleNamespace(text="no idea")), "r", "", [])["ok"]
+
+
+def test_the_studio_keeps_the_better_looking_of_two_playable_attempts(tmp_path):
+    def script(prompt, folder, n):
+        (folder / "DONE.md").write_text(f"pitch {n}\n")
+        (folder / "score.txt").write_text("1.0")
+        (folder / "looks.txt").write_text({1: "3", 2: "8", 3: "5"}[n])
+    job = _job(tmp_path, candidates=3, minutes=5, rounds=0)
+    critic = lambda j, f: {"ok": True, "overall": float((f / "looks.txt").read_text()), "fixes": []}
+    studio.run(tmp_path, job, lambda: FakeHarness(tmp_path, script), 60, measure_fn=score_file, critic=critic)
+    assert job["best"] == 2 and "looks 8/10" in studio.summary(job)
+
+
+@pytest.mark.skipif(os.environ.get("STUDIO_FULL") != "1", reason="STUDIO_FULL=1: screenshots the kit demo for the critic")
+def test_critic_shots_capture_the_title_play_a_later_level_and_the_boss(tmp_path):
+    folder = studio.KITS / "side" / "examples" / "tinydemo"
+    shots = studio.critic_shots(folder, tmp_path / "shots", "side")
+    assert [l for l, _ in shots] == ["title screen", "early play", "a later level", "the boss"]

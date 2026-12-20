@@ -855,6 +855,7 @@ def test_the_studio_arm_runs_a_studio_job_and_its_final_becomes_the_project(tb, 
     cfg = SimpleNamespace(workspace=tmp_path / "ws")
     project = tmp_path / "project"
     project.mkdir()
+    monkeypatch.setenv("STUDIO_NO_CRITIC", "1")      # (the critic needs the real model; tests/test_studio.py covers it)
     out = tb._run_studio(cfg, "open_game", project, 10, H)
     assert out["status"] == "ok" and out["studio"]["best"] == 2, out
     assert len(seen) == tb.STUDIO_N + tb.STUDIO_ROUNDS
