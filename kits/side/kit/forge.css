@@ -1,0 +1,8 @@
+/* FORGE side kit: page chrome. The canvas stays 960x540; the kit sets its CSS size to fit the window. */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; background: #05070a; overflow: hidden;
+  font-family: "Trebuchet MS", Verdana, sans-serif; color: #9fb3c8; }
+#wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+canvas#game { background: #05070a; image-rendering: auto; outline: none; cursor: default;
+  box-shadow: 0 0 0 1px #16222c, 0 20px 60px rgba(0, 0, 0, .8); }
+#hint { margin-top: 10px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; opacity: .35; user-select: none; }

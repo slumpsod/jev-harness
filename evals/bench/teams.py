@@ -667,6 +667,16 @@ for _n in ("studio_build", "studio_build_b", "platform_build", "platform_build_b
 # frontier set's 78-87 numbered requirements in 12-15 minutes: given every requirement spelled out, one assistant builds nearly all of it). Nothing is
 # numbered: what counts is judgement (design, polish, testing by playing). The score here is only that it opens and runs; the work is judged blind,
 # side by side, by evals/bench/teams_judge.py.
+def _playbot():
+    """evals/bench/playbot.py, loaded by path (this folder is off sys.path: its calendar.py shadows the stdlib's)."""
+    if "playbot" not in sys.modules:
+        spec = importlib.util.spec_from_file_location("playbot", HERE / "playbot.py")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["playbot"] = mod
+        spec.loader.exec_module(mod)
+    return sys.modules["playbot"]
+
+
 def _score_open(task: dict, project: Path, sessions: Path) -> dict:
     root = locate(project, sessions, task["marker"]) or project
     page = root / task["marker"]
@@ -688,8 +698,18 @@ def _score_open(task: dict, project: Path, sessions: Path) -> dict:
         finally:
             b.close()
     ok = bool(st0) and not errs
-    return {"gate": True, "score": 1.0 if ok else 0.5,
-            "detail": f"opens (state {st0!r} -> {st1!r} after Enter)" + (f"; page errors: {errs[:3]}" if errs else "") + "; judged blind by teams_judge.py"}
+    if not ok:
+        return {"gate": True, "score": 0.5 if st0 else 0.0,
+                "detail": f"opens (state {st0!r} -> {st1!r} after Enter)" + (f"; page errors: {errs[:3]}" if errs else "")}
+    # the player bot plays it with real input: broken 0.25, unverified 0.75, playable 1.0 (see evals/bench/playbot.py)
+    try:
+        bot = _playbot().run(root, task.get("genre", "side"))
+    except Exception as e:  # noqa: BLE001 - a bot crash is not the build's fault
+        return {"gate": True, "score": 0.75, "detail": f"opens; the player bot crashed: {type(e).__name__}: {e}"}
+    score = {"broken": 0.25, "unverified": 0.75, "playable": 1.0}[bot["verdict"]]
+    return {"gate": True, "score": score, "bot": {k: bot[k] for k in ("verdict", "failed", "unknown")},
+            "detail": f"player bot: {bot['verdict']}" + (f" (failed {', '.join(bot['failed'])})" if bot["failed"] else "")
+                      + (f" (could not check {', '.join(bot['unknown'])})" if bot["unknown"] else "") + "; judge the looks blind with teams_judge.py"}
 
 
 def _open_game_team() -> dict:
@@ -751,14 +771,45 @@ _LEAD_CREATIVE = ("Director", "You are the creative director of this team and yo
 TASKS.update({
     "open_game": {"dir": "open_game", "split": "main", "score": _score_open, "marker": "game/index.html", "team": _open_game_team(),
                   "edges": [("w0", "w1"), ("w0", "w2"), ("w0", "w3"), ("w1", "w4"), ("w2", "w4"), ("w3", "w4"), ("w4", "w5"), ("w5", "w6")],
-                  "lead": _LEAD_CREATIVE, "owner_team": _open_owner_team, "build": True, "open": True, "needs_browser": True},
+                  "lead": _LEAD_CREATIVE, "owner_team": _open_owner_team, "build": True, "open": True, "needs_browser": True,
+                  "genre": "side", "kit": "side"},
     "open_game_b": {"dir": "open_game", "split": "held", "score": _score_open, "marker": "game/index.html", "request_file": "request_b.txt", "team": _open_game_team(),
                     "edges": [("w0", "w1"), ("w0", "w2"), ("w0", "w3"), ("w1", "w4"), ("w2", "w4"), ("w3", "w4"), ("w4", "w5"), ("w5", "w6")],
-                    "lead": _LEAD_CREATIVE, "owner_team": _open_owner_team, "build": True, "open": True, "needs_browser": True},
+                    "lead": _LEAD_CREATIVE, "owner_team": _open_owner_team, "build": True, "open": True, "needs_browser": True,
+                    "genre": "topdown"},
 })
 OPEN_TASKS = ("open_game",)
 
-ARMS = ("single", "pipeline", "pipeline_read", "lead", "owner")
+ARMS = ("single", "pipeline", "pipeline_read", "lead", "owner", "single_kit", "owner_kit")
+KITS = ROOT / "kits"
+KIT_NOTE = ("Build it on the {kind} kit already in {folder}{sep}kit: a finished, tested engine (controls with rebinding, physics, combat, five enemy "
+            "behaviours, a boss framework, every menu, sound, saving and the test hooks). Read kit{sep}README.md first, then make the game by writing "
+            "its content (game{sep}content{sep}config.js, art.js and levels.js); start from a copy of kit{sep}examples{sep}tinydemo{sep}game. Do not change "
+            "anything in kit{sep}: if the kit cannot do something you need, do it in your content and say so in NOTES.md. Spend your time on what makes "
+            "this game yours: the theme and the art, the levels, the enemies, the boss, the feel numbers, the story. kit{sep}tools{sep}release.py makes "
+            "the store page, screenshots, capsule and the zip.")
+
+
+def kit_arm(arm: str) -> bool:
+    return arm.endswith("_kit")
+
+
+def setup_kit(name: str, folder: Path) -> None:
+    """Copy the task's kit into the project: folder/kit holds the engine files, README.md, CONTRACT.md, examples/ and tools/."""
+    kind = TASKS[name].get("kit")
+    if not kind:
+        raise SystemExit(f"{name} has no kit (only the side-scroller task has one so far)")
+    src = KITS / kind
+    dest = folder / "kit"
+    shutil.copytree(src / "kit", dest, ignore=shutil.ignore_patterns("__pycache__"))
+    for extra in ("README.md",):
+        shutil.copy(src / extra, dest / extra)
+    shutil.copy(KITS / "CONTRACT.md", dest / "CONTRACT.md")
+    for sub in ("examples", "tools"):
+        shutil.copytree(src / sub, dest / sub, ignore=shutil.ignore_patterns("__pycache__", "release"))
+    # the examples load the kit from ../../../kit/ in the repo; here the kit is ../../ from examples/<x>/game
+    for html in (dest / "examples").rglob("index.html"):
+        html.write_text(html.read_text(encoding="utf-8").replace("../../../kit/", "../../../"), encoding="utf-8")
 
 
 def request_for(name: str, folder: Path) -> str:
@@ -842,12 +893,15 @@ def run_arm(cfg, name: str, arm: str, minutes: float, rep: int = 0, parallel: in
     project = cfg.workspace / "project"
     setup_project(name, project)
     request = request_for(name, project)
+    if kit_arm(arm):
+        setup_kit(name, project)
+        request += "\n\n" + KIT_NOTE.format(kind={"side": "side-scroller"}.get(t["kit"], t["kit"]), folder=project, sep=os.sep)
     bcfg = {"timeout_minutes": minutes}
     if arm == "pipeline_read":
         bcfg["check_mode"] = "read"    # (through the cfg: an engine without the option ignores it)
     bps = blueprint.Blueprints(cfg.workspace / "blueprint.db", bcfg)
-    nodes, edges, options = build_arm(name, "pipeline" if arm == "pipeline_read" else arm)
-    if arm != "single":   # ready branches side by side on both model slots (how teams are run for real)
+    nodes, edges, options = build_arm(name, "pipeline" if arm == "pipeline_read" else arm.removesuffix("_kit"))
+    if arm.removesuffix("_kit") != "single":   # ready branches side by side on both model slots (how teams are run for real)
         options = {**options, "parallel": parallel}
     bp = bps.save(f"{name} {arm}", nodes, edges, options=options)
     calls = {"turns": 0, "calls": 0, "out": 0}

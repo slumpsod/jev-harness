@@ -789,3 +789,38 @@ def test_platform_a_missing_part_costs_exactly_its_checks(tb, tmp_path, flaw):
         _edit(p / file, old, new)
     r = _chk("platform_build").score(p, "a", only=subset)
     assert set(r["failed"]) == lost, (flaw, r["failed"])
+
+
+def test_a_kit_arm_copies_the_kit_into_the_project_and_its_example_still_loads(tb, tmp_path):
+    """single_kit / owner_kit: the kit lands in project/kit with its README, contract, examples and tools, the examples' paths are
+    rewritten for the new place, the request says how to use it, and the arm's team is the plain arm's."""
+    project = tmp_path / "project"
+    tb.setup_project("open_game", project)
+    tb.setup_kit("open_game", project)
+    kit = project / "kit"
+    for f in ("core.js", "engine.js", "actors.js", "boss.js", "game.js", "screens.js", "README.md", "CONTRACT.md", "tools/release.py",
+              "examples/tinydemo/game/index.html", "examples/tinydemo/game/content/levels.js"):
+        assert (kit / f).is_file(), f
+    html = (kit / "examples/tinydemo/game/index.html").read_text(encoding="utf-8")
+    assert "../../../kit/" not in html and '"../../../core.js"' in html
+    note = tb.KIT_NOTE.format(kind="side-scroller", folder=project, sep=os.sep)
+    assert "README.md" in note and "content" in note and "Do not change" in note
+    assert tb.kit_arm("owner_kit") and tb.kit_arm("single_kit") and not tb.kit_arm("owner")
+    assert tb.build_arm("open_game", "owner_kit".removesuffix("_kit")) == tb.build_arm("open_game", "owner")
+    with pytest.raises(SystemExit):
+        tb.setup_kit("open_game_b", tmp_path / "other")    # the roguelite has no kit yet
+    pytest.importorskip("playwright")
+    from playwright.sync_api import sync_playwright
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            pg = b.new_page()
+            errs = []
+            pg.on("pageerror", lambda e: errs.append(str(e)))
+            pg.goto((kit / "examples/tinydemo/game/index.html").as_uri())
+            pg.wait_for_timeout(1200)
+            state = pg.evaluate("window.__game && window.__game.state")
+            b.close()
+    except Exception as e:  # noqa: BLE001
+        pytest.skip(f"no chromium: {e}")
+    assert state == "title" and not errs
