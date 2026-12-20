@@ -56,13 +56,13 @@ reference pictures, named <image1>, <image2>... in the prompt. Consistency comes
 | icons, pickups, HUD | one per call, `edit(B.ref_prompt("a game icon of a gold coin, centered, big simple shape"), [B.anchor], aspect="1:1", alpha=True)` |
 | UI panel / button | `t2i(B.prompt("a game UI panel frame, ornate wooden border, empty middle, front view"), alpha=True)` |
 | store capsule / key art | `t2i(KEY_ART, aspect="16:9", mp=2.0, cfg=2, negative="blurry text, misspelled")` then `upscale` |
-| fix one part | `inpaint("what it should be", image, mask_box(image, [(x0,y0,x1,y1)]))` - pixels outside the box never change |
+| fix one part | `inpaint("what it should be", image, mask_box(image, [(x0,y0,x1,y1)]))` - pixels outside the box never change; a transparent sprite stays transparent. Make the box cover the whole part (and where the new part will reach) |
 | make it wider / taller | `outpaint("continue the scene ...", image, right=512)` |
 | sharper, bigger | `upscale(image, 2)` (SeedVR2; keeps alpha; not for pixel art) |
 | relight, restyle, recolour | `edit("Relight <image1>: moonlight from the right, blue shadows, keep everything else identical", [img], resolution=0)`; `recolour(img, B.palette, 0.4)` |
 | remove a background | prefer `alpha=True`; else `cutout(image)` (BiRefNet) |
-| 3D model | `to_3d(front_view_png_alpha, faces=15000, texture=2048)` -> {"glb"} (3-5 min) |
-| animated background / cutscene / trailer shot | `video(MOTION, first_frame=scene, last_frame=scene, seconds=4, aspect="21:9")` (same first+last = loop) |
+| 3D model | `to_3d(front_view_png_alpha, faces=15000, texture=2048)` -> {"glb", "mb"} (~5 min; measured 13 MB at 15k faces: for the web use faces=5000, texture=1024, and say the textures still need compressing) |
+| animated background / cutscene / trailer shot | `video(MOTION, first_frame=scene, last_frame=scene, seconds=4, aspect="21:9")` (same first+last = loop; ~75 s; say "the camera is locked" for backgrounds). For the game: webm/mp4 under 2 MB, or `video_frames()` for a few frames |
 
 ### Prompt patterns (fill in; keep the bible's words)
 - Sprite: "SUBJECT, full body, side view facing right, POSE, centered, whole figure visible with space around it,
@@ -133,6 +133,7 @@ The game was designed with code art in `game/content/art.js`; keep its look as t
 1. Read art.js and levels.js: list every slot drawn (backdrop per level theme, solid, hazard, player, each enemy
    kind, boss, pickup, checkpoint, exit, projectile, heart, coinIcon), its size in game px, and the colours used
    (`theme`, fillStyle hex). Build the bible from those colours and the game's mood. Anchor = the player.
+   Sizes come from the code: draw each sprite at the size the code art drew it (look at the hitbox w/h).
 2. Make each asset with the recipes, check it, export to `game/art/` with `fit`. Write
    `game/art/manifest.json`: {slot: {"file", "w", "h", "anchor", "frames"?, "fps"?}}.
 3. In art.js, load images in `prepare(level)` (`new Image()`; `img.src = 'art/' + file`) and draw them with

@@ -1,0 +1,248 @@
+{
+ "when": "2026-12-20 04:26",
+ "rows": [
+  {
+   "ok": true,
+   "note": [],
+   "recipe": "t2i_alpha_sprite",
+   "rep": 0,
+   "seconds": 14.3
+  },
+  {
+   "ok": true,
+   "ref": 0.53,
+   "plain": 0.152,
+   "note": "style_match ref 0.53 vs plain 0.152",
+   "recipe": "edit_from_anchor_consistency",
+   "rep": 0,
+   "seconds": 26.3
+  },
+  {
+   "ok": true,
+   "frames_raw": 6,
+   "kb": 128,
+   "min_match": 0.818,
+   "note": "6 frames found, sheet 128 KB",
+   "recipe": "sprite_sheet_6",
+   "rep": 0,
+   "seconds": 23.4
+  },
+  {
+   "ok": true,
+   "cover": 0.076,
+   "seam_before": 1.13,
+   "seam_after": 1.55,
+   "note": "mid layer cover 0.076, seam 1.13 -> 1.55",
+   "recipe": "parallax_layer_tileable",
+   "rep": 0,
+   "seconds": 105.8
+  },
+  {
+   "ok": true,
+   "note": "seams x 1.07 y 0.81 (before 6.51, 22.24)",
+   "recipe": "texture_tile_xy",
+   "rep": 0,
+   "seconds": 43.6
+  },
+  {
+   "ok": true,
+   "note": "mean change outside 0.12, inside 36.4",
+   "recipe": "inpaint_local",
+   "rep": 0,
+   "seconds": 4.1
+  },
+  {
+   "ok": true,
+   "note": "cover 0.293, []",
+   "recipe": "inpaint_keeps_transparency",
+   "rep": 0,
+   "seconds": 6.2
+  },
+  {
+   "ok": true,
+   "note": "cover 0.248",
+   "recipe": "cutout_birefnet",
+   "rep": 0,
+   "seconds": 2.1
+  },
+  {
+   "ok": true,
+   "note": "sprite [133, 128] 26KB, scene [2484, 1080] 349KB, pixel [50, 48] 3KB",
+   "recipe": "export_budget",
+   "rep": 0,
+   "seconds": 5.9
+  },
+  {
+   "ok": true,
+   "note": [],
+   "recipe": "t2i_alpha_sprite",
+   "rep": 1,
+   "seconds": 14.2
+  },
+  {
+   "ok": true,
+   "ref": 0.479,
+   "plain": 0.039,
+   "note": "style_match ref 0.479 vs plain 0.039",
+   "recipe": "edit_from_anchor_consistency",
+   "rep": 1,
+   "seconds": 26.2
+  },
+  {
+   "ok": true,
+   "frames_raw": 6,
+   "kb": 97,
+   "min_match": 0.793,
+   "note": "6 frames found, sheet 97 KB",
+   "recipe": "sprite_sheet_6",
+   "rep": 1,
+   "seconds": 23.5
+  },
+  {
+   "ok": true,
+   "cover": 0.199,
+   "seam_before": 0.4,
+   "seam_after": 0.9,
+   "note": "mid layer cover 0.199, seam 0.4 -> 0.9",
+   "recipe": "parallax_layer_tileable",
+   "rep": 1,
+   "seconds": 110.5
+  },
+  {
+   "ok": true,
+   "note": "seams x 1.08 y 0.48 (before 0.88, 0.06)",
+   "after_crash": true,
+   "recipe": "texture_tile_xy",
+   "rep": 1,
+   "seconds": 164.9
+  },
+  {
+   "ok": true,
+   "note": "mean change outside 0.11, inside 37.8",
+   "recipe": "inpaint_local",
+   "rep": 1,
+   "seconds": 8.4
+  },
+  {
+   "ok": true,
+   "note": "cover 0.294, []",
+   "recipe": "inpaint_keeps_transparency",
+   "rep": 1,
+   "seconds": 6.2
+  },
+  {
+   "ok": true,
+   "note": "cover 0.21",
+   "recipe": "cutout_birefnet",
+   "rep": 1,
+   "seconds": 2.2
+  },
+  {
+   "ok": true,
+   "note": "sprite [84, 128] 19KB, scene [2484, 1080] 341KB, pixel [32, 48] 2KB",
+   "recipe": "export_budget",
+   "rep": 1,
+   "seconds": 7.0
+  },
+  {
+   "ok": true,
+   "note": [],
+   "recipe": "t2i_alpha_sprite",
+   "rep": 2,
+   "seconds": 16.2
+  },
+  {
+   "ok": true,
+   "ref": 0.575,
+   "plain": 0.206,
+   "note": "style_match ref 0.575 vs plain 0.206",
+   "recipe": "edit_from_anchor_consistency",
+   "rep": 2,
+   "seconds": 26.4
+  },
+  {
+   "ok": true,
+   "frames_raw": 6,
+   "kb": 91,
+   "min_match": 0.867,
+   "note": "6 frames found, sheet 91 KB",
+   "recipe": "sprite_sheet_6",
+   "rep": 2,
+   "seconds": 23.5
+  },
+  {
+   "ok": true,
+   "cover": 0.446,
+   "seam_before": 8.66,
+   "seam_after": 1.32,
+   "note": "mid layer cover 0.446, seam 8.66 -> 1.32",
+   "recipe": "parallax_layer_tileable",
+   "rep": 2,
+   "seconds": 145.1
+  },
+  {
+   "ok": true,
+   "note": "seams x 0.89 y 1.87 (before 18.32, 14.9)",
+   "recipe": "texture_tile_xy",
+   "rep": 2,
+   "seconds": 43.6
+  },
+  {
+   "ok": true,
+   "note": "mean change outside 0.18, inside 35.8",
+   "recipe": "inpaint_local",
+   "rep": 2,
+   "seconds": 8.2
+  },
+  {
+   "ok": true,
+   "note": "cover 0.288, []",
+   "recipe": "inpaint_keeps_transparency",
+   "rep": 2,
+   "seconds": 6.3
+  },
+  {
+   "ok": true,
+   "note": "cover 0.231",
+   "recipe": "cutout_birefnet",
+   "rep": 2,
+   "seconds": 2.2
+  },
+  {
+   "ok": true,
+   "note": "sprite [76, 128] 19KB, scene [2484, 1080] 310KB, pixel [28, 48] 2KB",
+   "recipe": "export_budget",
+   "rep": 2,
+   "seconds": 19.5
+  },
+  {
+   "ok": true,
+   "note": "width 736 -> 1472",
+   "recipe": "upscale_seedvr2",
+   "rep": 0,
+   "seconds": 8.1
+  },
+  {
+   "ok": true,
+   "note": "old area mean change 0.33",
+   "recipe": "outpaint_keeps_old",
+   "rep": 0,
+   "seconds": 10.1
+  },
+  {
+   "ok": true,
+   "note": "13.5 MB glb, 8 previews",
+   "glb": "C:\\Users\\Jedidiah\\Projects\\jev-harness\\.claude\\worktrees\\comfyui-premium-skill-d2d29e\\evals\\bench\\runs\\comfy_game_art\\units\\model3d_3d_00002.glb",
+   "recipe": "image_to_3d",
+   "rep": 0,
+   "seconds": 415.1
+  },
+  {
+   "ok": true,
+   "note": "73 frames, first-last diff 3.6, mid motion 2.4",
+   "recipe": "video_loop_background",
+   "rep": 0,
+   "seconds": 66.7
+  }
+ ]
+}

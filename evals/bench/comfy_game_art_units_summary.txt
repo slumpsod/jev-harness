@@ -1,0 +1,15 @@
+comfy_game_art units: 2026-12-20 04:26 (comfy.art recipes on ComfyUI, no LLM)
+  t2i_alpha_sprite                 3/3 ok, median 14s
+  edit_from_anchor_consistency     3/3 ok, median 26s
+  sprite_sheet_6                   3/3 ok, median 24s
+  parallax_layer_tileable          3/3 ok, median 110s
+  texture_tile_xy                  3/3 ok, median 44s (1 hit a ComfyUI crash)
+  inpaint_local                    3/3 ok, median 8s
+  inpaint_keeps_transparency       3/3 ok, median 6s
+  cutout_birefnet                  3/3 ok, median 2s
+  export_budget                    3/3 ok, median 7s
+  upscale_seedvr2                  1/1 ok, median 8s
+  outpaint_keeps_old               1/1 ok, median 10s
+  image_to_3d                      1/1 ok, median 415s
+  video_loop_background            1/1 ok, median 67s
+  style_match to the anchor: from the anchor median 0.530, plain prompt median 0.152
