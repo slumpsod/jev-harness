@@ -114,12 +114,32 @@ def edit(prompt: str, images: list[str], aspect: str | None = None, mp: float = 
 def inpaint(prompt: str, image: str, mask: str, steps: int = 25, seed: int | None = None, grow: int = 8,
             prefix: str = "inpaint") -> str:
     """Change only the white part of `mask` (a black/white PNG the size of `image`); every pixel outside it is kept
-    exactly. Use it to fix a hand, a face, a seam, a stray object. Make a mask with mask_box()."""
+    exactly. Use it to fix a hand, a face, a seam, a stray object. Make a mask with mask_box(). A transparent sprite
+    stays transparent: it is painted on flat grey, and its alpha is rebuilt (the old alpha outside the mask, a fresh
+    cutout inside it, so a new axe or hat gets its own edge)."""
+    Image = _pil()
+    src = Image.open(image)
+    rgba = src.mode in ("RGBA", "LA", "P") and src.convert("RGBA").getchannel("A").getextrema()[0] < 250
+    work = str(image)
+    if rgba:
+        work = on_colour(str(image), "#808080")
     wf = comfy.load("paragon/qwen21_inpaint.json")
-    comfy.set(wf, {"470.image": comfy.upload(str(image)), "476.image": comfy.upload(str(mask)),
+    comfy.set(wf, {"470.image": comfy.upload(work), "476.image": comfy.upload(str(mask)),
                    "459:474.prompt": " ".join(str(prompt).split()), "478.expand": int(grow),
                    "459:458.steps": int(steps), "459:458.seed": seed if seed is not None else comfy.seed()})
-    return _one(comfy.run(wf, prefix=prefix))
+    out = _one(comfy.run(wf, prefix=prefix))
+    if rgba:
+        np = _np()
+        from PIL import ImageFilter
+        painted = Image.open(out).convert("RGB")
+        fresh = np.array(Image.open(cutout(out)).convert("RGBA").getchannel("A"), dtype=float)
+        old = np.array(src.convert("RGBA").getchannel("A").resize(painted.size), dtype=float)
+        m = Image.open(mask).convert("L").resize(painted.size).filter(ImageFilter.MaxFilter(2 * (grow // 2) + 1))
+        m = np.array(m.filter(ImageFilter.GaussianBlur(3)), dtype=float) / 255
+        alpha = old * (1 - m) + fresh * m
+        painted.putalpha(Image.fromarray(alpha.clip(0, 255).astype("uint8")))
+        painted.save(out)
+    return out
 
 
 def mask_box(image: str, boxes: list[tuple[float, float, float, float]], out: str | None = None) -> str:
@@ -513,9 +533,42 @@ def trim(image: str, pad: int = 4) -> str:
     return str(dest)
 
 
+def _components(mask):
+    """Connected blobs of a boolean mask -> (labels array, number of blobs). scipy when it is installed, else a plain
+    flood fill (on a half-size mask, for speed, scaled back up)."""
+    np = _np()
+    try:
+        from scipy import ndimage
+        lab, n = ndimage.label(mask, structure=np.ones((3, 3)))
+        return lab, int(n)
+    except ImportError:
+        pass
+    small = mask[::2, ::2]
+    h, w = small.shape
+    lab = np.zeros((h, w), dtype=np.int32)
+    n = 0
+    for y, x in zip(*np.nonzero(small)):
+        if lab[y, x]:
+            continue
+        n += 1
+        stack = [(y, x)]
+        lab[y, x] = n
+        while stack:
+            cy, cx = stack.pop()
+            for ny in (cy - 1, cy, cy + 1):
+                for nx in (cx - 1, cx, cx + 1):
+                    if 0 <= ny < h and 0 <= nx < w and small[ny, nx] and not lab[ny, nx]:
+                        lab[ny, nx] = n
+                        stack.append((ny, nx))
+    big = np.repeat(np.repeat(lab, 2, 0), 2, 1)[:mask.shape[0], :mask.shape[1]]
+    return np.where(mask, big, 0), n
+
+
 def frames(sheet: str, n: int | None = None) -> list[str]:
-    """Cut a generated sprite sheet (one row of poses on a transparent background) into one PNG per frame, by the
-    transparent gaps between them. n: how many frames you asked for; with it, gaps are merged/split to give n."""
+    """Cut a generated sprite sheet (poses in a row on a transparent background) into one PNG per frame. Each frame is
+    one connected figure - a tail or sword reaching over a neighbour's column stays with its own frame - and small
+    loose bits join the nearest figure. n: how many frames you asked for (figures are merged down to n, or the sheet is
+    cut in n equal cells if fewer are found). A ground line under all the frames is removed first."""
     Image = _pil()
     np = _np()
     im = Image.open(sheet).convert("RGBA")
@@ -527,29 +580,45 @@ def frames(sheet: str, n: int | None = None) -> list[str]:
     if wide.any() and wide.sum() <= max(3, 0.04 * im.height):
         arr[wide, :, 3] = 0
         a[wide] = False
-        im = Image.fromarray(arr, "RGBA")
-    cols = a.mean(0) > 0.002
-    runs, start = [], None
-    for x, on in enumerate(list(cols) + [False]):
-        if on and start is None:
-            start = x
-        elif not on and start is not None:
-            runs.append([start, x])
-            start = None
-    runs = [r for r in runs if r[1] - r[0] > im.width * 0.01]
+    lab, count = _components(a)
+    if count == 0:
+        return []
+    sizes = np.bincount(lab.ravel(), minlength=count + 1)
+    sizes[0] = 0
+    xs = np.bincount(lab.ravel(), weights=np.tile(np.arange(a.shape[1]), a.shape[0]), minlength=count + 1)
+    cx = xs / np.maximum(sizes, 1)
+    big = [i for i in range(1, count + 1) if sizes[i] >= 0.15 * sizes.max()]
+    groups = {i: [i] for i in big}
+    for i in range(1, count + 1):   # loose bits (a sword tip, a speck of tail) -> the nearest figure
+        if i not in groups and sizes[i]:
+            j = min(big, key=lambda b: abs(cx[b] - cx[i]))
+            groups[j].append(i)
+    order = sorted(groups, key=lambda g: cx[g])
     if n:
-        while len(runs) > n:   # merge the pair with the smallest gap (a sword tip cut off from its frame)
-            gaps = [runs[i + 1][0] - runs[i][1] for i in range(len(runs) - 1)]
-            i = int(np.argmin(gaps))
-            runs[i:i + 2] = [[runs[i][0], runs[i + 1][1]]]
-        if len(runs) < n:      # frames touching: fall back to equal cells
-            runs = [[round(i * im.width / n), round((i + 1) * im.width / n)] for i in range(n)]
+        while len(order) > n:   # merge the two figures whose centres are closest (one pose split in two)
+            gaps = [cx[order[k + 1]] - cx[order[k]] for k in range(len(order) - 1)]
+            k = int(np.argmin(gaps))
+            groups[order[k]] += groups.pop(order[k + 1])
+            order.pop(k + 1)
+        if len(order) < n:      # figures touching each other: equal cells
+            order, cells = [], [(round(i * im.width / n), round((i + 1) * im.width / n)) for i in range(n)]
     out = []
-    for i, (x0, x1) in enumerate(runs):
-        cell = im.crop((x0, 0, x1, im.height))
-        dest = comfy.ARTIFACTS / f"{Path(sheet).stem}_f{i + 1:02d}.png"
-        cell.save(dest)
-        out.append(str(trim(str(dest), pad=2)))
+    if order:
+        for k, g in enumerate(order):
+            keep = np.isin(lab, groups[g])
+            fa = arr.copy()
+            fa[~keep, 3] = 0
+            ys, xs_ = np.nonzero(keep)
+            box = (int(xs_.min()), int(ys.min()), int(xs_.max()) + 1, int(ys.max()) + 1)
+            dest = comfy.ARTIFACTS / f"{Path(sheet).stem}_f{k + 1:02d}.png"
+            Image.fromarray(fa, "RGBA").crop(box).save(dest)
+            out.append(trim(str(dest), pad=2))
+    else:
+        clean_im = Image.fromarray(arr, "RGBA")
+        for k, (x0, x1) in enumerate(cells):
+            dest = comfy.ARTIFACTS / f"{Path(sheet).stem}_f{k + 1:02d}.png"
+            clean_im.crop((x0, 0, x1, im.height)).save(dest)
+            out.append(trim(str(dest), pad=2))
     return out
 
 
@@ -805,7 +874,7 @@ def on_colour(image: str, colour: str = "#ff00ff") -> str:
     im = Image.open(image).convert("RGBA")
     bg = Image.new("RGBA", im.size, _hex(colour) + (255,))
     bg.alpha_composite(im)
-    dest = _out(image, "on")
+    dest = _out(image, "on" + colour.lstrip("#").lower())
     bg.convert("RGB").save(dest)
     return str(dest)
 

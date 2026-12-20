@@ -20,11 +20,13 @@ Stages:
             image model (models.<--judge>, default strong); a win only when both orders agree, else a tie.
 
 Usage:
-    python evals/bench/comfy_game_art.py --stage units --reps 3          # ~20 min of the 4080, no LLM
+    python evals/bench/comfy_game_art.py --stage units --reps 3 [--heavy] # ~20 min of the 4080, no LLM (+~8 min: 3D, video)
     python evals/bench/comfy_game_art.py --stage turns --reps 2          # tuning cases, both arms (hours: ~5-15 min a turn)
     python evals/bench/comfy_game_art.py --stage turns --holdout         # the held-out cases
     python evals/bench/comfy_game_art.py --stage turns --cases hero_sprite,parallax --arms skill --reps 1
     python evals/bench/comfy_game_art.py --stage judge [--judge strong]  # blind pairs from the saved turns
+    (two Strata slots: run one process per arm, --arms skill --out A and --arms noskill --out B, then
+     --stage judge --out A --merge B)
     python evals/bench/comfy_game_art.py --offline                       # every report again from the saved results
 A turns run picks up where the last one stopped (each finished run is saved at once; --fresh starts over).
 
@@ -200,7 +202,7 @@ def spec_check(case: dict, images: list[str], files: Path, all_files: list[str])
 
 
 # ------------------------------------------------------------------------------------------------- stage: units
-def units(reps: int, out) -> dict:
+def units(reps: int, out, heavy: bool = False) -> dict:
     """Each comfy.art recipe on ComfyUI directly: does the helper do what the skill says, how often, how fast."""
     os.environ["JEVH_ARTIFACTS"] = str(RUNS / "units")   # always its own folder (a shell inside a harness session has one set)
     from jevh.tools import comfy
@@ -220,8 +222,15 @@ def units(reps: int, out) -> dict:
             r = r if isinstance(r, dict) else {"ok": bool(r)}
         except Exception as e:  # noqa: BLE001 - a recipe that throws is a failed recipe
             r = {"ok": False, "error": f"{type(e).__name__}: {e}"[:300]}
-            if "not reachable" in str(e):
-                _comfy_wait()
+            if any(s in str(e) for s in ("not reachable", "10061", "10054", "illegal memory access")):
+                r["crash"] = True   # ComfyUI / the GPU driver went down: wait for it and try the recipe once more
+                if _comfy_wait():
+                    try:
+                        r = fn()
+                        r = r if isinstance(r, dict) else {"ok": bool(r)}
+                        r["after_crash"] = True
+                    except Exception as e2:  # noqa: BLE001
+                        r = {"ok": False, "error": f"{type(e2).__name__}: {e2}"[:300], "crash": True}
         r.update(recipe=name, rep=rep, seconds=round(time.time() - t0, 1))
         rows.append(r)
         print(f"  {name}#{rep}: {'ok' if r['ok'] else 'FAIL'} {r.get('note', r.get('error', ''))} ({r['seconds']}s)", flush=True)
@@ -291,9 +300,10 @@ def units(reps: int, out) -> dict:
         def inpaint():
             from PIL import Image
             import numpy as np
-            src = A.on_colour(B.anchor, "#808080")
-            m = A.mask_box(src, [(0.55, 0.2, 0.85, 0.7)])
-            out_ = A.inpaint("Replace what is in the masked area with a short steel battle axe held the same way, same art style", src, m)
+            src = A.on_colour(str(INPUTS / "hero.png"), "#808080")   # (a fixed sprite: the sword is inside this box)
+            m = A.mask_box(src, [(0.6, 0.28, 0.82, 0.66)])
+            out_ = A.inpaint("Replace the copper sword with a short steel battle axe held the same way, same art style, "
+                             "bold dark outlines, flat cel shading", src, m)
             a0 = np.array(Image.open(src).convert("RGB")).astype(float)
             a1 = np.array(Image.open(out_).convert("RGB").resize(Image.open(src).size)).astype(float)
             mk = np.array(Image.open(m).convert("L")) > 128
@@ -301,6 +311,16 @@ def units(reps: int, out) -> dict:
             inside = float(np.abs(a1 - a0).max(-1)[mk].mean())
             return {"ok": outside < 2 and inside > 8, "note": f"mean change outside {outside:.2f}, inside {inside:.1f}"}
         rec("inpaint_local", rep, inpaint)
+
+        def inpaint_alpha():
+            src = str(INPUTS / "hero.png")
+            m = A.mask_box(src, [(0.6, 0.28, 0.82, 0.66)])
+            out_ = A.inpaint("Replace the copper sword with a short steel battle axe held the same way, same art style, "
+                             "bold dark outlines, flat cel shading", src, m)
+            i = _info(out_)
+            c = A.check(out_)
+            return {"ok": i["alpha"] and not c["problems"], "note": f"cover {i['cover']}, {c['problems'][:2]}"}
+        rec("inpaint_keeps_transparency", rep, inpaint_alpha)
 
         def cutout():
             if not st.get("scene"):
@@ -335,6 +355,29 @@ def units(reps: int, out) -> dict:
             d = float(np.abs(a1 - a0).mean())
             return {"ok": Image.open(p).width == 736 + 256 and d < 3, "note": f"old area mean change {d:.2f}"}
         rec("outpaint_keeps_old", 0, outpaint)
+    if heavy and reps:   # minutes each: image -> 3D, and a looping animated background
+        def model3d():
+            src = str(INPUTS / "hero.png")
+            r = A.to_3d(src, faces=15000, texture=2048)
+            return {"ok": r["mb"] <= 25 and bool(r["previews"]), "note": f"{r['mb']} MB glb, {len(r['previews'])} previews",
+                    "glb": r["glb"]}
+        rec("image_to_3d", 0, model3d)
+
+        def loop():
+            src = str(INPUTS / "level_small.png")
+            vids = [p for p in A.video("The camera is locked; only the clouds drift and the trees sway gently; same art "
+                                       "style, no cuts.", first_frame=src, last_frame=src, seconds=3, aspect="21:9")
+                    if p.lower().endswith(".mp4")]
+            fr = A.video_frames(vids[0], every=1, limit=200) if vids else []
+            if len(fr) < 4:
+                return {"ok": False, "note": f"{len(fr)} frames"}
+            from PIL import Image
+            import numpy as np
+            f0, fl, fm = (np.array(Image.open(fr[i]).convert("RGB")).astype(float) for i in (0, -1, len(fr) // 2))
+            loop_gap, motion = float(np.abs(f0 - fl).mean()), float(np.abs(f0 - fm).mean())
+            return {"ok": loop_gap < 8 and motion > 0.5, "note": f"{len(fr)} frames, first-last diff {loop_gap:.1f}, "
+                    f"mid motion {motion:.1f}"}
+        rec("video_loop_background", 0, loop)
     raw = {"when": time.strftime("%Y-%m-%d %H:%M"), "rows": rows}
     out.write(UNITS_RAW).write_text(json.dumps(raw, indent=1), encoding="utf-8")
     return raw
@@ -347,7 +390,8 @@ def units_report(raw: dict) -> str:
         rs = [r for r in rows if r["recipe"] == name]
         ok = sum(r["ok"] for r in rs)
         med = statistics.median(r["seconds"] for r in rs)
-        lines.append(f"  {name:32s} {ok}/{len(rs)} ok, median {med:.0f}s" + "".join(
+        crash = sum(bool(r.get("crash") or r.get("after_crash")) for r in rs)
+        lines.append(f"  {name:32s} {ok}/{len(rs)} ok, median {med:.0f}s" + (f" ({crash} hit a ComfyUI crash)" if crash else "") + "".join(
             f"\n      #{r['rep']} FAIL: {r.get('note') or r.get('error')}" for r in rs if not r["ok"]))
     cons = [r for r in rows if r["recipe"] == "edit_from_anchor_consistency" and "ref" in r]
     if cons:
@@ -474,6 +518,14 @@ def turns(cases: list[dict], arms: list[str], reps: int, out, fresh: bool) -> di
         _comfy_wait()
         print(f"{c['id']} [{a}] #{n} ...", flush=True)
         row = one_run(c, a, n)
+        for retry in range(2):   # ComfyUI (or the GPU driver under it) crashed mid-turn: not the arm's fault, run it again
+            if not row["comfy_crash"]:
+                break
+            print(f"  ComfyUI crashed during the turn: waiting for it, then running the case again ({retry + 1}/2)", flush=True)
+            raw.setdefault("crashes", []).append({"id": c["id"], "arm": a, "rep": n, "when": time.strftime("%H:%M")})
+            if not _comfy_wait():
+                break
+            row = one_run(c, a, n)
         raw["rows"].append(row)
         raw["when"] = time.strftime("%Y-%m-%d %H:%M")
         out.write(TURNS_RAW).write_text(json.dumps(raw, indent=1), encoding="utf-8")
@@ -484,7 +536,8 @@ def turns(cases: list[dict], arms: list[str], reps: int, out, fresh: bool) -> di
 
 def turns_report(raw: dict, holdout: bool) -> str:
     rows = [r for r in raw.get("rows", []) if (r["split"] == "holdout") == holdout]
-    lines = [f"comfy_game_art turns: {raw.get('when', '?')}, worker {raw.get('worker', '?')}" + (" (HELD OUT)" if holdout else "")]
+    lines = [f"comfy_game_art turns: {raw.get('when', '?')}, worker {raw.get('worker', '?')}" + (" (HELD OUT)" if holdout else "")
+             + (f"; {len(raw.get('crashes', []))} turns re-run after a ComfyUI crash" if raw.get("crashes") else "")]
     if not rows:
         return "\n".join(lines + ["  (no runs)"])
     fails = []
@@ -616,6 +669,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--arms", default="skill,noskill")
     ap.add_argument("--judge", default="strong", help="the models: entry that judges (default strong)")
     ap.add_argument("--fresh", action="store_true")
+    ap.add_argument("--merge", action="append", default=[], metavar="DIR",
+                    help="judge: also read the turns saved in this --out folder (one process per arm, run side by side)")
+    ap.add_argument("--heavy", action="store_true", help="units: also image -> 3D and a looping video (minutes each)")
     ap.add_argument("--offline", action="store_true", help="the reports again from the saved results")
     _out.add_args(ap)
     a = ap.parse_args(argv)
@@ -638,14 +694,24 @@ def main(argv: list[str] | None = None) -> int:
         print("\n\n".join(parts))
         return 0
     if a.stage == "units":
-        raw = units(a.reps, out)
+        raw = units(a.reps, out, a.heavy)
         print("\n" + units_report(raw))
         return 0
     if a.stage == "judge":
-        src = out.read(TURNS_RAW)
-        if not src.is_file():
-            raise SystemExit(f"no turns saved at {src}: run --stage turns first")
-        saved = judge(json.loads(src.read_text(encoding="utf-8")), a.judge, out, True if a.holdout else None)
+        srcs = [out.read(TURNS_RAW)] + [Path(d) / "bench" / TURNS_RAW.name if (Path(d) / "bench").is_dir()
+                                        else Path(d) / TURNS_RAW.name for d in a.merge]
+        rows = []
+        for src in srcs:
+            if src.is_file():
+                rows += json.loads(src.read_text(encoding="utf-8")).get("rows", [])
+        if not rows:
+            raise SystemExit(f"no turns saved at {srcs}: run --stage turns first")
+        seen, merged = set(), []
+        for r in rows:   # (the same run saved twice: keep the first)
+            if (r["id"], r["arm"], r["rep"]) not in seen:
+                seen.add((r["id"], r["arm"], r["rep"]))
+                merged.append(r)
+        saved = judge({"rows": merged}, a.judge, out, True if a.holdout else None)
         print("\n" + judge_report(saved))
         return 0
     cases = [c for c in CASES if (c["split"] == "holdout") == a.holdout]

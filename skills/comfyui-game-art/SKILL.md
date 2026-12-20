@@ -14,7 +14,8 @@ rewriting the prompt. Run ONE job at a time (never threads): ComfyUI shares RAM 
 A game looks premium when every asset obeys one direction. Decide it, write it, then make one anchor picture.
 
 1. Write the bible. Choose each field on purpose, from the game's genre, mood and what it must read like at
-   game size. If the game already has code art (a side-kit game's `game/content/art.js`, `levels.js` themes),
+   game size. The example below is one game's bible: write THIS game's own style, palette and light (a neon city,
+   a desert, a cute robot world each need different ones) - never copy the example's words. If the game already has code art (a side-kit game's `game/content/art.js`, `levels.js` themes),
    take the palette from it so the new art fits the game that was designed.
    ```python
    B = comfy.art.bible("Ember Woods",
@@ -70,7 +71,8 @@ reference pictures, named <image1>, <image2>... in the prompt. Consistency comes
   ACTION animation, 6 frames in one horizontal row, evenly spaced, same size and scale in every frame, side view
   facing right, a full ACTION cycle: KEY POSES. Feet on the same baseline. No ground line, no shadow, no text."
   Key poses - run: contact, down, passing, up, contact, passing; attack: anticipation, wind-up, strike, follow-
-  through, recover, idle; idle: breathe in/out (4 frames).
+  through, recover, idle; idle: breathe in/out (4 frames). Add "exaggerated, clearly different poses in every
+  frame (legs far apart at contact, one knee high at passing)": without it the frames come out nearly the same.
 - SCENE: "2D side-scroller game level background, side view, orthographic, wide panorama: SETTING. Far layer: SKY
   and DISTANT SHAPES. Middle layer: ... Near layer: ... Clear separation of depth planes, atmospheric perspective,
   STYLE. Keep the lower fifth simple and dark (the play area sits there). No characters, no text, no UI."
@@ -110,8 +112,20 @@ Pixel-art look: generate normally, then `fit(..., height=48, pixel=True, colors=
 Budget: whole game art <= 6 MB; one sprite sheet <= 300 KB; one parallax layer <= 400 KB; icons <= 20 KB.
 
 Sprite sheets: `pack(frames, height=H*2, name="hero_run")` writes hero_run.png + hero_run.json
-({cell:[w,h], frames:[{x,y,w,h}], fps, anchor:[x,y] = feet}). Draw frame i: 
-`ctx.drawImage(img, f.x, f.y, f.w, f.h, x - anchor[0]/2, y - anchor[1]/2, f.w/2, f.h/2)` (the /2 is the 2x storage).
+({cell:[w,h], frames:[{x,y,w,h}], fps, anchor:[x,y] = feet}). Drawing (canvas, art stored at 2x):
+```js
+// sprite frame i at feet position (x, y), facing left = flip
+const f = sheet.frames[i], s = 0.5;
+ctx.save(); ctx.translate(x, y); if (face < 0) ctx.scale(-1, 1);
+ctx.drawImage(img, f.x, f.y, f.w, f.h, -sheet.anchor[0] * s, -sheet.anchor[1] * s, f.w * s, f.h * s);
+ctx.restore();
+// parallax: far -> near, each layer tileable on x, speed 0.1 / 0.35 / 0.7 of the camera
+for (const L of layers) {
+  const h = VH, w = L.img.width * (VH / L.img.height);   // the 2x image drawn at the view's height
+  let x = -((cam.x * L.speed) % w); if (x > 0) x -= w;
+  for (; x < VW; x += w) ctx.drawImage(L.img, x, 0, w, h);
+}
+```
 
 ## Upgrading a finished game's art (studio hand-off, side kit)
 
