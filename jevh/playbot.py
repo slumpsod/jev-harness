@@ -37,6 +37,7 @@ import time
 from pathlib import Path
 
 BOSS_SHARE = 0.02          # the boss must lose this share of its health to real attacks (it can be hurt)
+BOSS_DROPS = 3             # ... in at least this many separate hits (one hit then nothing is the "hit once ever" bug, rule 2)
 COMBAT_SECONDS = 75
 BOSS_SECONDS = 90
 BOSS_TRIES = 3
@@ -414,6 +415,29 @@ def check_visible(bot: Bot) -> dict:
     return {"pass": ok, "mean": round(mean, 1), "sd": round(sd, 1), "bright": round(bright, 3), "change": round(moving, 2)}
 
 
+def follow(prev: list[dict], now: list[dict]) -> list[dict]:
+    """Match this frame's enemies (2+ hp) to last frame's by place and max hp, and count each one's separate hp drops."""
+    out = []
+    used = set()
+    for e in now:
+        if not (math.isfinite(e.get("hp", math.nan)) and math.isfinite(e.get("x", math.nan)) and math.isfinite(e.get("y", math.nan))):
+            continue
+        mx = e.get("max") if math.isfinite(e.get("max") or math.nan) else e["hp"]
+        if mx < 2:
+            continue
+        best, bd = None, 90.0
+        for i, p in enumerate(prev):
+            d = abs(p["x"] - e["x"]) + abs(p["y"] - e["y"])
+            if i not in used and p["max"] == mx and d < bd:
+                best, bd = i, d
+        drops = 0
+        if best is not None:
+            used.add(best)
+            drops = prev[best]["drops"] + (1 if e["hp"] < prev[best]["hp"] - 1e-6 else 0)
+        out.append({"x": e["x"], "y": e["y"], "hp": e["hp"], "max": mx, "drops": drops})
+    return out
+
+
 def check_combat(bot: Bot, seconds: float) -> dict:
     """Play for a while with real input; an enemy must die (kills up, an enemy gone, or one at 0 hp)."""
     s0 = bot.read()
@@ -422,6 +446,9 @@ def check_combat(bot: Bot, seconds: float) -> dict:
     seen_hp: dict = {}
     insane: dict = {}
     aimed_s = 0.0
+    tracked: list[dict] = []   # enemies with 2+ hp, followed frame to frame: how many separate times each lost hp (rule 2)
+    hit_once_aimed = 0.0       # seconds spent aiming at an enemy that lost hp once and never again
+    multi = 0                  # the most separate hp drops seen on one enemy
     died = 0
     hp_dropped = 0.0
     best_x = me0[0] if me0 else None
@@ -460,6 +487,10 @@ def check_combat(bot: Bot, seconds: float) -> dict:
         if tgt and me:
             aimed_s += time.time() - t_step
         s = bot.read()
+        tracked = follow(tracked, s.enemies())
+        multi = max([multi] + [t["drops"] for t in tracked])
+        if tgt and me and any(t["drops"] == 1 and t["max"] >= 2 and abs(t["x"] - tgt["x"]) < 40 and abs(t["y"] - tgt["y"]) < 40 for t in tracked):
+            hit_once_aimed += time.time() - t_step
         # enemies: count a death when one at full health before is gone or at 0
         total_now = sum(e["hp"] for e in s.enemies() if math.isfinite(e["hp"]))
         if seen_hp.get("_total") is not None and total_now < seen_hp["_total"]:
@@ -501,9 +532,11 @@ def check_combat(bot: Bot, seconds: float) -> dict:
     if not died and sc is not None and sc0 is not None and sc > sc0 and hp_dropped == 0:
         pass   # score alone (pickups) is not a kill
     bad = {k: n for k, n in insane.items() if n >= 5 and re.search(r"enem|boss|mob|foe|player", k, re.I)}
+    once_only = multi < 2 and hit_once_aimed >= 15     # a 2+ hp enemy took a hit, then nothing more for 15 s of aiming at it
     # a fight with no kill only counts as a failure when the bot could see and aim at the enemies the whole time
-    verdict = False if bad else True if died > 0 else (False if aimed_s >= 30 else None)
-    return {"pass": verdict, "kills": died, "aimed_s": round(aimed_s), "broken_entities": bad, "hp_dropped": round(hp_dropped, 1), "first_kill_s": t_kill,
+    verdict = False if bad or once_only else True if died > 0 else (False if aimed_s >= 30 else None)
+    return {"pass": verdict, "kills": died, "aimed_s": round(aimed_s), "broken_entities": bad, "most_hits_on_one": multi,
+            "hit_once_then_immune_s": round(hit_once_aimed),  "hp_dropped": round(hp_dropped, 1), "first_kill_s": t_kill,
             "deaths": deaths, "progress": progressed, "walked": None if walked is None else round(walked),
             "scheme": bot.scheme, "found_enemies": bool(s.enemies()) or s.enemy_count() is not None}
 
@@ -571,6 +604,8 @@ def check_boss(bot: Bot, seconds: float, tries: int) -> dict:
     used = None
     detail = []
     targeted = False
+    most_drops = 0
+    stuck_after_one = False
     bot.sweep = True
     for attempt in range(tries):
         used = go_to_boss(bot)
@@ -582,6 +617,7 @@ def check_boss(bot: Bot, seconds: float, tries: int) -> dict:
         seen_max = b[1] if b and b[1] else (b[0] if b else None)
         start_hp = b[0] if b else None
         low = start_hp
+        drops, prev_hp, since_drop = 0, start_hp, 0.0
         end = time.time() + seconds
         while time.time() < end:
             if not ensure_playing(bot):
@@ -608,25 +644,38 @@ def check_boss(bot: Bot, seconds: float, tries: int) -> dict:
             if tgt is None:
                 foe = nearest(s.enemies(), me)
                 tgt = (foe["x"], foe["y"]) if foe else None
+            t_step = time.time()
             bot.step(tgt, me)
             if b:
                 if start_hp is None:
                     start_hp, seen_max = b[0], b[1] or b[0]
+                    prev_hp = b[0]
                 if math.isfinite(b[0]):
                     low = b[0] if low is None else min(low, b[0])
+                    if prev_hp is not None and b[0] < prev_hp - 1e-6:
+                        drops += 1
+                        since_drop = 0.0
+                    elif drops and tgt is not None and me:
+                        since_drop += time.time() - t_step
+                    prev_hp = b[0]
                 if b[0] <= 0:
                     break
         bot.release()
+        most_drops = max(most_drops, drops if low != 0 else 99)
+        if drops == 1 and since_drop >= 30:
+            stuck_after_one = True               # one hit landed, then 30 s of hitting at it did nothing (rule 2)
         if start_hp and seen_max:
             share = max(0.0, (start_hp - (low if low is not None else start_hp)) / seen_max)
             best = max(best, share)
             detail.append({"start": start_hp, "low": low, "max": seen_max, "share": round(share, 3)})
         else:
             detail.append({"start": None, "why": "no boss health found"})
-        if best >= BOSS_SHARE:
+        if best >= BOSS_SHARE and most_drops >= BOSS_DROPS:
             break
     seen = any(d.get("start") for d in detail)
-    if best >= BOSS_SHARE:
+    if stuck_after_one and most_drops < 2:
+        verdict = False
+    elif best >= BOSS_SHARE and most_drops >= BOSS_DROPS:
         verdict = True
     elif not seen:
         verdict = None                       # never saw the boss's health: can't tell
@@ -634,7 +683,7 @@ def check_boss(bot: Bot, seconds: float, tries: int) -> dict:
         verdict = False                      # it knew where the boss was, hit at it for minutes, and nothing
     else:
         verdict = None                       # blind, or some damage: a better player might do it
-    return {"pass": verdict, "best_share": round(best, 3), "hook": used, "aimed": targeted, "tries": detail}
+    return {"pass": verdict, "best_share": round(best, 3), "drops": most_drops, "hook": used, "aimed": targeted, "tries": detail}
 
 
 def run(game_dir: Path, genre: str, shots: Path | None = None, log=print) -> dict:

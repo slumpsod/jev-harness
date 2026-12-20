@@ -57,7 +57,9 @@ def test_the_kit_is_picked_from_the_request():
     assert studio.kit_for("Make a polished 2D side-scrolling action game") == "side"
     assert studio.kit_for("a platformer about a lighthouse keeper") == "side"
     assert studio.kit_for("Make a website for a bakery") is None
-    assert studio.kit_for("a top-down roguelite") is None   # (no top-down kit yet)
+    assert studio.kit_for("a top-down roguelite") == "topdown"
+    assert studio.kit_for("a twin-stick dungeon crawler about moths") == "topdown"
+    assert studio.kit_note("top-down", Path("/x")).startswith("Build it on the top-down kit")
 
 
 def test_attempts_differ_then_the_best_is_fixed_and_a_worse_round_is_undone(tmp_path):
@@ -138,7 +140,38 @@ def test_a_kit_attempt_gets_the_kit_and_the_note(tmp_path):
         seen["prompt"], seen["kit"] = prompt, (folder / "kit" / "core.js").is_file()
     job = _job(tmp_path, "Make a polished 2D side-scrolling action game", candidates=1, minutes=5, rounds=0)
     studio.run(tmp_path, job, lambda: FakeHarness(tmp_path, script), 30, measure_fn=score_file)
-    assert seen["kit"] and "README.md" in seen["prompt"] and "Do not change anything in kit" in seen["prompt"]
+    assert seen["kit"] and "README.md" in seen["prompt"] and "do not change anything in kit" in seen["prompt"]
+    assert "draws NO art" in seen["prompt"] and "window.__game.errors" in seen["prompt"]
+    folder = studio.studio_dir(tmp_path) / job["id"] / "attempt-1"
+    assert (folder / "game" / "content" / "art.js").is_file()                              # the starter, ready to run
+    assert '"../kit/core.js"' in (folder / "game" / "index.html").read_text(encoding="utf-8")
+
+
+def test_content_copied_from_an_example_or_left_as_the_starter_is_flagged(tmp_path):
+    kits = studio.KITS / "side"
+    folder = tmp_path / "a"
+    studio.setup_kit("side", folder)
+    content = folder / "game" / "content"
+    found = studio.copied("side", folder)
+    assert sorted(f.split(" ")[0] for f in found) == ["game/content/config.js", "game/content/levels.js"]   # (the starter's empty art is not a copy)
+    assert all("starter" in f for f in found)
+    (content / "config.js").write_text('"use strict";\nForge.content.config = { title: "MINE" };\n', encoding="utf-8")
+    import shutil
+    shutil.copy(kits / "examples" / "tinydemo" / "game" / "content" / "art.js", content / "art.js")
+    (content / "levels.js").write_text('"use strict";\nForge.content.levels = [ /* my own */ ];\n', encoding="utf-8")
+    found = studio.copied("side", folder)
+    assert len(found) == 1 and "art.js" in found[0] and "tinydemo" in found[0]
+    (content / "art.js").write_text('"use strict";\nForge.content.art = { player: function (ctx, p) { ctx.fillRect(p.x, p.y, 4, 4); } };\n', encoding="utf-8")
+    assert studio.copied("side", folder) == []
+
+
+def test_a_game_that_plays_but_has_copied_content_is_not_called_playable(tmp_path, monkeypatch):
+    from jevh import playbot
+    folder = tmp_path / "a"
+    studio.setup_kit("side", folder)
+    monkeypatch.setattr(playbot, "run", lambda *a, **k: {"verdict": "playable", "failed": [], "unknown": []})
+    m = studio.measure({"kit": "side"}, folder)
+    assert m["verdict"] == "unverified" and any("levels.js" in f for f in m["findings"])
 
 
 def test_the_free_slot_steps_around_tasks_and_other_bookings(tmp_path):

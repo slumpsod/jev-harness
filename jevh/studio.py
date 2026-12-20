@@ -40,7 +40,9 @@ from typing import Any, Callable
 ROOT = Path(__file__).resolve().parents[1]
 KITS = ROOT / "kits"
 DEFAULTS = {"candidates": 3, "candidate_minutes": 30, "fix_rounds": 2, "fix_minutes": 20, "slot_gap_minutes": 30}
-KIT_FOR = (("side", re.compile(r"side[- ]?scroll|platformer|metroidvania", re.I)),)
+KIT_FOR = (("side", re.compile(r"side[- ]?scroll|platformer|metroidvania", re.I)),
+           ("topdown", re.compile(r"top[- ]?down|roguelite|roguelike|twin[- ]?stick|dungeon crawler", re.I)))
+KIT_NAME = {"side": "side-scroller", "topdown": "top-down"}
 VERDICT_SCORE = {"broken": 0.25, "unverified": 0.6, "playable": 1.0}
 NOTE_CAP = 1500
 
@@ -114,10 +116,14 @@ def measure(job: dict, folder: Path, log: Callable[[str], None] = lambda s: None
             return {"score": 0.0, "verdict": "missing", "findings": ["game/index.html was not made"]}
         from . import playbot
         try:
-            r = playbot.run(folder, "side" if job["kit"] == "side" else "topdown", log=log)
+            r = playbot.run(folder, job["kit"] if job["kit"] in ("side", "topdown") else "topdown", log=log)
         except Exception as e:  # noqa: BLE001 - a bot crash is not the attempt's fault
             return {"score": VERDICT_SCORE["unverified"], "verdict": "unverified", "findings": [f"the player bot crashed: {e}"]}
-        return {"score": VERDICT_SCORE[r["verdict"]], "verdict": r["verdict"], "findings": bot_findings(r)}
+        found = bot_findings(r) + copied(job["kit"], folder)
+        verdict = r["verdict"]
+        if verdict == "playable" and found:            # it plays, but it is not this game's own work yet
+            verdict = "unverified"
+        return {"score": VERDICT_SCORE[verdict], "verdict": verdict, "findings": found}
     if job.get("check"):
         try:
             p = subprocess.run(job["check"], shell=True, cwd=folder, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
@@ -163,13 +169,29 @@ DONE_FIRST = ("Before anything else, write DONE.md in the project folder: its fi
 
 def kit_note(kind: str, folder: Path) -> str:
     sep = "\\" if "\\" in str(folder) else "/"
-    return (f"Build it on the {kind} kit already in {folder}{sep}kit: a finished, tested engine (controls with rebinding, physics, "
-            f"combat, five enemy behaviours, a boss framework, every menu, sound, saving and the test hooks). Read kit{sep}README.md "
-            f"first, then make the game by writing its content (game{sep}content{sep}config.js, art.js and levels.js); start from a "
-            f"copy of kit{sep}examples{sep}tinydemo{sep}game. Do not change anything in kit{sep}: if the kit cannot do something "
-            f"you need, do it in your content and say so in NOTES.md. Spend your time on what makes this game yours: the theme and "
-            f"the art, the levels, the enemies, the boss, the feel numbers, the story. kit{sep}tools{sep}release.py makes the "
-            f"store page, screenshots, capsule and the zip.")
+    if kind == "top-down":
+        what = ("a finished, tested engine (controls with rebinding, mouse and keyboard aiming, rooms with doors that lock until "
+                "cleared, floors made from room templates, five enemy behaviours, a boss framework, upgrades, every menu, sound, "
+                "saving and the test hooks)")
+        files = (f"(game{sep}content{sep}config.js, art.js, enemies.js, rooms.js, boss.js and upgrades.js); start from a copy of "
+                 f"kit{sep}examples{sep}tinycrypt{sep}game")
+        spend = "the theme and the art, the room templates, the floors, the enemies, the boss, the upgrades, the feel numbers"
+    else:
+        return (f"Build it on the side-scroller kit already in {folder}{sep}kit: a finished, tested engine (controls with rebinding, "
+                f"physics, combat, five enemy behaviours, a boss framework, every menu, sound, saving and the test hooks). It draws "
+                f"NO art. {folder}{sep}game already runs: it is a starter with placeholder levels and an empty art file, so where "
+                f"art is missing it shows a magenta box saying what it is, and window.__game.errors lists every missing piece. "
+                f"Your job is the game's content, in game{sep}content: config.js (title, palette, feel numbers, story), levels.js "
+                f"(your own enemies, levels and boss; the starter's are Tiny Tower's, replace them) and art.js (draw every piece "
+                f"listed at its top, in this game's own style, in code). Keep the game running after every step: change a little, "
+                f"open it, check window.__game.errors, go on. Do not copy art or levels from kit{sep}examples (a checker compares "
+                f"them), and do not change anything in kit{sep}: if the kit cannot do something you need, do it in your content and "
+                f"say so in NOTES.md. kit{sep}README.md says what every field does; read the parts you need, when you need them. "
+                f"kit{sep}tools{sep}release.py makes the store page, screenshots, capsule and the zip.")
+    return (f"Build it on the {kind} kit already in {folder}{sep}kit: {what}. Read kit{sep}README.md "
+            f"first, then make the game by writing its content {files}. Do not change anything in kit{sep}: if the kit cannot do "
+            f"something you need, do it in your content and say so in NOTES.md. Spend your time on what makes this game yours: "
+            f"{spend}. kit{sep}tools{sep}release.py makes the store page, screenshots, capsule and the zip.")
 
 
 def setup_kit(kind: str, folder: Path) -> None:
@@ -182,6 +204,38 @@ def setup_kit(kind: str, folder: Path) -> None:
         shutil.copytree(src / sub, dest / sub, ignore=shutil.ignore_patterns("__pycache__", "release"))
     for html in (dest / "examples").rglob("index.html"):
         html.write_text(html.read_text(encoding="utf-8").replace("../../../kit/", "../../../"), encoding="utf-8")
+    starter = src / "starter" / "game"
+    if starter.is_dir() and not (folder / "game").exists():   # a game that runs from the first minute (kits/side/starter)
+        shutil.copytree(starter, folder / "game")
+        html = folder / "game" / "index.html"
+        html.write_text(html.read_text(encoding="utf-8").replace("../../kit/", "../kit/"), encoding="utf-8")
+
+
+COPY_AT = 0.6      # an attempt's art.js or levels.js this similar to an example's (or the starter's) is a copy
+
+
+def copied(kind: str, folder: Path) -> list[str]:
+    """Findings for content left as the starter's or copied from the kit's examples (difflib's ratio, line by line)."""
+    import difflib
+    out = []
+    mine_dir = folder / "game" / "content"
+    refs = [KITS / kind / "starter" / "game" / "content"] + [d / "game" / "content" for d in sorted((KITS / kind / "examples").glob("*"))]
+    names = sorted(f.name for f in (KITS / kind / "starter" / "game" / "content").glob("*.js")) or ["art.js", "levels.js"]
+    for name in names:
+        mine = mine_dir / name
+        if not mine.is_file():
+            continue
+        a = mine.read_text(encoding="utf-8", errors="replace").splitlines()
+        for ref in refs:
+            r = ref / name
+            if not r.is_file() or (ref.parent.parent.name == "starter" and name == "art.js"):
+                continue
+            ratio = difflib.SequenceMatcher(None, a, r.read_text(encoding="utf-8", errors="replace").splitlines(), autojunk=False).ratio()
+            if ratio >= COPY_AT:
+                where = "the starter's" if ref.parent.parent.name == "starter" else f"kit/examples/{ref.parent.parent.name}'s"
+                out.append(f"game/content/{name} is {ratio:.0%} the same as {where}: make this game's own {name[:-3]}")
+                break
+    return out
 
 
 def pitch(folder: Path) -> str:
@@ -198,7 +252,7 @@ def pitch(folder: Path) -> str:
 def candidate_prompt(job: dict, folder: Path, n: int) -> str:
     parts = [job["request"], f"Put the project in {folder}.", DONE_FIRST]
     if job.get("kit"):
-        parts.append(kit_note({"side": "side-scroller"}.get(job["kit"], job["kit"]), folder))
+        parts.append(kit_note(KIT_NAME.get(job["kit"], job["kit"]), folder))
     taken = [m["pitch"] for m in job["made"] if m.get("pitch")]
     if taken:
         parts.append(f"This is attempt {n} of {job['candidates']}. Other attempts already chose these, so make yours clearly "

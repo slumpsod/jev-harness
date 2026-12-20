@@ -6,7 +6,9 @@ You write three small files that say what the game **is**: its name and colours,
 You never touch `kit/`.
 
 Two finished games are in `examples/`. Copy one and change it:
-- `examples/tinydemo/` is the small one (3 levels, a simple boss). Start here.
+- **`starter/game/`** is where a new game starts (the studio copies it into your project as `game/`). It runs at once, with Tiny
+  Tower's levels as placeholders and an **empty art file**: replace the levels, and draw every piece of art.
+- `examples/tinydemo/` is the small one (3 levels, a simple boss): read it to see how things are done, don't copy it.
 - `examples/sporelight/` is a big one (5 levels, a 3-phase boss, custom art, darkness, music).
 
 ## 1. The folder
@@ -17,7 +19,7 @@ mygame/
     index.html            loads the kit, then your content (copy it from tinydemo and change the <title>)
     content/
       config.js           title, palette, feel, story, texts
-      art.js              drawing (optional: anything you skip uses the kit's default)
+      art.js              ALL the drawing: the kit draws no art of its own
       levels.js           enemies, levels and the boss, as data
 ```
 
@@ -29,7 +31,7 @@ mygame/
 <div id="wrap"><canvas id="game" width="960" height="540" tabindex="0"></canvas></div>
 <script src="../../../kit/core.js"></script>   <script src="../../../kit/engine.js"></script>
 <script src="../../../kit/world.js"></script>  <script src="../../../kit/actors.js"></script>
-<script src="../../../kit/boss.js"></script>   <script src="../../../kit/art_default.js"></script>
+<script src="../../../kit/boss.js"></script>   <script src="../../../kit/art_base.js"></script>
 <script src="../../../kit/game.js"></script>   <script src="../../../kit/screens.js"></script>
 <script src="content/config.js"></script>
 <script src="content/art.js"></script>
@@ -126,7 +128,7 @@ Forge.content.enemies = {
 ```
 
 Every enemy has `behavior` (below), `w`, `h`, `hp`, `speed`, `dmg` (contact damage, default 1), `score`, `kb` (knockback),
-optional `color` (the default art uses it). The rest depends on the behaviour; defaults are in `kit/actors.js`:
+optional `color` (your art may use it). The rest depends on the behaviour; defaults are in `kit/actors.js`:
 
 | behavior | does | extra fields |
 |---|---|---|
@@ -225,7 +227,10 @@ Every function is `(ctx, thing, env)`; `ctx` is the 2D canvas context, already t
 `coinIcon`, `titleHero`, which draw on screen). `env.t` is the clock in seconds, `env.theme` the level's `theme` object,
 `env.level` the level, `env.pal(name)` a palette colour. Helpers you may use: `clamp lerp rgba(hex, a) mixHex(a, b, t)
 hash1 hash2 makeRNG(seed) offscreen(w, h) txt(ctx, str, x, y, opts)` and `Forge.Cam`.
-Draw everything inside `ctx.save() / ctx.restore()` and never throw. Leave out any function to keep the default.
+Draw everything inside `ctx.save() / ctx.restore()` and never throw. **The kit has no default art.** A piece you leave out is drawn as a
+magenta box saying `ART: <name>`, and `window.__game.errors` gets `art.<name> is missing` the first time it shows (a checker
+fails the game for it). Every enemy kind needs its own `enemies.<kind>`. `kit/art_base.js` has helpers: `Forge.draw.roundRect`,
+`Forge.draw.eyes`; the starter's `art.js` lists every piece and what each `thing` holds.
 
 | function | draws | thing has |
 |---|---|---|
@@ -239,7 +244,7 @@ Draw everything inside `ctx.save() / ctx.restore()` and never throw. Leave out a
 | `checkpoint(ctx, c, env)` / `exit(ctx, ex, env)` | those props (`exit` is drawn about 30 px above `ex.y`) | `x y active` / `x y open` |
 | `projectile`, `wave`, `pillar`, `debris` | boss and enemy attacks | `x y ...` |
 | `heart(ctx, x, y, on, low, env)`, `coinIcon(ctx, x, y, env)` | HUD pieces | |
-| `titleHero(ctx, env)` | art on the title screen (default: the player, big) | |
+| `titleHero(ctx, env)` | optional: art on the title screen | |
 | `prepare(level)` | optional: build caches when a level starts | |
 
 The player is drawn with a rim light (a soft glow, set by `config.rim`) so it stays readable on any background: draw the

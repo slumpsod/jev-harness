@@ -215,3 +215,38 @@ def test_fades_always_finish(game):
     game.page.wait_for_timeout(4500)
     assert game.state() == "playing" and game.ev("window.__game.level") == 1
     assert game.ev("Forge.Fade.a") == 0
+
+
+def test_the_kit_draws_no_art_a_missing_piece_is_an_error_and_the_starter_lists_them(tmp_path, browser):
+    """The kit has no default art: the starter (an empty art.js) runs, shows magenta stand-ins, and window.__game.errors
+    names each missing piece; both examples draw every piece (no such error)."""
+    import shutil
+    side = ROOT / "kits" / "side"
+    assert not (side / "kit" / "art_default.js").exists()
+    d = tmp_path / "g"
+    shutil.copytree(side / "kit", d / "kit")
+    shutil.copytree(side / "starter" / "game", d / "game")
+    html = d / "game" / "index.html"
+    html.write_text(html.read_text(encoding="utf-8").replace("../../kit/", "../kit/"), encoding="utf-8")
+    pages = {"starter": html, **{ex: side / "examples" / ex / "game" / "index.html" for ex in ("tinydemo", "sporelight")}}
+    if True:
+        b = browser
+        out = {}
+        for name, page in pages.items():
+            pg = b.new_page()
+            errs = []
+            pg.on("pageerror", lambda e: errs.append(str(e)))
+            pg.goto(page.as_uri())
+            pg.wait_for_timeout(1000)
+            for _ in range(3):     # title -> story -> playing
+                pg.evaluate("window.__game.test.pressStart()")
+                pg.wait_for_timeout(700)
+            pg.wait_for_timeout(1200)
+            out[name] = (pg.evaluate("window.__game.state"), errs, pg.evaluate("window.__game.errors"))
+            pg.close()
+    state, errs, game_errs = out["starter"]
+    assert state == "playing" and not errs
+    missing = {e.split(" ")[0] for e in game_errs}
+    assert {"art.player", "art.backdrop", "art.solid"} <= missing and any(m.startswith("art.enemies.") for m in missing)
+    for ex in ("tinydemo", "sporelight"):
+        assert not [e for e in out[ex][2] if "is missing" in e], out[ex]

@@ -805,11 +805,16 @@ def test_a_kit_arm_copies_the_kit_into_the_project_and_its_example_still_loads(t
     assert "../../../kit/" not in html and '"../../../core.js"' in html
     from jevh import studio
     note = studio.kit_note("side-scroller", project)
-    assert "README.md" in note and "content" in note and "Do not change" in note
+    assert "README.md" in note and "content" in note and "do not change anything in kit" in note and "draws NO art" in note
+    assert (project / "game" / "content" / "art.js").is_file()        # the starter
     assert tb.kit_arm("owner_kit") and tb.kit_arm("single_kit") and not tb.kit_arm("owner")
     assert tb.build_arm("open_game", "owner_kit".removesuffix("_kit")) == tb.build_arm("open_game", "owner")
-    with pytest.raises(SystemExit):
-        tb.setup_kit("open_game_b", tmp_path / "other")    # the roguelite has no kit yet
+    other = tmp_path / "other"
+    tb.setup_kit("open_game_b", other)                       # the roguelite has the top-down kit
+    assert (other / "kit" / "core.js").is_file() and (other / "kit" / "examples" / "tinycrypt" / "game" / "index.html").is_file()
+    assert "../../../kit/" not in (other / "kit" / "examples" / "tinycrypt" / "game" / "index.html").read_text(encoding="utf-8")
+    assert studio.kit_note("top-down", other).startswith("Build it on the top-down kit")
+    assert tb.TASKS["open_game_b"]["kit"] == "topdown"
     pytest.importorskip("playwright")
     from playwright.sync_api import sync_playwright
     try:

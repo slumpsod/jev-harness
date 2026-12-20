@@ -42,3 +42,30 @@ window.__game = {
 The feel lab sweeps these to tune a game automatically, and a game may override any of them in `content/config.js`.
 
 `gravity, runSpeed, accel, decel, airControl, jumpVel, jumpCut, coyoteMs, bufferMs, dashSpeed, dashMs, attackMs, attackReach, hitstopMs, shake, knockback, invulnMs, enemySpeedMul, enemyHpMul, bossHpMul`
+
+## The top-down kit's version of the contract (`forge-topdown`)
+
+Same object, same seven rules; what differs (the rooms are single screens of 960x540, so there is no scrolling and `x, y` is an entity's **centre**):
+
+```js
+window.__game = {
+  version,                 // "forge-topdown 0.1"
+  state,                   // "title" | "menu" | "playing" | "paused" | "upgrade" | "gameover" | "victory"
+  floor, floorCount, floorName,       // (level, levelCount, levelName are the same numbers)
+  roomIndex,
+  room: { id, gx, gy, kind, cleared, locked, wave, waves, enemiesLeft, doors: { n, s, e, w -> open? }, exit, bounds, rooms },
+  player: { x, y, w, h, vx, vy, hp, maxHp, facing, aim, dashing, invuln, dead },
+  enemies: [ { id, kind, x, y, w, h, hp, maxHp, dead, spawning } ],      // the live ones; never NaN
+  boss: null | { name, x, y, w, h, hp, maxHp, phase, hittable, dead },
+  camera: { x, y, w, h },
+  stats: { kills, deaths, score, time, roomsCleared, floorsDone, gold },
+  errors: [], warnings: [], feel: { ... },
+  test: { goto(floor), toBoss(), title(), pressStart(), place(x, y), spawn(kind, x, y) },   // the boss is on screen at once, in its intro
+  cheats: { god(on), kill(), win(), setHp(n) },                                              // never used by any checker
+}
+```
+
+Rule 1 in the kit: every frame each entity's numbers are checked; a bad one is reported through `Forge.err` first and then repaired, and the kit's `clamp` reports too.
+Rule 2: each bolt owns its hit set. Rule 3: room changes, floor changes and every fade run on the kit's own clock. Rule 5: the boss is reachable in its room,
+its intro and phase changes are at most 1.5 s unhittable, and each is followed by at least 1.5 s hittable. Rule 7: Enter, arrows or W/S, 1 2 3 and Esc reach and leave every screen.
+`feel` numbers: `moveSpeed accel decel dashSpeed dashMs dashCdMs dashInvulnMs attackMs attackReach boltSpeed aimAssist hitstopMs shake knockback invulnMs enemySpeedMul enemyHpMul bossHpMul enemyShotMul`.

@@ -771,7 +771,7 @@ TASKS.update({
     "open_game_b": {"dir": "open_game", "split": "held", "score": _score_open, "marker": "game/index.html", "request_file": "request_b.txt", "team": _open_game_team(),
                     "edges": [("w0", "w1"), ("w0", "w2"), ("w0", "w3"), ("w1", "w4"), ("w2", "w4"), ("w3", "w4"), ("w4", "w5"), ("w5", "w6")],
                     "lead": _LEAD_CREATIVE, "owner_team": _open_owner_team, "build": True, "open": True, "needs_browser": True,
-                    "genre": "topdown"},
+                    "genre": "topdown", "kit": "topdown"},
 })
 OPEN_TASKS = ("open_game",)
 
@@ -792,7 +792,7 @@ def kit_arm(arm: str) -> bool:
 def setup_kit(name: str, folder: Path) -> None:
     kind = TASKS[name].get("kit")
     if not kind:
-        raise SystemExit(f"{name} has no kit (only the side-scroller task has one so far)")
+        raise SystemExit(f"{name} has no kit (only the side-scroller and roguelite tasks have one)")
     _studio.setup_kit(kind, folder)
 
 
@@ -899,7 +899,7 @@ def run_arm(cfg, name: str, arm: str, minutes: float, rep: int = 0, parallel: in
     request = request_for(name, project)
     if kit_arm(arm):
         setup_kit(name, project)
-        request += "\n\n" + _studio.kit_note({"side": "side-scroller"}.get(t["kit"], t["kit"]), project)
+        request += "\n\n" + _studio.kit_note(_studio.KIT_NAME.get(t["kit"], t["kit"]), project)
     bcfg = {"timeout_minutes": minutes}
     if arm == "pipeline_read":
         bcfg["check_mode"] = "read"    # (through the cfg: an engine without the option ignores it)
