@@ -276,3 +276,30 @@ def test_errors_finding_lists_every_error_and_the_kit_note_orders_the_work():
     assert len(f) == 1 and all(f"art.piece{i} is" in f[0] for i in range(20)) and f[0].count("piece0 ") == 1
     note = studio.kit_note("side-scroller", Path("/x"))
     assert "first few minutes" in note and "do not read the kit's .js" in note
+
+
+def test_an_attempt_that_ends_broken_goes_back_to_its_newest_snapshot_that_works(tmp_path):
+    folder = tmp_path / "attempt-1"
+    (folder / "kit").mkdir(parents=True)
+    (folder / "kit" / "engine.js").write_text("kit")
+    (folder / "game.js").write_text("good 1")
+    studio.snapshot(folder)
+    (folder / "game.js").write_text("good 2")
+    studio.snapshot(folder)
+    (folder / "game.js").write_text("broken")
+    (folder / "junk.txt").write_text("x")
+    assert not (studio.snaps_dir(folder) / "1" / "kit").exists()
+
+    def measure(job, f):
+        ok = (f / "game.js").read_text().startswith("good")
+        return {"score": 1.0 if ok else 0.25, "verdict": "playable" if ok else "broken", "findings": []}
+    m, snap = studio.rescue({}, folder, measure({}, folder), measure)
+    assert snap == "2" and m["verdict"] == "playable" and (folder / "game.js").read_text() == "good 2"
+    assert not (folder / "junk.txt").exists() and (folder / "kit" / "engine.js").read_text() == "kit"
+    (folder / "game.js").write_text("broken again")                 # every snapshot broken too: left as the worker left it
+    for d in studio.snaps_dir(folder).iterdir():
+        (d / "game.js").write_text("broken")
+    m, snap = studio.rescue({}, folder, measure({}, folder), measure)
+    assert snap == "" and (folder / "game.js").read_text() == "broken again"
+    m, snap = studio.rescue({}, folder, {"score": 1.0, "verdict": "playable", "findings": []}, measure)
+    assert snap == ""                                                # a working attempt is never touched

@@ -419,7 +419,86 @@ class OutOfTime(Exception):
     pass
 
 
-def _turn(make_harness: Callable[[], Any], prompt: str, minutes: float, left: float, cancel=None) -> dict:
+# ---------------------------------------------------------------- snapshots: a build that worked is never lost
+# Live (2026-12-20): an attempt that measured playable 10 minutes in ended broken 15 minutes later. While a worker runs,
+# the studio keeps a copy of the folder (all but kit/) every SNAP_S seconds that something changed; an attempt that
+# ends broken or missing is put back to its newest snapshot that measures better.
+SNAP_S = 240
+SNAP_KEEP = 6
+SNAP_SKIP = {"kit", "node_modules", "__pycache__", ".git", "shots", "_snap", "_versions", "release", "dist"}
+
+
+def _stamp(folder: Path) -> tuple:
+    out = []
+    for f in folder.rglob("*"):
+        rel = f.relative_to(folder)
+        if rel.parts and rel.parts[0] in SNAP_SKIP or not f.is_file():
+            continue
+        try:
+            st = f.stat()
+        except OSError:
+            continue
+        out.append((str(rel), st.st_size, st.st_mtime_ns))
+    return tuple(sorted(out))
+
+
+def snaps_dir(folder: Path) -> Path:
+    return folder.parent / f".snaps-{folder.name}"
+
+
+def snapshot(folder: Path) -> Path | None:
+    """Copy folder (all but SNAP_SKIP) to the next numbered snapshot; keep the newest SNAP_KEEP."""
+    root = snaps_dir(folder)
+    root.mkdir(parents=True, exist_ok=True)
+    have = sorted((d for d in root.iterdir() if d.is_dir() and d.name.isdigit()), key=lambda d: int(d.name))
+    dest = root / str(int(have[-1].name) + 1 if have else 1)
+    try:
+        shutil.copytree(folder, dest, ignore=lambda d, names: [n for n in names if n in SNAP_SKIP and Path(d) == folder])
+    except (OSError, shutil.Error):
+        shutil.rmtree(dest, ignore_errors=True)
+        return None
+    for old in have[:max(0, len(have) + 1 - SNAP_KEEP)]:
+        shutil.rmtree(old, ignore_errors=True)
+    return dest
+
+
+def restore(folder: Path, snap: Path) -> None:
+    """Put folder back as snap had it (kit/ and the skipped folders stay as they are)."""
+    for f in list(folder.iterdir()):
+        if f.name in SNAP_SKIP:
+            continue
+        shutil.rmtree(f) if f.is_dir() else f.unlink()
+    for f in snap.iterdir():
+        if f.name in SNAP_SKIP:
+            continue
+        shutil.copytree(f, folder / f.name) if f.is_dir() else shutil.copy2(f, folder / f.name)
+
+
+def rescue(job: dict, folder: Path, m: dict, measure: Callable[[dict, Path], dict], tries: int = 4) -> tuple[dict, str]:
+    """An attempt that measured broken or missing: -> (the measure, which snapshot) of its newest snapshot that measures
+    better, now restored into folder; or (m, "") when none does (folder then stays as the worker left it)."""
+    root = snaps_dir(folder)
+    if m["verdict"] not in ("broken", "missing") or not root.is_dir():
+        return m, ""
+    snaps = sorted((d for d in root.iterdir() if d.is_dir() and d.name.isdigit()), key=lambda d: -int(d.name))[:tries]
+    if not snaps:
+        return m, ""
+    keep = folder.parent / f".rescue-{folder.name}"
+    shutil.rmtree(keep, ignore_errors=True)
+    shutil.copytree(folder, keep)
+    for snap in snaps:
+        restore(folder, snap)
+        got = measure(job, folder)
+        if got["score"] > m["score"]:
+            shutil.rmtree(keep, ignore_errors=True)
+            return got, snap.name
+    restore(folder, keep)                    # (none better: as the worker left it)
+    shutil.rmtree(keep, ignore_errors=True)
+    return m, ""
+
+
+def _turn(make_harness: Callable[[], Any], prompt: str, minutes: float, left: float, cancel=None,
+          folder: Path | None = None) -> dict:
     """One harness turn on a fresh session, stopped at whichever comes first: its own minutes, the booking's end (`left`
     seconds away), or Stop."""
     if left < 60:
@@ -436,6 +515,16 @@ def _turn(make_harness: Callable[[], Any], prompt: str, minutes: float, left: fl
                 h.cancel()
                 return
     threading.Thread(target=watch, name="studio-stop", daemon=True).start()
+
+    def snapper() -> None:                 # a copy of the folder every SNAP_S that something changed
+        last = _stamp(folder)
+        while not done.wait(SNAP_S):
+            now_ = _stamp(folder)
+            if now_ != last:
+                snapshot(folder)
+                last = now_
+    if folder is not None:
+        threading.Thread(target=snapper, name="studio-snap", daemon=True).start()
     t0 = time.time()
     try:
         r = h.turn(prompt)
@@ -483,12 +572,18 @@ def run(workspace: Path, job: dict, make_harness: Callable[[], Any], minutes: fl
                     setup_kit(job["kit"], folder)
                 if deadline - now() < job["candidate_minutes"] * 60 * 0.5:   # not even half an attempt's time left
                     raise OutOfTime()
-                t = _turn(make_harness, candidate_prompt(job, folder, n), job["candidate_minutes"], deadline - now(), cancel)
+                t = _turn(make_harness, candidate_prompt(job, folder, n), job["candidate_minutes"], deadline - now(), cancel,
+                          folder=folder)
                 if cancel is not None and cancel.is_set():
                     continue                       # (a stopped attempt is not measured: it is made again next time)
                 m = measure_fn(job, folder)
+                m, snap = rescue(job, folder, m, measure_fn)
+                if snap:
+                    _log(job, f"attempt {n} ended broken; put back to its snapshot {snap}: {m['verdict']} {m['score']:.2f}")
+                shutil.rmtree(snaps_dir(folder), ignore_errors=True)
                 job["made"].append({"n": n, "folder": folder.name, "pitch": pitch(folder), **m, "seconds": t["seconds"],
-                                    "session": t["session"], "rounds": []})
+                                    "session": t["session"], "rounds": [],
+                                    **({"rescued": snap} if snap else {})})
                 _log(job, f"attempt {n}: {m['verdict']} {m['score']:.2f} in {t['seconds']} s: {pitch(folder) or '(no DONE.md)'}")
             elif job["stage"] == "fix":
                 best = max(job["made"], key=lambda x: (x["score"], -x["n"])) if job["made"] else None

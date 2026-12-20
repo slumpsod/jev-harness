@@ -885,7 +885,9 @@ def _run_studio(cfg, name: str, project: Path, minutes: float, make) -> dict:
             shutil.copytree(final, project)
         nodes = [{"title": f"attempt {m['n']}", "seconds": m["seconds"], "error": ""} for m in job["made"]]
         return {"status": "ok" if r["status"] == "done" else r["status"], "answer": _studio.summary(job, cfg.workspace),
-                "error": "", "nodes": nodes, "studio": {"made": [{**{k: m[k] for k in ("n", "score", "verdict", "pitch", "rounds")}, "looks": m.get("looks")} for m in job["made"]],
+                "error": "", "nodes": nodes, "studio": {"made": [{**{k: m[k] for k in ("n", "score", "verdict", "pitch", "rounds")}, "looks": m.get("looks"),
+                                                                     "findings": [f[:400] for f in m.get("findings", [])[:6]],
+                                                                     "rescued": m.get("rescued")} for m in job["made"]],
                                                          "best": job.get("best")}}
     except Exception as e:  # noqa: BLE001
         return {"status": "error", "answer": "", "error": f"studio: {type(e).__name__}: {e}", "nodes": []}
