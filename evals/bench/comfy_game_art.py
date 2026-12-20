@@ -378,6 +378,16 @@ def units(reps: int, out, heavy: bool = False) -> dict:
             return {"ok": loop_gap < 8 and motion > 0.5, "note": f"{len(fr)} frames, first-last diff {loop_gap:.1f}, "
                     f"mid motion {motion:.1f}"}
         rec("video_loop_background", 0, loop)
+
+        def anim():
+            r = A.animate(str(INPUTS / "hero.png"), "runs in place, a fast exaggerated run cycle", frames=8, name="u_anim")
+            from PIL import Image
+            import numpy as np
+            fs = [np.array(Image.open(p).convert("RGBA").resize((96, 128))).astype(float) for p in r["frames_png"]]
+            spread = float(np.mean([np.abs(fs[i][..., 3] - fs[0][..., 3]).mean() for i in range(1, len(fs))]))
+            return {"ok": r["frames"] == 8 and spread > 10 and r["kb"] <= 300,
+                    "note": f"{r['frames']} frames, pose spread {spread:.1f} (alpha change vs frame 1), {r['kb']} KB"}
+        rec("animate_from_sprite_video", 0, anim)
     raw = {"when": time.strftime("%Y-%m-%d %H:%M"), "rows": rows}
     out.write(UNITS_RAW).write_text(json.dumps(raw, indent=1), encoding="utf-8")
     return raw

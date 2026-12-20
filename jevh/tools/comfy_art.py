@@ -920,3 +920,42 @@ def video_frames(video_path: str, every: int = 2, limit: int = 48) -> list[str]:
     subprocess.run([ff, "-y", "-loglevel", "error", "-i", str(video_path), "-vf", f"select=not(mod(n\\,{every}))",
                     "-vsync", "vfr", "-frames:v", str(limit), str(outdir / "f%03d.png")], check=True)
     return sorted(str(p) for p in outdir.glob("f*.png"))
+
+
+def _sharpness(path: str) -> float:
+    np = _np()
+    g = np.array(_pil().open(path).convert("L"), dtype=float)
+    lap = g[1:-1, 1:-1] * 4 - g[:-2, 1:-1] - g[2:, 1:-1] - g[1:-1, :-2] - g[1:-1, 2:]
+    return float(lap.var())
+
+
+def animate(sprite: str, action: str, frames: int = 8, seconds: float = 2, height: int = 128, name: str = "anim",
+            fps: float = 12) -> dict:
+    """A sprite animation from ONE sprite, through video (MiniMax H3): the sprite on flat grey acts in place, the clip
+    starts and ends on the sprite (a loop), `frames` evenly spaced frames are taken (the sharpest of each neighbour
+    pair - fast motion blurs some), cut out and packed into a sheet. Stronger, more different poses than a generated
+    sheet (measured: a real run cycle with big leg swings, ~40 s). action: e.g. "runs in place, a fast exaggerated
+    run cycle", "swings the sword in a big overhead strike, then returns to idle". Returns pack()'s dict + "frames"."""
+    src = on_colour(str(sprite), "#808080")
+    shape = _pil().open(src).size
+    aspect = min(ASPECTS, key=lambda k: abs(eval(k.replace(":", "/")) - shape[0] / shape[1]))   # noqa: S307 - "4:3"
+    vids = [p for p in video(f"The character {action}, seen from the side, staying in the centre of the frame. The "
+                             f"camera is locked and the flat grey background never changes. Same art style, no cuts.",
+                             first_frame=src, last_frame=src, seconds=seconds, aspect=aspect, mp=0.4, prefix=name)
+            if p.lower().endswith((".mp4", ".webm"))]
+    if not vids:
+        raise RuntimeError("the video job saved no clip")
+    allf = video_frames(vids[0], every=1, limit=400)
+    if len(allf) < frames + 2:
+        raise RuntimeError(f"the clip has only {len(allf)} frames")
+    body = allf[1:-1]   # (the first and last frames are the source sprite itself)
+    step = len(body) / frames
+    picked = []
+    for i in range(frames):
+        a, b = int(i * step), min(len(body) - 1, int(i * step) + 1)
+        picked.append(max((body[a], body[b]), key=_sharpness))
+    cut = [trim(cutout(f)) for f in picked]
+    out = pack(cut, height=height, name=name, fps=fps)
+    out["frames_png"] = cut
+    out["video"] = vids[0]
+    return out

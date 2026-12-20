@@ -48,7 +48,8 @@ reference pictures, named <image1>, <image2>... in the prompt. Consistency comes
 |---|---|
 | hero / anchor | `t2i(B.prompt("..., full body, side view facing right, idle pose"), alpha=True)` |
 | enemy, NPC, prop in the same look | `edit(B.ref_prompt("a goblin bandit, full body, side view facing left"), [B.anchor], aspect="1:1", alpha=True)` |
-| animation (run, attack, idle...) | `edit(SHEET, [hero], aspect="21:9", mp=1.5, alpha=True)` -> `frames(sheet, n=6)` -> `pack(frames, height=128)` |
+| animation with strong motion (run, attack, jump) | `animate(hero_png, "runs in place, a fast exaggerated run cycle", frames=8, height=128)` -> sheet png + json (video route, ~40 s, loops) |
+| animation, subtle (idle, walk, blink) or many poses at once | `edit(SHEET, [hero], aspect="21:9", mp=1.5, alpha=True)` -> `frames(sheet, n=6)` -> `pack(frames, height=128)` |
 | level scene (one picture) | `t2i(B.prompt(SCENE), aspect="21:9", mp=2.0)` |
 | parallax layers | the scene above, then one `edit(LAYER, [scene], resolution=0, alpha=...)` per layer, then `make_tileable` |
 | tileable ground / wall texture | `t2i(B.prompt("seamless texture of mossy stone bricks, flat front view, even light"))` -> `make_tileable(p, "xy")` |
