@@ -727,8 +727,9 @@ def _open_owner_team() -> list[dict]:
         {"title": "Playtester", "weight": 1.5, "desc": "Playtester. Read NOTES.md. FIRST, in your first few steps, write one script that uses the hooks in "
                   "NOTES.md to visit every level or room and the boss, hurts the boss until it dies (place the player next to it if it keeps away), and reaches "
                   "the victory and game-over screens, printing what happened at each stop; run it, and save it as tools/playthrough.py for the Finisher. Only "
-                  "then play like a player would and take screenshots, looking at them with look_at(). "
-                  "Write PLAYTEST.md: the ten most important problems, worst first, each concrete (what you did, what you saw, what it should be): "
+                  "then write PLAYTEST.md with what the script found, and keep adding to it as you go (you may run out of time; the Finisher reads only this file). "
+                  "Then play like a player would and take screenshots, looking at them with look_at(). "
+                  "In PLAYTEST.md keep the ten most important problems, worst first, each concrete (what you did, what you saw, what it should be): "
                   "anything that cannot be reached or finished first (a boss that cannot be hurt, a level that cannot be cleared), then bugs, crude or "
                   "unreadable visuals, missing feedback, difficulty. Change no game files, and keep your screenshots and scratch files out of the project "
                   "(a temporary folder): the release must look clean."},
