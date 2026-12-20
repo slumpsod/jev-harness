@@ -356,11 +356,24 @@ def units(reps: int, out, heavy: bool = False) -> dict:
             return {"ok": Image.open(p).width == 736 + 256 and d < 3, "note": f"old area mean change {d:.2f}"}
         rec("outpaint_keeps_old", 0, outpaint)
     if heavy and reps:   # minutes each: image -> 3D, and a looping animated background
-        def model3d():
-            src = str(INPUTS / "hero.png")
-            r = A.to_3d(src, faces=15000, texture=2048)
-            return {"ok": r["mb"] <= 25 and bool(r["previews"]), "note": f"{r['mb']} MB glb, {len(r['previews'])} previews",
-                    "glb": r["glb"]}
+        def model3d_raw():      # the old route, kept as the baseline: the side-view sprite straight in
+            r = A.to_3d(str(INPUTS / "hero.png"), faces=15000, texture=2048)
+            c = r["check"]
+            return {"ok": not c["problems"], "note": f"{r['mb']} MB; {'; '.join(c['problems']) or 'no problems'}",
+                    "glb": r["glb"], "views": r["views"], "check": c}
+        rec("image_to_3d_from_sprite", 0, model3d_raw)
+
+        def model3d():          # the skill's route: prep_3d (front 3/4 view) first, best candidate by check_3d
+            best = None
+            for cand in A.prep_3d(str(INPUTS / "hero.png"), seeds=1):
+                r = A.to_3d(cand, faces=15000, texture=2048)
+                c = r["check"]
+                score = (len(c["problems"]), -c.get("silhouette_iou", 0))
+                if best is None or score < best[0]:
+                    best = (score, r)
+            r = best[1]; c = r["check"]
+            return {"ok": not c["problems"], "note": f"{r['mb']} MB; {'; '.join(c['problems']) or 'no problems'}",
+                    "glb": r["glb"], "views": r["views"], "check": c}
         rec("image_to_3d", 0, model3d)
 
         def loop():

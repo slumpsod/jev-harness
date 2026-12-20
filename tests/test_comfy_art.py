@@ -154,3 +154,61 @@ def test_3d_results_are_saved(monkeypatch, tmp_path):
                                  "323": {"result": ["preview3d_x.glb [temp]", {}]}}, "m")
     assert len(paths) == 1 and paths[0].endswith("m_ComfyUI_00002.glb")
     assert "subfolder=3d" in got[0]
+
+
+def _glb(path, boxes, colour=(200, 120, 40)):
+    """A tiny .glb: one axis-aligned box per (centre, half-size), textured with one flat colour."""
+    import io as _io
+    import struct
+    V, F = [], []
+    for (cx, cy, cz), (hx, hy, hz) in boxes:
+        o = len(V)
+        V += [(cx + sx * hx, cy + sy * hy, cz + sz * hz) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+        for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+            F += [(o + q[0], o + q[1], o + q[2]), (o + q[0], o + q[2], o + q[3])]
+    v = np.array(V, np.float32); f = np.array(F, np.uint32); uv = np.full((len(V), 2), 0.5, np.float32)
+    buf = _io.BytesIO(); Image.new("RGB", (4, 4), colour).save(buf, "PNG"); png = buf.getvalue()
+    blobs = [v.tobytes(), f.tobytes(), uv.tobytes(), png]
+    views, off = [], 0
+    for b in blobs:
+        views.append({"buffer": 0, "byteOffset": off, "byteLength": len(b)}); off += (len(b) + 3) // 4 * 4
+    binary = b"".join(b + b"\0" * ((-len(b)) % 4) for b in blobs)
+    j = {"asset": {"version": "2.0"}, "buffers": [{"byteLength": len(binary)}], "bufferViews": views,
+         "accessors": [{"bufferView": 0, "componentType": 5126, "count": len(v), "type": "VEC3"},
+                       {"bufferView": 1, "componentType": 5125, "count": f.size, "type": "SCALAR"},
+                       {"bufferView": 2, "componentType": 5126, "count": len(v), "type": "VEC2"}],
+         "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "TEXCOORD_0": 2}, "indices": 1, "material": 0}]}],
+         "images": [{"bufferView": 3, "mimeType": "image/png"}], "textures": [{"source": 0}],
+         "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}]}
+    js = json.dumps(j).encode(); js += b" " * ((-len(js)) % 4)
+    body = struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(binary), 0x004E4942) + binary
+    path.write_bytes(struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body)
+    return str(path)
+
+
+def test_render_and_check_3d(tmp_path):
+    whole = _glb(tmp_path / "whole.glb", [((0, 0, 0), (0.2, 0.5, 0.15))])
+    pieces = _glb(tmp_path / "pieces.glb", [((0, 0, 0), (0.2, 0.3, 0.15)), ((0.6, 0.6, 0), (0.2, 0.3, 0.15))])
+    pic = Image.new("RGBA", (200, 300), (0, 0, 0, 0))
+    pic.alpha_composite(Image.new("RGBA", (80, 200), (200, 120, 40, 255)), (60, 50))   # a tall box, like the model
+    pic.save(tmp_path / "pic.png")
+    views = A.render_3d(whole, yaws=(0, 90), size=96)
+    im = np.asarray(Image.open(views).convert("RGB"))
+    assert (np.abs(im.astype(int) - (34, 34, 40)).sum(-1) > 60).mean() > 0.05      # the model is drawn
+    good = A.check_3d(whole, str(tmp_path / "pic.png"))
+    assert good["problems"] == [] and good["parts"] == 1 and good["silhouette_iou"] > 0.8
+    bad = A.check_3d(pieces, str(tmp_path / "pic.png"))
+    assert bad["parts"] == 2 and any("pieces" in p for p in bad["problems"])
+    dark = A.check_3d(_glb(tmp_path / "dark.glb", [((0, 0, 0), (0.2, 0.5, 0.15))], colour=(5, 5, 5)))
+    assert any("dark" in p for p in dark["problems"])
+
+
+def test_hard_alpha_drops_a_faint_background_colour(tmp_path):
+    a = np.zeros((40, 40, 4), np.uint8)
+    a[..., :3] = (255, 0, 255); a[..., 3] = 30                         # faint magenta all around
+    a[10:30, 10:30] = (60, 180, 160, 255)
+    Image.fromarray(a, "RGBA").save(tmp_path / "s.png")
+    out = np.asarray(Image.open(A._hard_alpha(str(tmp_path / "s.png"))))
+    assert set(np.unique(out[..., 3])) <= {0, 255}
+    assert not ((out[..., 0] > 200) & (out[..., 2] > 200) & (out[..., 1] < 50)).any()
+    assert out[20, 20, 3] == 255 and out[10, 10, 3] == 0              # the edge shrank by one pixel
