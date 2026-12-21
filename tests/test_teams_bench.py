@@ -147,6 +147,7 @@ def _browser(tb):
 
 
 @pytest.mark.parametrize("name,page", [("browser_game", "breakout.html"), pytest.param("browser_game_b", "snake.html", marks=pytest.mark.skipif(os.environ.get("TEAMS_BENCH_FULL") != "1", reason="TEAMS_BENCH_FULL=1"))])
+@pytest.mark.slow
 def test_game_reference_scores_one_and_broken_scores_zero(tb, tmp_path, name, page):
     if not _browser(tb):
         pytest.skip("no Playwright/Chromium")
@@ -440,6 +441,7 @@ def tb_module(name):
     return mod
 
 
+@pytest.mark.slow
 def test_game_build_reference_scores_one_and_empty_zero(tb, tmp_path):
     if not _browser(tb):
         pytest.skip("no Playwright/Chromium")
@@ -504,6 +506,7 @@ def test_game_build_requests_and_variants_differ(tb, tmp_path):
     assert tb.TASKS["game_build"]["lead"][0] == "Director"
 
 
+@pytest.mark.slow
 def test_site_build_reference_scores_one_empty_zero(tb, tmp_path):
     if not _browser(tb):
         pytest.skip("no Playwright/Chromium")
@@ -516,6 +519,7 @@ def test_site_build_reference_scores_one_empty_zero(tb, tmp_path):
     assert r["gate"] and r["score"] == 1.0, r["detail"]
 
 
+@pytest.mark.slow
 def test_site_build_each_flaw_costs_its_check(tb, tmp_path):
     if not _browser(tb):
         pytest.skip("no Playwright/Chromium")

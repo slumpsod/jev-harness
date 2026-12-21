@@ -15,6 +15,11 @@ ROOT = Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "kits" / "side" / "examples"
 GAMES = ["sporelight", "tinydemo"]
 
+# Suite-speed pass 2026-12-21 (AUDIT.md s4/s5): every test in this file plays the real kit in a real
+# browser for real seconds - slow by nature, so the whole file carries the `slow` marker. The default
+# `pytest -q` run still includes them; `pytest -q -m "not slow"` is the fast subset.
+pytestmark = pytest.mark.slow
+
 sync_api = pytest.importorskip("playwright.sync_api")
 
 

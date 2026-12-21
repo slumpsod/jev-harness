@@ -241,6 +241,7 @@ def test_run_one_reports_answer_time_tokens_and_failures(cfg, tmp_path):
     assert out["jevh_file"].endswith("__init__.py")
 
 
+@pytest.mark.slow
 def test_execute_runs_the_code_of_the_tree_it_is_given(tmp_path):
     """The real subprocess path: no model server here, so the run fails - but it ran, in that tree's code."""
     root = Path(__file__).resolve().parent.parent

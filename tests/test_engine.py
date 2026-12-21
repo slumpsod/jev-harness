@@ -56,6 +56,7 @@ def fake(tmp_path):
         e.stop()
 
 
+@pytest.mark.slow
 def test_starts_when_down_and_waits_for_ready(fake):
     e, marker = fake(delay=1.0)
     assert not e.up(fresh=True)
@@ -68,6 +69,7 @@ def test_starts_when_down_and_waits_for_ready(fake):
     assert marker.read_text().count("start") == 1
 
 
+@pytest.mark.slow
 def test_a_second_ensure_does_not_start_again(fake):
     e, marker = fake(delay=0.2)
     e.ensure()
@@ -75,6 +77,7 @@ def test_a_second_ensure_does_not_start_again(fake):
     assert marker.read_text().count("start") == 1
 
 
+@pytest.mark.slow
 def test_concurrent_calls_start_it_once(fake):
     e, marker = fake(delay=1.5)
     other = Engine("fake", e.base_url, e.spec, state_dir=e.state_dir)   # another process's view: same lock file
@@ -94,6 +97,7 @@ def test_concurrent_calls_start_it_once(fake):
     assert marker.read_text().count("start") == 1
 
 
+@pytest.mark.slow
 def test_stop_ends_it_and_status_says_so(fake):
     e, _ = fake(delay=0.1)
     e.ensure()
@@ -105,6 +109,7 @@ def test_stop_ends_it_and_status_says_so(fake):
     assert e.stop() is False                # nothing of ours left
 
 
+@pytest.mark.slow
 def test_a_server_that_dies_while_loading_is_an_error(tmp_path):
     port = free_port()
     spec = {"command": [sys.executable, "-c", "import sys; sys.exit(3)"], "ready_timeout": 20, "log": str(tmp_path / "x")}
@@ -113,6 +118,7 @@ def test_a_server_that_dies_while_loading_is_an_error(tmp_path):
         e.ensure()
 
 
+@pytest.mark.slow
 def test_ready_timeout(tmp_path, fake):
     e, _ = fake(delay=60)
     e.ready_timeout = 1.5
@@ -120,6 +126,7 @@ def test_ready_timeout(tmp_path, fake):
         e.ensure()
 
 
+@pytest.mark.slow
 def test_make_llm_attaches_the_engine_and_chat_starts_it(fake, monkeypatch):
     from jevh import llm as llm_mod
     e, marker = fake(delay=0.2)
@@ -156,6 +163,7 @@ LAUNCH = textwrap.dedent('''
 STOP = "import os, signal, sys; os.kill(int(open(sys.argv[1]).read()), signal.SIGTERM)"
 
 
+@pytest.mark.slow
 def test_launcher_exit_is_not_a_crash_and_stop_command_stops_it(fake, tmp_path):
     (tmp_path / "launch.py").write_text(LAUNCH)
     script = tmp_path / "fake_server.py"
@@ -177,6 +185,7 @@ def test_launcher_exit_is_not_a_crash_and_stop_command_stops_it(fake, tmp_path):
     assert not e.up(fresh=True)
 
 
+@pytest.mark.slow
 def test_starting_one_model_stops_the_one_it_swaps_with_and_back(fake):
     a, _ = fake(delay=0.2, swaps_with=["b"])
     b, _ = fake(delay=0.2, swaps_with=["a"])
@@ -189,6 +198,7 @@ def test_starting_one_model_stops_the_one_it_swaps_with_and_back(fake):
     assert a.up(fresh=True) and not b.up(fresh=True)
 
 
+@pytest.mark.slow
 def test_a_start_in_the_background_reports_starting_then_running(fake):
     e, _ = fake(delay=1.0)
     assert e.start_async() is True

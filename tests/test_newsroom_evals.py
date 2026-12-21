@@ -131,6 +131,7 @@ def run_bench(monkeypatch, *argv):
     bench.main()
 
 
+@pytest.mark.slow
 def test_the_bench_plumbing_works_end_to_end_with_a_scripted_worker(bench_paths, monkeypatch, capsys):
     run_bench(monkeypatch, "--dry", "--stage", "turns,dashboard", "--reps", "1",
               "--task", "nvidia_earnings,own_feed,remove_bitcoin,list_board,latest_nvidia,percent")

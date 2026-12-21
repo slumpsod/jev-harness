@@ -16,6 +16,7 @@ def dashboard(conf):
     yield from serve(conf, REPLIES)
 
 
+@pytest.mark.slow
 def test_the_settings_page_picks_models_tries_a_search_and_saves_only_what_changed(dashboard, conf, fakes, browse):
     srv = fakes(SEARX)
     browse(lambda page: _flow(page, dashboard, conf, srv))
@@ -168,6 +169,7 @@ def test_the_chat_hotkey_is_picked_by_pressing_it_and_says_whether_this_computer
     browse(flow)
 
 
+@pytest.mark.slow
 def test_the_limits_card_saves_a_teams_time_and_steps_and_shows_them_after_a_reload(dashboard, conf, browse):
     def flow(page):
         saved = conf.workspace / SETTINGS_FILE

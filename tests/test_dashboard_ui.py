@@ -308,6 +308,7 @@ VERSION = {"branch": "main", "channel": "stable", "channels": ["stable", "main"]
            "previous": None, "snapshot": None, "error": None}
 
 
+@pytest.mark.slow
 def test_the_newsroom_and_settings_are_pages_of_their_own_and_the_chat_comes_back(dashboard, browse):
     browse(lambda page: _pages(page, dashboard))
 
@@ -554,6 +555,7 @@ def llamacpp_dashboard(cfg, monkeypatch):
     yield from serve(cfg, REPLIES)
 
 
+@pytest.mark.slow
 def test_status_shows_the_llama_cpp_server_the_harness_runs_on(llamacpp_dashboard, browse):
     browse(lambda page: _llamacpp(page, llamacpp_dashboard))
 
@@ -751,6 +753,7 @@ def _attach(page, url, tmp_path):
 TINY_PNG = ("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8DAwMDAAAAMBAEAxGPGLQAAAABJRU5ErkJggg==")
 
 
+@pytest.mark.slow
 def test_an_update_shows_the_work_in_the_chat(cfg, browse):
     """"How's it going?" while a task runs: the picture so far is drawn in the reply, the worker's own say() is drawn too, and a
     click opens it in the Artifacts panel, marked as a draft (jevh/show_work.py)."""

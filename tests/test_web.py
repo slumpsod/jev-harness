@@ -482,6 +482,7 @@ def test_a_new_session_closes_the_browser_the_last_one_kept_open(cfg, monkeypatc
     assert closed == [old]
 
 
+@pytest.mark.slow
 def test_status_shows_the_llama_cpp_server_the_harness_runs_on(cfg, monkeypatch):
     """Live (2026-10-07): the Status panel showed only LM Studio (which Hermes had loaded Qwen into) while every task
     ran on a llama.cpp server."""

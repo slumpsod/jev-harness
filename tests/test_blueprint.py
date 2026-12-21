@@ -1002,6 +1002,7 @@ def test_each_worker_gets_a_fair_share_of_the_teams_time_never_all_of_it(bps):
     assert check < 60 * 60 and all(d is not None for d in h.deadlines)
 
 
+@pytest.mark.slow
 def test_a_lead_that_runs_out_of_time_keeps_what_its_team_finished(bps):
     nodes = [{"id": "d", "kind": "agent", "persona": "high_end_dev", "title": "Director", "desc": "lead it", "lead": True, "x": 0, "y": 0},
              {"id": "a", "kind": "agent", "persona": "daily_assistant", "title": "Art", "desc": "draw", "x": 0, "y": 0},

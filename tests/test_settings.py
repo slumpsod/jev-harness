@@ -408,6 +408,7 @@ def test_the_test_button_endpoint_tries_a_choice_without_saving_it(conf, fakes):
     assert client.post("/api/config/test-search", json={"provider": "searxng"}, headers=auth()).json()["ok"] is False
 
 
+@pytest.mark.slow
 def test_a_newsroom_web_widget_looks_with_the_engine_chosen_in_settings(conf, fakes):
     """Its looks run in the dashboard's own process, not in a worker's REPL: they asked DuckDuckGo whatever was chosen."""
     client, app, auth = api(conf)

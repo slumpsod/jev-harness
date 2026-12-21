@@ -246,7 +246,7 @@ def test_the_tab_in_front_is_the_one_chrome_showed_last(monkeypatch):
     assert browser.front_page([popup, first], 9222) is first                 # Chrome not answering: the last one
 
 
-@pytest.mark.parametrize("real", ["1", "0"])
+@pytest.mark.parametrize("real", [pytest.param("1", marks=pytest.mark.slow), "0"])
 def test_the_panel_and_the_tool_follow_a_sign_in_popup_and_its_opener(site, tmp_path, monkeypatch, real):
     """Live (session 20261011-203023-3e47): signing in in a second tab, the panel went back to the first tab (it showed
     whichever page its connection listed last, and reconnected after a picture failed mid-navigation); and once a
@@ -877,6 +877,7 @@ def _to_audience(s):
     s.page.click("#next")
 
 
+@pytest.mark.slow
 def test_the_side_menu_is_not_followed_while_a_form_is_being_filled_in(session, site):
     """Live (2026-10-07): "select the 'External' audience option" (no values) clicked the side menu's "Audience, 3 of 7"
     - the goal shares the word "audience" - and the form was thrown away."""
