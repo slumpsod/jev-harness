@@ -472,6 +472,98 @@ def test_handoffs_are_tiered_independently(cfg):
     assert got["high_end_dev"] == h.personas["high_end_dev"].model["model"]
 
 
+def test_node_model_override_beats_the_tier_pick_and_the_global_swaps(cfg):
+    """A per-turn model (a blueprint node's pin) wins over Jev's tier pick AND over the models.fast /
+    models.strong swaps - the node's turn runs on the pinned model, full stop."""
+    cfg.models["strong"] = {"provider": "lmstudio", "model": "global-strong-model"}
+    h, used, _ = tier_harness(cfg, p_strong=0.1)   # Jev would pick the fast tier here
+    h.turn("what's 2+2", model={"provider": "anthropic", "model": "node-model"})
+    assert used == [("daily_assistant", "node-model")]
+
+
+def test_node_model_override_skips_the_tier_question(cfg):
+    h, used, fake = tier_harness(cfg, p_strong=0.9)
+    h.turn("reconcile a year of ledgers", model={"provider": "anthropic", "model": "node-model"})
+    assert not any("tier" in q for _, q in fake.calls)
+    assert used == [("daily_assistant", "node-model")]
+
+
+def test_node_model_override_fires_its_tier_event(cfg):
+    events = []
+    used = []
+
+    def factory(p):
+        used.append((p.name, p.model["model"]))
+        return ScriptedLLM(["ok"])
+    h = Harness(cfg, jev=Jev(cfg, FakeSystemOne(team_rules("daily_assistant"))), llm_factory=factory,
+                on_event=lambda k, d: events.append((k, d)))
+    h.turn("what's 2+2", model={"provider": "anthropic", "model": "node-model"})
+    tiers = [d for k, d in events if k == "tier"]
+    assert tiers and tiers[0]["decision"].tier == "strong" and tiers[0]["decision"].reason == "node model override"
+
+
+def test_node_model_override_merges_over_the_persona_block(cfg):
+    """The persona's thinking/sampling defaults fill what the override omits; the override's own keys
+    win; the persona's fallback never survives (an override may bring its own)."""
+    h, _, _ = tier_harness(cfg, p_strong=0.9)
+    persona = h.personas["daily_assistant"]
+    persona.model = {"provider": "lmstudio", "model": "qwen3.8-27b@q6_k", "think": "unlimited",
+                     "temperature": 0.4, "fallback": {"provider": "openai", "model": "fb"}}
+    block = h._model_cfg(persona, "strong", {"provider": "anthropic", "model": "node-model", "max_tokens": 321})
+    assert block == {"provider": "anthropic", "model": "node-model", "think": "unlimited",
+                     "temperature": 0.4, "max_tokens": 321}
+    # ...and the whole turn runs on that merged block
+    seen = []
+    h2, _, _ = tier_harness(cfg, p_strong=0.9)
+    h2._llm_factory = lambda p: (seen.append(dict(p.model)), ScriptedLLM(["ok"]))[1]
+    h2.personas["daily_assistant"].model = dict(persona.model)
+    h2.turn("hi", model={"provider": "anthropic", "model": "node-model", "max_tokens": 321})
+    assert seen[0]["model"] == "node-model" and seen[0]["think"] == "unlimited"
+    assert seen[0]["temperature"] == 0.4 and seen[0]["max_tokens"] == 321 and "fallback" not in seen[0]
+
+
+def test_node_model_overrides_do_not_share_a_cached_client(cfg):
+    """The _llm cache key carries the override: two nodes' pins never bleed into each other, and the
+    same pin twice reuses one client."""
+    h, used, _ = tier_harness(cfg, p_strong=0.9)
+    h.turn("hi", model={"provider": "anthropic", "model": "node-a"})
+    h.turn("hi", model={"provider": "anthropic", "model": "node-b"})
+    h.turn("hi", model={"provider": "anthropic", "model": "node-a"})
+    assert [m for _, m in used] == ["node-a", "node-b"]        # the third turn reuses the first client
+    assert len(h._llms) == 2
+
+
+def test_model_cli_override_wins_over_a_node_model(cfg):
+    h, used, _ = tier_harness(cfg, p_strong=0.1)
+    h.model_override = "lmstudio:cli-model"
+    h.turn("what's 2+2", model={"provider": "anthropic", "model": "node-model"})
+    assert used == [("daily_assistant", "cli-model")]
+
+
+def test_handoff_subtasks_resolve_normally_under_a_node_model(cfg):
+    """The override pins the turn's own worker; the sub-tasks it hands off resolve as they always did."""
+    def rules(k, q, s):
+        if k == "tier":
+            hard = "hard" in s["task"]
+            p = 0.95 if hard else 0.05
+            return {"choice": "strong" if hard else "fast", "confidence": 0.95,
+                    "probabilities": {"strong": p, "fast": 1 - p}}
+        return team_rules("fitness_coach")(k, q, s)
+    used = []
+    replies = {"fitness_coach": [py("request_all([('high_end_dev', 'hard build'), "
+                                    "('front_end_designer', 'easy tweak')])\nfinal('ok')")]}
+
+    def factory(p):
+        used.append((p.name, p.model["model"]))
+        return ScriptedLLM(replies.get(p.name, [py("final('done')")]))
+    h = Harness(cfg, jev=Jev(cfg, FakeSystemOne(rules)), llm_factory=factory)
+    h.turn("easy app request", model={"provider": "anthropic", "model": "node-model"})
+    got = dict(used)
+    assert got["fitness_coach"] == "node-model"                       # the root runs on the pin
+    assert got["front_end_designer"] == cfg.models["fast"]["model"]   # the sub-tasks: normal resolution
+    assert got["high_end_dev"] == h.personas["high_end_dev"].model["model"]
+
+
 def followup_rules(continues, replies, persona="daily_assistant"):
     def rules(k, q, s):
         if k == "persona":

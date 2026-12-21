@@ -493,7 +493,8 @@ class Harness:
         return self.load_problems + [{"kind": "mcp", "name": n, "path": "", "error": e, "skipped": True}
                                      for n, e in self.mcp.errors.items()]
 
-    def turn(self, message: str, force: str | None = None, resume: dict | None = None) -> TurnResult:
+    def turn(self, message: str, force: str | None = None, resume: dict | None = None,
+             model: dict | None = None) -> TurnResult:
         if resume is None:
             last = self._note_cut_off()
             if last is not None and CONTINUE_RE.fullmatch(message.strip()):
@@ -527,7 +528,7 @@ class Harness:
             self._enhanced = None   # (never the last turn's rewrite: a `*` message or a resume skips the look)
             if resume is None and not star:
                 self._enhanced = self._enhance(message)
-            return self._turn(message, force, resume)
+            return self._turn(message, force, resume, model)
         finally:
             self._running = False
             with self._ilock:   # a message that never reached the task is the next request, in the order it came
@@ -589,7 +590,8 @@ class Harness:
                             [str(o) for o in _option_list(options)][:8], time.time())
         return self._await(q, None)
 
-    def _turn(self, message: str, force: str | None, resume: dict | None = None) -> TurnResult:
+    def _turn(self, message: str, force: str | None, resume: dict | None = None,
+              model: dict | None = None) -> TurnResult:
         started = time.time()
         self.jev.trace = []
         self.board = Board(self.cfg.lim("max_depth"), self.cfg.lim("max_tasks_per_turn"))
@@ -627,7 +629,7 @@ class Harness:
         if route.follows:  # the exchange this answers goes along as real context, not via the memory gate
             root.history = [(t.user, t.assistant, t.notes) for t in self._history_turns(route.persona)]
             root.jev_turns = self.cfg.lim("jev_turns")
-        result = self.run_task(root, goal=message, allow_collab=True, resume=resume)
+        result = self.run_task(root, goal=message, allow_collab=True, resume=resume, model=model)
         cancelled = root.status == "cancelled"
         if root.status == "done":  # a crashed turn's error text must not become "memory"
             self._remember(route.persona, message, result.answer, turn_notes(result) + self._said_notes())
@@ -1362,7 +1364,8 @@ class Harness:
                 pass
 
     # -- tasks -----------------------------------------------------------------------
-    def run_task(self, task: Task, goal: str, allow_collab: bool, resume: dict | None = None) -> WorkerResult:
+    def run_task(self, task: Task, goal: str, allow_collab: bool, resume: dict | None = None,
+                 model: dict | None = None) -> WorkerResult:
         persona = self.personas[task.to]
         swteim = goalmod.settings(self.cfg.raw) if task.parent is None and self._swteim else None
         if swteim:   # /goal: the lead worker gets the long-task step limit (its hand-offs keep their own)
@@ -1460,9 +1463,9 @@ class Harness:
             ctx["project"] = self.project
             env["JEVH_PROJECT"] = self.project
             env["JEVH_RULE_BLOCK"] = str(self.cfg.t("rule_block"))
-        tier = self._pick_tier(task, persona)
+        tier = self._pick_tier(task, persona, model)
         self.on_event("tier", {"task": task, "decision": tier})
-        llm = self._llm(persona, tier.tier)
+        llm = self._llm(persona, tier.tier, model)
         if getattr(llm, "native_tools", False):   # acting is a `python` tool call, not a fenced block
             system = build_system(persona, picked, requestable, collab.suggested, tools.tools,
                                   [catalog[k] for k in tools.mcp if k in catalog], native=True, tool_notes=notes,
@@ -1878,9 +1881,11 @@ class Harness:
         dec = self._safe("recall", lambda: self.jev.gate_context(query, chunks), MemoryDecision(chunks[:k], []))
         return dec.kept[:k]
 
-    def _pick_tier(self, task: Task, persona: Persona) -> TierDecision:
+    def _pick_tier(self, task: Task, persona: Persona, model: dict | None = None) -> TierDecision:
         if self.model_override:
             return TierDecision("strong", None, "--model override")
+        if model:   # a blueprint node pinned this turn's model: no tier pick to make
+            return TierDecision("strong", None, "node model override")
         if not self.cfg.models.get("fast") or not persona.fast_ok:
             return TierDecision("strong", None, "no fast tier for this persona")
         if self.tier_mode in ("fast", "strong"):
@@ -1905,28 +1910,35 @@ class Harness:
         persona = self.personas.get(name) or self.personas[self.cfg.default_persona]
         return self._llm(persona, "fast" if self.cfg.models.get("fast") else "strong")
 
-    def _llm(self, persona: Persona, tier: str = "strong") -> LLM:
-        key = (persona.name, tier)
+    def _llm(self, persona: Persona, tier: str = "strong", model: dict | None = None) -> LLM:
+        key = (persona.name, tier, json.dumps(model, sort_keys=True) if model else "")
         with self._llm_lock:  # parallel hand-offs may build the same persona's client at once
             if key not in self._llms:
                 # (the thinking level chosen in Settings is laid over every model block that sets none of its own)
-                block = with_thinking(self._model_cfg(persona, tier), thinking_level(self.cfg.raw), self.cfg.providers)
+                block = with_thinking(self._model_cfg(persona, tier, model), thinking_level(self.cfg.raw),
+                                      self.cfg.providers)
                 llm = self._llm_factory(replace(persona, model=block))
                 for target in (llm, getattr(llm, "fallback", None)):
                     if target is not None and hasattr(target, "on_progress"):
                         target.on_progress = lambda n, thinking=0, tps=0.0, name=persona.name: self.on_event(
                             "progress", {"persona": name, "chunks": n, "thinking": thinking, "tps": round(tps, 1)})
                 self._llms[key] = Metered(llm, self._record, self._where, tier,
-                                          str(self._model_cfg(persona, tier).get("model", "")))
+                                          str(self._model_cfg(persona, tier, model).get("model", "")))
             return self._llms[key]
 
-    def _model_cfg(self, persona: Persona, tier: str = "strong") -> dict[str, Any]:
+    def _model_cfg(self, persona: Persona, tier: str = "strong", model: dict | None = None) -> dict[str, Any]:
         """The model block a persona runs on. --model puts every persona on one model
-        (testing); the fast tier swaps in config models.fast. Both keep the persona's own
-        temperature/max_tokens and drop its fallback/Claude-only settings."""
+        (testing); a per-turn `model` (a blueprint node's pin) replaces the persona's own model
+        with the override over it; the fast tier swaps in config models.fast. The swaps keep the
+        persona's own temperature/max_tokens and drop its fallback/Claude-only settings."""
         if self.model_override:
-            provider, _, model = self.model_override.partition(":")
-            swap = {"provider": provider, "model": model}
+            provider, _, pinned = self.model_override.partition(":")
+            swap = {"provider": provider, "model": pinned}
+        elif model:
+            # the node's pin: the persona's thinking/sampling defaults fill what the override omits,
+            # the override's own keys win, and the persona's fallback never survives (an override
+            # may bring its own) - the same base as the models.strong swap below
+            return {**{k: v for k, v in persona.model.items() if k != "fallback"}, **model}
         elif tier == "fast" and self.cfg.models.get("fast"):
             swap = dict(self.cfg.models["fast"])
         elif self.cfg.models.get("strong"):
