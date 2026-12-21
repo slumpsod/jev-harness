@@ -1101,7 +1101,7 @@ class _Run:
                                       [(_title(self.nodes[u]), self.files.get(u, [])) for u in self.incoming[nid]]
                                       if prompt_node is None else None, self.opts.get("accept", False))
                 _working(h, step, self.share(nid))
-                r = h.turn(prompt, force=node["persona"] or None)
+                r = h.turn(prompt, force=node["persona"] or None, model=node.get("model"))
                 lead = r.tasks[0] if r.tasks else None
                 step["answer"] = r.answer or ""
                 if self.timed_out.is_set():
@@ -1298,7 +1298,8 @@ class _Run:
         if feedback:
             part += f"\n\nA check of the team's work found a problem with your team's part. Have it fixed:\n{feedback}"
         status, answer, error = self.lead_loop(self.team[nid], node["persona"], nid, _title(node), part=part,
-                                               given=[], hint="", members_upstream=True, h=h)
+                                               given=[], hint="", members_upstream=True, h=h,
+                                               model=node.get("model"))
         step = {"id": nid, "title": _title(node), "status": status, "answer": answer, "error": error,
                 "seconds": round(time.time() - t0, 1), "led": [_title(self.nodes[m]) for m in self.team[nid]],
                 **({"redo": True} if redo else {})}
@@ -1306,7 +1307,8 @@ class _Run:
         return step
 
     def lead_loop(self, cast_ids: list[str], persona: str | None, sid: str, title: str, part: str,
-                  given: list, hint: str, members_upstream: bool, h=None) -> tuple[str, str, str]:
+                  given: list, hint: str, members_upstream: bool, h=None,
+                  model: dict | None = None) -> tuple[str, str, str]:
         """Rounds of: the lead's turn (plan, or read and decide) -> its briefs done (side by side when `parallel` > 1)
         -> back to the lead, until it says done or its rounds run out. -> (status, answer, error)."""
         h = h or self.h
@@ -1332,7 +1334,7 @@ class _Run:
                 _working(h, step, self.share())
                 r = h.turn(_lead_prompt(self.request, cast, results, self.team_dir, min(rnd, rounds), rounds,
                                         _context_cap(self.cfg), hint, problem, part=part, inputs=inputs),
-                           force=persona or None)
+                           force=persona or None, model=model)
                 step.update(answer=r.answer or "", status="cancelled" if (r.cancelled or self.cancel.is_set()) else "ok")
             except Exception as e:  # noqa: BLE001
                 step.update(status="error", error=f"{type(e).__name__}: {e}")

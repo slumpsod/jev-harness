@@ -142,15 +142,17 @@ class FakeResult:
 
 
 class FakeHarness:
-    """Stands in for a Harness: records every turn (prompt, persona) and answers as told."""
+    """Stands in for a Harness: records every turn (prompt, persona) and answers as told. The model
+    override each turn was given rides in `models`, parallel to `turns`."""
     session = "fake-session"
 
     def __init__(self, answers=None):
-        self.turns, self.closes = [], 0
+        self.turns, self.closes, self.models = [], 0, []
         self.answers = answers or []
 
-    def turn(self, prompt, force=None):
+    def turn(self, prompt, force=None, model=None):
         self.turns.append((prompt, force))
+        self.models.append(model)
         return FakeResult(self.answers.pop(0) if self.answers else f"answer by {force or 'routed'}")
 
     def cancel(self):
@@ -195,9 +197,26 @@ def test_a_block_runs_in_the_teams_session_and_hands_its_answer_on(bps):
     assert h.closes == 1                                            # the team's session is closed once, by the run that made it
 
 
+def test_a_blocks_inner_nodes_carry_their_own_models(bps):
+    """A block node itself takes no model; the blueprint it points at keeps working as usual, its own
+    nodes' pins riding into their turns through the same harness."""
+    inner_model = {"provider": "qwen4-q8-strata-3090", "model": "qwen4-35b-a3b-q8_0"}
+    block = bps.save("Research block", [{"id": "s", "kind": "agent", "persona": "daily_assistant",
+                                         "title": "Scout", "model": inner_model}], [], is_block=True)
+    team = bps.save("Big", [{"id": "b1", "kind": "block", "title": "Research", "block": block["id"]},
+                            {"id": "f", "kind": "agent", "persona": "high_end_dev", "title": "Final",
+                             "model": {"provider": "anthropic", "model": "claude-opus-5"}}],
+                    [{"from": "b1", "to": "f"}])
+    h = FakeHarness(["scouted", "finalized"])
+    out = run_blueprint(team, "do research", bps.get, lambda oe: h, threading.Event(), 60)
+    assert out["status"] == "ok"
+    assert h.models == [inner_model, {"provider": "anthropic", "model": "claude-opus-5"}, None]
+    # the block node's own turn (the check) gets no override; the inner node's pin reached the harness
+
+
 def test_a_failed_node_stops_the_team_and_says_why(bps):
     class Boom(FakeHarness):
-        def turn(self, prompt, force=None):
+        def turn(self, prompt, force=None, model=None):
             self.turns.append((prompt, force))
             if force == "high_end_dev":
                 raise RuntimeError("model down")
@@ -536,7 +555,7 @@ class RuleHarness:
         self.session = f"sess-{name}"
         RuleHarness.made.append(self)
 
-    def turn(self, prompt, force=None):
+    def turn(self, prompt, force=None, model=None):
         t0 = time.time()
         time.sleep(self.delay)
         ans = self.rule(prompt, force)
@@ -729,6 +748,48 @@ def test_a_lead_node_leads_the_nodes_wired_into_it(bps):
     assert dir_step["led"] == ["Research", "Art"]
 
 
+def test_a_nodes_model_pin_reaches_its_turns_and_the_check_stays_default(bps):
+    """Every node's `model` rides into its own turn (worker and lead alike); the final check turn keeps
+    the harness's default resolution - no override - because it is the run's independent gate."""
+    dir_model = {"provider": "anthropic", "model": "claude-opus-5", "effort": "high"}
+    res_model = {"provider": "qwen4-q8-strata-3090", "model": "qwen4-35b-a3b-q8_0", "think": "unlimited"}
+    nodes = [{"id": "scout", "kind": "agent", "title": "Scout", "desc": "find the brief"},
+             {"id": "res", "kind": "agent", "title": "Research", "desc": "facts", "persona": "daily_assistant",
+              "model": res_model},
+             {"id": "dir", "kind": "agent", "title": "Director", "desc": "make the page",
+              "persona": "high_end_dev", "lead": True, "model": dir_model}]
+    wires = [{"from": "scout", "to": "res"}, {"from": "res", "to": "dir"}]
+    b = bps.save("Pinned lead", nodes, wires)
+
+    class Rule(FakeHarness):
+        """Answers by rule (lead plans, then done; the check passes) and records who each turn was and
+        which model override it was given."""
+        def __init__(self):
+            super().__init__([])
+            self.seen, self._leads = [], 0
+
+        def turn(self, prompt, force=None, model=None):
+            who = "lead" if "You are the lead" in prompt else "check" if "checker" in prompt else _who(prompt)
+            self.seen.append((who, model))
+            if who == "lead":
+                self._leads += 1
+                return FakeResult(ASSIGN_BOTH if self._leads == 1 else DONE)
+            if who == "check":
+                return FakeResult("VERDICT: PASS")
+            return FakeResult(f"{who} done")
+
+    h = Rule()
+    out = run_blueprint(b, "make a page", bps.get, lambda oe: h, threading.Event(), 60)
+    assert out["status"] == "ok"
+    by_who: dict[str, list] = {}
+    for who, model in h.seen:
+        by_who.setdefault(who, []).append(model)
+    assert by_who["Research"] == [res_model]              # the worker's turn ran on its own pin
+    assert by_who["Scout"] == [None]                      # (a node without a model pins nothing)
+    assert by_who["lead"] == [dir_model, dir_model]       # the lead-marked node's model led its turns
+    assert by_who["check"] == [None]                      # the check turn: no override, default resolution
+
+
 def test_a_check_that_faults_a_team_member_redoes_its_lead(bps):
     b = bps.save("Led page", LED, LWIRES)
     asks, checks = [], []
@@ -797,12 +858,12 @@ class FileHarness(FakeHarness):
         super().__init__(answers)
         self.makes, self.session_dir = list(makes), session_dir
 
-    def turn(self, prompt, force=None):
+    def turn(self, prompt, force=None, model=None):
         for rel, text in (self.makes.pop(0) if self.makes else {}).items():
             f = self.session_dir / "team" / rel
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(text, encoding="utf-8")
-        return super().turn(prompt, force)
+        return super().turn(prompt, force, model)
 
 
 def test_the_next_worker_is_told_the_files_the_last_one_made_with_their_sizes(bps, tmp_path):
@@ -891,10 +952,10 @@ class ChattyHarness(FakeHarness):
         super().__init__(answers)
         self.on_event = on_event
 
-    def turn(self, prompt, force=None):
+    def turn(self, prompt, force=None, model=None):
         self.on_event("code", {"persona": force or "routed", "step": 1, "code": f"print('working for {force}')"})
         self.on_event("tokens", {"n": 5})
-        return super().turn(prompt, force)
+        return super().turn(prompt, force, model)
 
 
 def test_a_running_team_reports_what_each_worker_does_under_its_node(bps):
@@ -925,9 +986,9 @@ class ClockHarness(FakeHarness):
         super().__init__(answers)
         self.deadlines, self.deadline = [], None
 
-    def turn(self, prompt, force=None):
+    def turn(self, prompt, force=None, model=None):
         self.deadlines.append(self.deadline)
-        return super().turn(prompt, force)
+        return super().turn(prompt, force, model)
 
 
 def test_each_worker_gets_a_fair_share_of_the_teams_time_never_all_of_it(bps):
@@ -949,10 +1010,10 @@ def test_a_lead_that_runs_out_of_time_keeps_what_its_team_finished(bps):
     stop = threading.Event()
 
     class Slow(FakeHarness):
-        def turn(self, prompt, force=None):
+        def turn(self, prompt, force=None, model=None):
             if "QA" in prompt and "brief" in prompt.lower() and len(self.turns) >= 2:
                 stop.wait(5)                  # QA never finishes in time
-            return super().turn(prompt, force)
+            return super().turn(prompt, force, model)
     h = Slow(['{"assign": [{"worker": "Art", "brief": "draw the hero"}]}', "hero.png drawn",
               '{"assign": [{"worker": "QA", "brief": "try to break it"}]}'])
     out = run_blueprint(b, "build a game", bps.get, lambda oe: h, threading.Event(), 1.5, cfg={"timeout_minutes": 0.025})

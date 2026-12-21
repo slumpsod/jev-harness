@@ -272,7 +272,7 @@ def test_run_arm_plumbing_with_a_scripted_harness(tb, tmp_path, monkeypatch):
         def __init__(self, cfg, on_event=None):
             self.cfg, self.session_dir = cfg, tmp_path
 
-        def turn(self, prompt, force=None):
+        def turn(self, prompt, force=None, model=None):
             seen.append(prompt)
             if "Steps 7-12" in prompt or "Do the whole request" in prompt:
                 (self.cfg.workspace / "project" / "result.txt").write_text(f"{want}\n")
