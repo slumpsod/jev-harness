@@ -28,6 +28,33 @@ def test_the_cast_is_listed_with_what_each_assistant_is_for(board):
     assert all(d for d in cast.values())          # (each has a description: what Jev routes on)
 
 
+# ---------------------------------------------------------------- a node's model pin
+
+def test_create_show_and_update_round_trip_a_models_pin(board):
+    m = {"provider": "anthropic", "model": "claude-opus-5", "effort": "high"}
+    board.create("Pinned", "a team with a pinned model", [
+        {"title": "Director", "persona": "high_end_dev", "desc": "lead", "team": ["Worker"], "model": m},
+        {"title": "Worker", "desc": "do the work", "model": {"provider": "qwen4-q8-strata-3090",
+                                                              "model": "qwen4-35b-a3b-q8_0", "think": "unlimited"}}])
+    shown = board.show("Pinned")
+    by = {w["title"]: w for w in shown["workers"]}
+    assert by["Director"]["model"] == m
+    assert by["Worker"]["model"] == {"provider": "qwen4-q8-strata-3090", "model": "qwen4-35b-a3b-q8_0",
+                                     "think": "unlimited"}
+    # update of other fields preserves the model; replacing the workers without one drops it
+    board.update("Pinned", description="edited")
+    assert {w["title"]: w["model"] for w in board.show("Pinned")["workers"]}["Director"] == m
+    board.update("Pinned", workers=[{"title": "Director", "desc": "lead"}])
+    assert board.show("Pinned")["workers"][0]["model"] is None
+    # a bad block is refused by the store's validator, naming the node
+    with pytest.raises(BlueprintError, match="model"):
+        board.create("Bad", "x", [{"title": "W", "model": {"provider": "p"}}])
+    # a block worker cannot pin a model (named by index, the tool's style)
+    board.create("Inner", "an inner team", [{"title": "Solo", "desc": "works alone"}], is_block=True)
+    with pytest.raises(BlueprintError, match="worker 1: only an assistant can pin a model"):
+        board.create("Outer", "x", [{"title": "Team", "block": "Inner", "model": {"provider": "p", "model": "m"}}])
+
+
 # ---------------------------------------------------------------- composing
 
 def test_create_chains_the_workers_in_order(board):

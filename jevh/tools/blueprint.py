@@ -23,7 +23,10 @@ personas(), or reuse a saved team as one node: {"title": "Scout", "block": <id o
 {"title": "Director", "persona": ..., "team": ["Art", "Code"]} - the team is wired into it, and it gives
 them briefs and judges their work instead of them running on their own (any worker can lead; a lead can
 be on another lead's team). Titles are
-unique within a team (wires name workers by title). The `desc` is what the worker sees of the request:
+unique within a team (wires name workers by title). An assistant may also carry a `model` dict
+({"provider", "model" required; think/effort/thinking/temperature/max_tokens/context_length/native_tools/
+extra/fallback optional}) pinning what its turns run on, over Jev's tier pick and the global models swaps;
+a block worker cannot. The `desc` is what the worker sees of the request:
 carry the user's own words into it. A loop is refused; the store checks the graph before it saves.
 """
 from __future__ import annotations
@@ -100,6 +103,8 @@ def _norm_workers(workers, cast: dict[str, str], bps: core.Blueprints) -> list[d
         desc = str(w.get("desc") or w.get("description") or "")
         block = w.get("block")
         if block is not None and str(block).strip() != "":
+            if w.get("model") is not None:
+                raise BlueprintError(f"worker {i + 1}: only an assistant can pin a model (a block cannot)")
             bid = _resolve_block(block, bps)
             node = {"id": _slug(title, seen), "kind": "block", "title": title, "desc": desc,
                     "persona": None, "block": bid, "x": 40 + i * 230, "y": 70}
@@ -113,6 +118,8 @@ def _norm_workers(workers, cast: dict[str, str], bps: core.Blueprints) -> list[d
                 persona = None
             node = {"id": _slug(title, seen), "kind": "agent", "title": title, "desc": desc,
                     "persona": persona, "block": None, "x": 40 + i * 230, "y": 70}
+            if w.get("model") is not None:      # raw: the store's _norm_nodes validates it on save
+                node["model"] = w["model"]
             if w.get("lead") or w.get("team"):
                 node["lead"] = True
         out.append(node)
@@ -207,7 +214,8 @@ def _summary(b: dict) -> dict:
 
 
 def create(name: str, description: str, workers, wires=None, is_block: bool = False, options=None) -> dict:
-    """Compose a blueprint and save it: [{title, persona?, desc?, block?}] workers, wired in the order
+    """Compose a blueprint and save it: [{title, persona?, desc?, block?, model?}] workers (an assistant's
+    `model` pins the model its turns run on), wired in the order
     given unless you pass wires (pairs of titles or ids). `options` only when the user asks for them:
     {"mode": "lead"} (one assistant plans, briefs and checks the rest; "lead_persona": who), {"parallel": 2}
     (independent branches side by side), {"on_fail": "stop"}, {"check": False}. -> the summary (id, order)."""
@@ -233,7 +241,8 @@ def show(bp) -> dict:
     titles = {n["id"]: (n["title"] or n["id"]) for n in b["nodes"]}
     return {"id": b["id"], "name": b["name"], "description": b["description"], "is_block": b["is_block"],
             "workers": [{"id": n["id"], "title": n["title"], "persona": n["persona"], "block": n["block"],
-                         "desc": n["desc"], **({"lead": True, "team": [titles[e["from"]] for e in b["edges"]
+                         "desc": n["desc"], "model": n.get("model"),
+                         **({"lead": True, "team": [titles[e["from"]] for e in b["edges"]
                                                                       if e["to"] == n["id"]]} if n.get("lead") else {})}
                         for n in b["nodes"]],
             "wires": [{"from": titles[e["from"]], "to": titles[e["to"]]} for e in b["edges"]],
