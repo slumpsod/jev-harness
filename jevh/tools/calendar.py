@@ -86,6 +86,14 @@ def add(name: str, prompt: str, on: Any = "", at: Any = "", repeat: Any = "", pe
     out["read_back"] = (f"Put on {e['human']}" + (f" (you asked for on={on!r}" + (f", at={at!r}" if str(at or "").strip() else "")
                                                    + ")" if str(on or "").strip() else "")
                         + ". Tell the user this day and time; if it is not what they meant, remove it and add it again.")
+    if str(repeat or "").strip() and str(at or "").strip():        # a repeat's time wins over `at`; say so instead of hiding it
+        try:
+            asked = core.parse_time(at)
+        except Exception:                                          # (an unreadable `at` is ignored with a repeat anyway - never newly raise here)
+            asked = ""
+        if asked and asked != e["time"]:
+            out["read_back"] += (f" Note: the repeat's time won - the task is saved at {e['time']}, the asked at={at!r}"
+                                 f" was not used; put the time in the repeat phrase instead (e.g. 'daily at 5am').")
     return out
 
 

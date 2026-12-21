@@ -58,6 +58,16 @@ def test_a_day_that_is_not_one_says_so(cal):
         cal.add("X", "do it", on="the twelfth of never")
 
 
+def test_a_repeat_overrides_the_asked_time_and_read_back_flags_it(cal):
+    r = cal.add("Nightly check", "Check the server", repeat="daily", at="5:00")
+    assert r["time"] == "09:00"                                  # the repeat's time won, not the asked 5:00
+    rb = r["read_back"]
+    assert "9:00" in rb and "5:00" in rb                         # the saved time is stated AND the asked time is named
+    assert any(w in rb.lower() for w in ("not used", "instead", "ignored", "overrid", "was not"))
+    assert cal.add("Fine", "x", repeat="daily at 5am", at="5:00")["read_back"].count("Note:") == 0   # matching times: no note
+    assert cal.add("No repeat", "x", on="tomorrow", at="5:00")["read_back"].count("Note:") == 0      # no repeat: untouched
+
+
 def test_the_harness_gives_worker_repls_its_own_calendar(cfg):
     from jevh.orchestrator import Harness
     h = Harness(cfg)
