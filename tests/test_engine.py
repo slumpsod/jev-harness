@@ -71,7 +71,7 @@ def test_starts_when_down_and_waits_for_ready(fake):
 
 @pytest.mark.slow
 def test_a_second_ensure_does_not_start_again(fake):
-    e, marker = fake(delay=0.2)
+    e, marker = fake(delay=0.05)   # 0.2 -> 0.05: artificial loading window; this test asserts state, not timing (suite-speed 2026-12-21)
     e.ensure()
     e.ensure()
     assert marker.read_text().count("start") == 1
@@ -99,7 +99,7 @@ def test_concurrent_calls_start_it_once(fake):
 
 @pytest.mark.slow
 def test_stop_ends_it_and_status_says_so(fake):
-    e, _ = fake(delay=0.1)
+    e, _ = fake(delay=0.05)   # 0.1 -> 0.05: artificial loading window; this test asserts state, not timing (suite-speed 2026-12-21)
     e.ensure()
     pid = e.state()["pid"]
     assert eng_mod.pid_alive(pid)
@@ -129,7 +129,7 @@ def test_ready_timeout(tmp_path, fake):
 @pytest.mark.slow
 def test_make_llm_attaches_the_engine_and_chat_starts_it(fake, monkeypatch):
     from jevh import llm as llm_mod
-    e, marker = fake(delay=0.2)
+    e, marker = fake(delay=0.05)   # 0.2 -> 0.05: artificial loading window; this test asserts state, not timing (suite-speed 2026-12-21)
     prov = {"type": "openai", "base_url": e.base_url, "engine": e.spec}
     monkeypatch.setattr(eng_mod, "STATE_DIR", e.state_dir)
     eng_mod._ENGINES.clear()
