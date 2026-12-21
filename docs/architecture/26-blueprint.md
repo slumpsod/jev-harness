@@ -23,7 +23,11 @@ flowchart LR
 ## The graph
 
 A blueprint is nodes and wires. A node is an **agent** (an assistant, pinned by name or left to Jev to route as for any request,
-with a title and a description — the part it plays) or a **block** (another saved blueprint, used as one node). A wire `a -> b`
+with a title and a description — the part it plays) or a **block** (another saved blueprint, used as one node). An agent node may
+also carry a **`model`** block — `{provider, model}` required, plus any of `think`, `effort`, `thinking`, `temperature`,
+`max_tokens`, `context_length`, `native_tools`, `extra`, `fallback` optional — pinning what that node's turns run on, over Jev's
+tier pick and the global `models.strong`/`models.fast` swaps (see *Running a team* for the resolution order); a block node cannot
+carry one (its inner blueprint's nodes carry their own). A wire `a -> b`
 means *b works after a, and sees what a produced*. `order` is the topological sequence a run follows: every node after the nodes
 wired into it; a graph that loops back on itself is refused there, with the nodes that are stuck named. Every save also goes
 through `Blueprints.save`, which checks the node ids, the wires between nodes that exist, the blocks that are saved, and — via
@@ -35,7 +39,7 @@ through `Blueprints.save`, which checks the node ids, the wires between nodes th
 
 | Table | Holds |
 |---|---|
-| `blueprints` | name, description, the graph as JSON (`nodes`, `edges`), `is_block` (may be used as a node of another blueprint), created, updated |
+| `blueprints` | name, description, the graph as JSON (`nodes` — every node carries its `model`, `null` when the node pins none — `edges`), `is_block` (may be used as a node of another blueprint), created, updated |
 | `runs` | per run: the request, started and finished, `status`, the `session` the team worked in, the final answer (cut at `answer_cap`), an error, seconds, and the node log as JSON: per node its id, title, `status`, answer, error, seconds — and for a block node, its sub-run's log |
 | `meta` | `rev` (goes up on every change, by any process: a page holding the last one knows nothing changed) |
 
@@ -48,7 +52,20 @@ not beaten for three minutes: its dashboard was restarted or crashed. Stop also 
 `run_blueprint` is one team at work in **one session of its own** (History lists it; the page's *Open session* carries on in the
 chat). For each node, in `order`: the worker gets a turn (`_node_prompt`) whose prompt says the request, its own description, and
 what the nodes wired into it produced (each cut at `context_cap`). The node's persona is pinned for that turn
-(`Harness.turn(force=...)`), so the team really is the assistants you placed. Nobody is there to answer a worker's questions:
+(`Harness.turn(force=...)`), so the team really is the assistants you placed. When the node carries a `model`, that turn also gets
+`Harness.turn(..., model=node["model"])`: the model each turn runs on resolves in this order —
+
+1. the `--model provider:model` CLI/dashboard flag (the harness's `model_override`) — wins over everything;
+2. the node's own `model` pin (this feature): the tier event says *"node model override"*, and the block is the persona's own
+   model minus its `fallback`, with the pin merged over it — so the persona's thinking/sampling defaults fill whatever the pin
+   omits and the pin's explicit `think`/`effort`/`max_tokens`/`extra` win;
+3. otherwise the tier pick (Jev, `tier_mode`, escalation, the persona's `fast_ok`) decides fast or strong: fast swaps in
+   `models.fast`, strong swaps in `models.strong` (the persona's model minus `fallback`, the swap over it), else the persona's
+   own model;
+4. in every case the Settings thinking level is laid over the resolved block unless the block sets its own.
+
+The lead's turns carry the lead node's pin the same way; the **check** turn keeps the default resolution (no pin — it is the
+run's independent gate), and a hand-off sub-task resolves as it always did. Nobody is there to answer a worker's questions:
 `Harness.answer` answers as cron does ("use your best judgment"). A node that fails skips only what is downstream of it
 (`on_fail: skip`, the default): the other branches go on, the skipped nodes are logged `skipped`, and the run's status is
 `error`, naming the node and what was skipped after it (with `on_fail: stop` the first failure ends the team). Stop
@@ -130,7 +147,9 @@ into its description (carrying your words in: the worker only sees the request, 
 into it produced), wires the order, and saves with `create()`. Composing happens **only by request**: a worker never creates
 a team on its own initiative — if a project looks like it would benefit from one, the worker suggests a team and waits for the
 user's go-ahead (the rule stands until further notice; it is in the skill and the tool's guide too). It can also `show`,
-`update`, `list`, `runs` and `delete` what is saved — "ask the worker to edit the blueprint" is `blueprint.update`. The harness points every worker REPL at the workspace's
+`update`, `list`, `runs` and `delete` what is saved — "ask the worker to edit the blueprint" is `blueprint.update`. A worker may
+carry a `model` pin (the same `{provider, model, ...}` block a drawn node takes) so its turns run on a chosen model;
+`show()` reads it back, and updating other fields preserves it. The harness points every worker REPL at the workspace's
 store (`blueprint.worker_env`: `JEVH_BLUEPRINT_DB`), so what a worker saves is what the page shows (its `rev` poll picks it up)
 and what you save is what the worker sees. Running stays the user's: the page's Run button or the command line below — a
 composed team is a draft until you submit it, and you can edit any node on the page first.
