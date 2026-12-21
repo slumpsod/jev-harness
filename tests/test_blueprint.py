@@ -94,6 +94,46 @@ def test_the_revision_goes_up_on_every_change(bps):
     assert bps.rev() > rev1
 
 
+def test_a_node_may_pin_the_model_its_turns_run_on(bps):
+    m = {"provider": "anthropic", "model": "claude-opus-5", "effort": "high"}
+    b = bps.save("Pinned", [{"id": "a", "kind": "agent", "model": m},
+                            {"id": "b", "kind": "agent"},
+                            {"id": "c", "kind": "agent", "model": {"provider": " p ", "model": " m ",
+                                                                    "think": "unlimited", "temperature": 0.3,
+                                                                    "max_tokens": 500, "context_length": 8000,
+                                                                    "native_tools": True,
+                                                                    "extra": {"reasoning_effort": "low"},
+                                                                    "fallback": {"provider": "q", "model": "n"},
+                                                                    "nonsense": "dropped"}}], [])
+    nodes = {n["id"]: n for n in bps.get(b["id"])["nodes"]}
+    assert nodes["a"]["model"] == m                       # normalised: unknown keys dropped, the rest kept
+    assert nodes["b"]["model"] is None                    # no model: the key is there, null (every read uses .get)
+    assert nodes["c"]["model"] == {"provider": "p", "model": "m", "think": "unlimited", "temperature": 0.3,
+                                   "max_tokens": 500, "context_length": 8000, "native_tools": True,
+                                   "extra": {"reasoning_effort": "low"}, "fallback": {"provider": "q", "model": "n"}}
+
+
+def test_a_bad_model_block_is_refused(bps):
+    bad = ["not-a-dict", {}, {"provider": ""}, {"model": "m"}, {"provider": 5, "model": "m"},
+           {"provider": "p", "model": "  "},
+           {"provider": "p", "model": "m", "extra": "no"},
+           {"provider": "p", "model": "m", "fallback": "no"},
+           {"provider": "p", "model": "m", "fallback": {"provider": "q"}}]
+    for i, m in enumerate(bad):
+        with pytest.raises(BlueprintError, match="model"):
+            bps.save(f"Bad {i}", [{"id": "a", "kind": "agent", "model": m}], [])
+    # a fallback that carries a fallback of its own: the nesting is dropped, not an error
+    b = bps.save("Nested", [{"id": "a", "kind": "agent",
+                             "model": {"provider": "p", "model": "m",
+                                       "fallback": {"provider": "q", "model": "n",
+                                                    "fallback": {"provider": "x", "model": "y"}}}}], [])
+    assert bps.get(b["id"])["nodes"][0]["model"]["fallback"] == {"provider": "q", "model": "n"}
+    # a block node takes no model (the same rule as leading: only an assistant can)
+    with pytest.raises(BlueprintError, match="only an assistant can pin a model"):
+        bps.save("BlockModel", [{"id": "a", "kind": "block", "block": 1,
+                                 "model": {"provider": "p", "model": "m"}}], [])
+
+
 # ---------------------------------------------------------------- running a team
 
 class FakeResult:

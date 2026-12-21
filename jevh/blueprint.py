@@ -83,6 +83,42 @@ def ago(ts: float | None, now: float | None = None) -> str:
 
 # ---------------------------------------------------------------- the graph
 
+# an agent node may pin what its turns run on: {provider, model} required, the rest optional and
+# filled from the persona when left out (docs/architecture/26-blueprint.md, "Running a team")
+MODEL_KEYS = ("think", "effort", "thinking", "temperature", "max_tokens", "context_length", "native_tools")
+
+
+def _norm_model(raw: Any, nid: str) -> dict:
+    """A node's `model` block: provider and model required non-empty strings; think, effort, thinking,
+    temperature, max_tokens, context_length, native_tools, extra (an object) and fallback (the same
+    shape, without a fallback of its own) optional. Unknown keys are dropped, the way every _norm_*
+    here drops them. -> the normalised block."""
+    def block(m: dict, where: str, allow_fallback: bool) -> dict:
+        if not isinstance(m, dict):
+            raise BlueprintError(f"node '{nid}': {where} is an object ({{provider: ..., model: ...}})")
+        out: dict[str, Any] = {}
+        for key in ("provider", "model"):
+            v = m.get(key)
+            if not isinstance(v, str) or not v.strip():
+                raise BlueprintError(f"node '{nid}': {where} needs a non-empty '{key}' string")
+            out[key] = v.strip()
+        for key in MODEL_KEYS:
+            if m.get(key) is not None:
+                out[key] = m[key]
+        if m.get("extra") is not None:
+            if not isinstance(m["extra"], dict):
+                raise BlueprintError(f"node '{nid}': {where}'s extra is an object")
+            out["extra"] = m["extra"]
+        if allow_fallback and m.get("fallback") is not None:
+            out["fallback"] = block(m["fallback"], f"{where}'s fallback", False)
+        return out
+    if not isinstance(raw, dict):
+        raise BlueprintError(f"node '{nid}': a model is an object ({{provider: ..., model: ...}})")
+    if not raw:
+        raise BlueprintError(f"node '{nid}': a model needs a provider and a model")
+    return block(raw, "a model", True)
+
+
 def _norm_nodes(raw: Any) -> list[dict]:
     if not isinstance(raw, list) or not raw:
         raise BlueprintError("a blueprint needs at least one node")
@@ -113,8 +149,14 @@ def _norm_nodes(raw: Any) -> list[dict]:
                 block = int(n.get("block"))
             except (TypeError, ValueError):
                 raise BlueprintError(f"node '{nid}': a block node points at a saved blueprint by id") from None
+        model = None
+        if n.get("model") is not None:
+            if kind != "agent":
+                raise BlueprintError(f"node '{nid}': only an assistant can pin a model (a block cannot)")
+            model = _norm_model(n["model"], nid)
         node = {"id": nid, "kind": kind, "title": str(n.get("title") or "").strip()[:TITLE_CAP],
-                "desc": str(n.get("desc") or "")[:DESC_CAP], "persona": persona, "block": block, "x": x, "y": y}
+                "desc": str(n.get("desc") or "")[:DESC_CAP], "persona": persona, "block": block,
+                "model": model, "x": x, "y": y}
         try:   # how much of the team's time this worker gets against the others (an owner who builds the whole program: 3)
             w = float(n.get("weight") or 1)
         except (TypeError, ValueError):
