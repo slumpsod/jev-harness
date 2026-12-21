@@ -27,3 +27,6 @@ packages = ["jevh", "jevh.repl", "jevh.tools", "jevh.web", "jevh.refine", "jevh.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = [".", "tests"]
+markers = [
+    "slow: heavy integration test (real engine subprocesses, real browsers, bench scoring); the default `pytest -q` run stays the FULL suite, the fast subset is `pytest -q -m 'not slow'`",
+]
