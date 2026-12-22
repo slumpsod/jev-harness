@@ -24,6 +24,7 @@ from typing import Any, Callable
 
 from .errors import Cancelled
 from .interject import UPDATED
+from .team_board import HELD as BOARD_HELD
 from .llm import LLM, LLMError
 from .personas import Persona
 from .repl.client import Repl
@@ -266,7 +267,7 @@ OPEN_FENCE_RE = re.compile(r"```(?:python|py)[ \t]*\n")
 XML_CALL_RE = re.compile(r"<function=(\w+)>(.*?)(?:</function>|</tool_call>|\Z)", re.DOTALL)
 XML_PARAM_RE = re.compile(r"<parameter=(\w+)>\s*(.*?)\s*(?:</parameter>|(?=<parameter=)|\Z)", re.DOTALL)
 PRIMARY = {"web": "ask", "browser": "do", "project": "find", "comfy": "run"}   # a bare "question=" etc.
-REPL_CALLS = {"final", "ask_user", "ask_location", "say", "recall", "remember", "request", "save_artifact", "load_artifact", "peek",
+REPL_CALLS = {"final", "ask_user", "ask_location", "say", "team_say", "recall", "remember", "request", "save_artifact", "load_artifact", "peek",
               "report_failure"}
 
 
@@ -729,6 +730,7 @@ class Worker:
         self._t0 = time.time()                # (when it started: the time notes are fractions of what it was given)
         self._cap: int | None = None          # the step the time ran out at + 1: the next step is its last
         self._time_marks: set[str] = set()
+        self.team: Any = None                 # its seat at a Blueprint team's board (jevh/team_board.py), or None
         self.retry_delay = 0.0                # seconds to wait before asking again after a cut reply (interject.retry_delay)
         self._live: list[dict] | None = None  # the conversation the model is given (snapshot() copies it)
         self._doing = ("getting started", time.time())
@@ -833,6 +835,15 @@ class Worker:
             self._update_open = True
             self.on_step("update_asked", {"persona": self.persona.name, "step": self._step, "text": asked[-1]})
 
+    def _hear_team(self, messages: list[dict]) -> None:
+        """Before a model call: what the assistants working beside this one put on the team's board since the last one.
+        At the end of the conversation, like the user's messages, but it cuts nothing and is not the user's word."""
+        note = self.team.inbox() if self.team is not None else ""
+        if note:
+            messages.append({"role": "user", "content": note})
+            if self._task_text:   # (compaction rebuilds the task from this: what the team settled survives it)
+                self._task_text += "\n\n" + note
+
     def _update_reply(self, text: str, messages: list[dict], step: int) -> None:
         """A reply to the update note with no code in it. A reply with no code ends a task, and this one is not the task's
         answer: it goes to the chat, and the work goes on."""
@@ -933,6 +944,7 @@ class Worker:
         else:
             listed = describe_ctx(ctx)
             self._task_text = (task + (f"\n\n(In your REPL:\n{listed})" if listed else "")
+                               + (self.team.brief() if self.team is not None else "")
                                + self._budget_line()
                                + (self.method or ("" if getattr(self.llm, "unlimited_thinking", False)
                                                   else FIRST_STEP_NUDGE)))
@@ -967,6 +979,7 @@ class Worker:
                 step += 1
                 self._check()
                 self._deliver_steers(messages)   # the user's messages go in last: the prompt before them is unchanged
+                self._hear_team(messages)
                 self._compact(messages, step)
                 self._report_context(messages, step)
                 self._step = step
@@ -1083,7 +1096,15 @@ class Worker:
                 self._ran_code, self._pauses = True, 0
                 self.on_step("code", {"persona": self.persona.name, "step": step, "code": code})
                 self._note("running code: " + ([ln.strip() for ln in code.splitlines() if ln.strip()] or [""])[0][:100])
+                held = self.team.before(code) if self.team is not None else ""
+                if held:   # it would write over a file another assistant is making right now
+                    self.on_step("output", {"persona": self.persona.name, "step": step, "output": held, "error": True})
+                    messages += self._replies(call_ids, held)
+                    self._free += 1
+                    continue
                 ex = repl.run(code, self._step_timeout())
+                if self.team is not None:
+                    note += self.team.after(code)
                 if ex.timed_out:
                     self._restore_after_timeout(repl, ex)
                 if ex.usage:
@@ -1095,6 +1116,11 @@ class Worker:
                 if ex.final is not None and self._steers_pending():
                     # the user sent a message while the code ran: nothing is handed over before they are heard
                     messages += self._replies(call_ids, (ex.output or "(no output)") + STEER_HELD)
+                    self._free += 1
+                    self._save(messages, step, False)
+                    continue
+                if ex.final is not None and self.team is not None and self.team.hold_final():
+                    messages += self._replies(call_ids, (ex.output or "(no output)") + note + "\n" + BOARD_HELD)
                     self._free += 1
                     self._save(messages, step, False)
                     continue

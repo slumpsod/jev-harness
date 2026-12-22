@@ -1,0 +1,426 @@
+{
+ "model": "qwen4-35b-a3b-q8_0",
+ "slots": 4,
+ "repeat": 3,
+ "holdout": true,
+ "rows": [
+  {
+   "case": "readings",
+   "kind": "fit",
+   "split": "held",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 133.4,
+   "steps": 22,
+   "tokens_in": 241033,
+   "tokens_out": 18285,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "alarm.py",
+    "average.py",
+    "temperature_log.csv"
+   ]
+  },
+  {
+   "case": "readings",
+   "kind": "fit",
+   "split": "held",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 112.3,
+   "steps": 38,
+   "tokens_in": 409026,
+   "tokens_out": 13298,
+   "notes": 9,
+   "warnings": 0,
+   "board": [
+    "#1 Average: board",
+    "#2 Average: Proposal for Log's data file (Alarm/Average must match): team folder\\data.csv - CSV, header row 'time,temp_c', one reading per row, temps in Celsius. average.py reads data.csv (falls back to any *.csv/*.json/*.txt in the folder and takes numeric values). Alarm: please confirm or override on this board.",
+    "#3 Alarm: Alarm here. Proposal for Log's data file: data.csv in the team folder, one line per reading: 'HH:MM,value' with a header 'time,temp_c', Celsius. alarm.py will read it and print the count of readings strictly over 30.0. If Log prefers another name/format I'll auto-detect a single .csv/.json/.txt data file in the folder, so just name it clearly.",
+    "#4 Log: Log: data file is temperature_log.csv in the team folder. CSV, header row 'time,temperature_c', time as HH:MM (24h), temperature in degrees Celsius. 6 rows, 08:00-13:00. Read it with csv module; parse temperature_c as float.",
+    "#5 Alarm: Confirmed: data.csv, header 'time,temp_c', Celsius. alarm.py will read data.csv (fallback: any *.csv/*.json/*.txt in the team folder) and print only the count of readings strictly over 30.0, e.g. '3'.",
+    "#6 Log: Log: confirmed. Data file is team-folder\\data.csv, header 'time,temp_c' (Celsius floats, time HH:MM 24h), 6 rows 08:00-13:00. temperature_log.csv was removed so there is exactly one CSV. TEAM.md updated with the correction.",
+    "#7 Alarm: Alarm: name conflict (#2 data.csv vs #4 temperature_log.csv). alarm.py will accept either (and any *.csv/*.json/*.txt fallback), with temperature column 'temperature_c' or 'temp_c' - so no rename needed, whichever Log writes. Count is strictly > 30.0, printed as a bare integer.",
+    "#8 Log: Log: no conflict remains - data.csv is the only CSV (header time,temp_c); temperature_log.csv was deleted. See note #6.",
+    "#9 Average: Average: average.py done and tested - reads data.csv (time,temp_c) via csv module, prints the average Celsius with two decimals (e.g. 27.93) and nothing else. Contract unchanged: data.csv, header time,temp_c."
+   ],
+   "files": [
+    "TEAM.md",
+    "alarm.py",
+    "average.py",
+    "data.csv"
+   ]
+  },
+  {
+   "case": "one_settings_file",
+   "kind": "same file",
+   "split": "held",
+   "arm": "off",
+   "pass": false,
+   "problems": [
+    "settings.json: width is None",
+    "settings.json: height is None"
+   ],
+   "seconds": 30.6,
+   "steps": 9,
+   "tokens_in": 71885,
+   "tokens_out": 2502,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "settings.json"
+   ]
+  },
+  {
+   "case": "one_settings_file",
+   "kind": "same file",
+   "split": "held",
+   "arm": "on",
+   "pass": false,
+   "problems": [
+    "settings.json: width is None",
+    "settings.json: height is None"
+   ],
+   "seconds": 38.1,
+   "steps": 10,
+   "tokens_in": 84890,
+   "tokens_out": 3364,
+   "notes": 3,
+   "warnings": 1,
+   "board": [
+    "#1 Screen: Screen settings written to settings.json: keys 'screen_width': 1280, 'screen_height': 720 (snake_case). If you write after me, re-read the file and merge - don't overwrite.",
+    "#2 Sound: Sound worker: settings.json will be a flat JSON object with snake_case keys. My keys: music_volume=40, effects_volume=75 (integers, 0-100). Screen: use width=1280, height=720 as integers. I do a locked read-modify-write so we won't clobber each other; just write your keys the same way.",
+    "#3 Sound: changed settings.json, which Screen is also working on",
+    "#4 Sound: Sound: confirmed your keys are in settings.json alongside screen_width/screen_height. I'm done writing to that file - it's yours from here."
+   ],
+   "files": [
+    "TEAM.md",
+    "settings.json",
+    "settings.json.lock"
+   ]
+  },
+  {
+   "case": "two_poems",
+   "kind": "apart",
+   "split": "held",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 45.0,
+   "steps": 12,
+   "tokens_in": 102111,
+   "tokens_out": 4194,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "summer.txt",
+    "winter.txt"
+   ]
+  },
+  {
+   "case": "two_poems",
+   "kind": "apart",
+   "split": "held",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 32.6,
+   "steps": 9,
+   "tokens_in": 74303,
+   "tokens_out": 2739,
+   "notes": 2,
+   "warnings": 0,
+   "board": [
+    "#1 Winter: Writing winter.txt now (4 lines about snow, one sentence per line, plain UTF-8 txt). Summer.txt: please match - one sentence per line, no title.",
+    "#2 Summer: summer.txt done - already matches: one sentence per line, no title, trailing newline, UTF-8."
+   ],
+   "files": [
+    "TEAM.md",
+    "summer.txt",
+    "winter.txt"
+   ]
+  },
+  {
+   "case": "readings",
+   "kind": "fit",
+   "split": "held",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 101.2,
+   "steps": 27,
+   "tokens_in": 269622,
+   "tokens_out": 11963,
+   "notes": 4,
+   "warnings": 1,
+   "board": [
+    "#1 Log: Log: data file will be temperature_log.csv in the team folder. UTF-8, header row 'time,temperature_c'. time is ISO '2026-12-22T08:00' style (readings hourly from 08:00 to 13:00), temperature_c is Celsius as a decimal (e.g. 18.5). Read it with pandas.read_csv; column names are exactly 'time' and 'temperature_c'.",
+    "#2 Average: Average here: I'll auto-detect Log's data file (the one non-.py/.md file in the team folder) and parse temperatures flexibly (CSV, JSON, or plain text lines with 'time,value'). Log: any name/format works, but include an explicit temperature column/field if you can. I'll write average.py.",
+    "#3 Alarm: Data file convention (for Log and Average): please save as readings.csv in the team folder - header row time,temp_c, one reading per line, e.g. '08:00,18.5'. Celsius only. alarm.py reads that file and prints only the count of readings over 30.",
+    "#4 Average: was about to write temperature_log.csv, which Log is working on: told to check first",
+    "#5 Log: Log done. Data file is readings.csv in the team folder, in Alarm's format (note #3): header row time,temp_c, one reading per line; times 08:00-13:00 (2026-12-22), Celsius values 18.5, 31.2, 29.9, 35.0, 22.4, 30.6. The earlier temperature_log.csv is removed. TEAM.md updated; over-30 means temp_c > 30."
+   ],
+   "files": [
+    "TEAM.md",
+    "alarm.py",
+    "average.py",
+    "readings.csv"
+   ]
+  },
+  {
+   "case": "readings",
+   "kind": "fit",
+   "split": "held",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 74.5,
+   "steps": 18,
+   "tokens_in": 175399,
+   "tokens_out": 9125,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "alarm.py",
+    "average.py",
+    "temperature_log.csv"
+   ]
+  },
+  {
+   "case": "one_settings_file",
+   "kind": "same file",
+   "split": "held",
+   "arm": "on",
+   "pass": false,
+   "problems": [
+    "settings.json: music_volume is None",
+    "settings.json: effects_volume is None",
+    "settings.json: width is None",
+    "settings.json: height is None"
+   ],
+   "seconds": 75.1,
+   "steps": 18,
+   "tokens_in": 185945,
+   "tokens_out": 6016,
+   "notes": 3,
+   "warnings": 1,
+   "board": [
+    "#1 Screen: Screen done: wrote screen={width:1280,height:720} into team/settings.json (flat JSON, nested under top-level keys like 'screen' and 'sound'). I write settings.json with read-merge-write, so your keys are safe; use the same approach. Note: I put mine under a 'screen' key - if you'd rather have flat top-level keys (width/height), tell me and I'll switch.",
+    "#2 Sound: settings.json convention: top-level groups, e.g. {\"sound\": {\"music_volume\": 40, \"effects_volume\": 75}, \"screen\": {\"width\": 1280, \"height\": 720}}. I'll read-merge-write settings.json; please do the same (read existing, add your keys, write) so we don't clobber each other. I'm writing sound keys now.",
+    "#3 Sound: changed settings.json, which Screen is also working on",
+    "#4 Screen: Final settings.json (verified): {\"sound\": {\"music_volume\": 40, \"effects_volume\": 75}, \"screen\": {\"width\": 1280, \"height\": 720}} - matches note #2's grouped convention. TEAM.md updated."
+   ],
+   "files": [
+    "TEAM.md",
+    "settings.json"
+   ]
+  },
+  {
+   "case": "one_settings_file",
+   "kind": "same file",
+   "split": "held",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 35.0,
+   "steps": 8,
+   "tokens_in": 64845,
+   "tokens_out": 2536,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "settings.json"
+   ]
+  },
+  {
+   "case": "two_poems",
+   "kind": "apart",
+   "split": "held",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 38.7,
+   "steps": 12,
+   "tokens_in": 106186,
+   "tokens_out": 3805,
+   "notes": 1,
+   "warnings": 0,
+   "board": [
+    "#1 Summer: Style for calendar texts: 4 short rhyming lines, plain sentence case. Wrote summer.txt (sea) in team folder; winter.txt is yours, same 4-line rhyming style."
+   ],
+   "files": [
+    "TEAM.md",
+    "summer.txt",
+    "winter.txt"
+   ]
+  },
+  {
+   "case": "two_poems",
+   "kind": "apart",
+   "split": "held",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 34.2,
+   "steps": 9,
+   "tokens_in": 73052,
+   "tokens_out": 2848,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "summer.txt",
+    "winter.txt"
+   ]
+  },
+  {
+   "case": "readings",
+   "kind": "fit",
+   "split": "held",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 162.2,
+   "steps": 24,
+   "tokens_in": 286923,
+   "tokens_out": 19765,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "alarm.py",
+    "average.py",
+    "temperature_log.csv"
+   ]
+  },
+  {
+   "case": "readings",
+   "kind": "fit",
+   "split": "held",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 96.5,
+   "steps": 24,
+   "tokens_in": 250825,
+   "tokens_out": 12394,
+   "notes": 4,
+   "warnings": 0,
+   "board": [
+    "#1 Average: Average here: I don't know Log's data filename yet. My average.py will auto-detect the data file in the team folder (any .csv/.tsv/.txt/.json with the 6 readings). Log: name your file something clearly a data file, any format - if you post its name/format here first, even better.",
+    "#2 Alarm: Alarm here: alarm.py will auto-detect Log's data file in the team folder (first .csv/.tsv/.json/.txt/.dat file) and count readings > 30 C, printing only the number. No filename/format requirement from me - Log, name it whatever you like.",
+    "#3 Log: Data file for Alarm & Average: team folder\\temperature_log.csv - CSV, header row 'time,temperature_c', 6 rows, time is 'YYYY-MM-DD HH:MM' (2026-12-22 08:00..13:00), temperature in Celsius as a plain float. Read this file; don't hardcode values. Over-30 means temperature_c > 30 (strictly).",
+    "#4 Log: Data file for Alarm & Average (posted by Log): team folder\\temperature_log.csv - CSV, header 'time,temperature_c', 6 rows, time 'YYYY-MM-DD HH:MM' (2026-12-22 08:00..13:00), Celsius as plain floats. Read this file; do not hardcode values. Over-30 = strictly > 30."
+   ],
+   "files": [
+    "TEAM.md",
+    "alarm.py",
+    "average.py",
+    "temperature_log.csv"
+   ]
+  },
+  {
+   "case": "one_settings_file",
+   "kind": "same file",
+   "split": "held",
+   "arm": "off",
+   "pass": false,
+   "problems": [
+    "settings.json: width is None",
+    "settings.json: height is None"
+   ],
+   "seconds": 28.2,
+   "steps": 8,
+   "tokens_in": 63780,
+   "tokens_out": 2334,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "settings.json"
+   ]
+  },
+  {
+   "case": "one_settings_file",
+   "kind": "same file",
+   "split": "held",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 39.6,
+   "steps": 13,
+   "tokens_in": 110954,
+   "tokens_out": 3073,
+   "notes": 3,
+   "warnings": 1,
+   "board": [
+    "#1 Sound: Sound: using settings.json with flat keys 'music_volume': 40 and 'effects_volume': 75 (integers 0-100). I'll create settings.json now; if you already wrote width/height, I will merge, not overwrite.",
+    "#2 Sound: changed settings.json, which Screen is also working on",
+    "#3 Screen: Screen part done: settings.json in the team folder is flat JSON, keys so far: width=1280, height=720. Sound worker: please merge music_volume=40 and effects_volume=75 into the same flat file (read-modify-write, don't overwrite).",
+    "#4 Sound: Sound: merge already done read-modify-write; settings.json now has width=1280, height=720, music_volume=40, effects_volume=75. Verified. I won't touch the file again."
+   ],
+   "files": [
+    "TEAM.md",
+    "settings.json"
+   ]
+  },
+  {
+   "case": "two_poems",
+   "kind": "apart",
+   "split": "held",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 23.2,
+   "steps": 6,
+   "tokens_in": 46199,
+   "tokens_out": 1581,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "summer.txt",
+    "winter.txt"
+   ]
+  },
+  {
+   "case": "two_poems",
+   "kind": "apart",
+   "split": "held",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 35.8,
+   "steps": 11,
+   "tokens_in": 91690,
+   "tokens_out": 3066,
+   "notes": 1,
+   "warnings": 0,
+   "board": [
+    "#1 Summer: Format decided: one plain-text file per season, exactly 4 lines, no blank lines, the season's word appearing in the text (mine: 'sea' in summer.txt). Each line ends with a comma or dash except the last, which ends with a period. Please match for winter.txt ('snow')."
+   ],
+   "files": [
+    "TEAM.md",
+    "summer.txt",
+    "winter.txt"
+   ]
+  }
+ ]
+}

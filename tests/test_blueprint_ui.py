@@ -357,3 +357,41 @@ def _lead(page, url, cfg):
     page.fill('#bprunform [name="request"]', "make the game")
     page.click("#bprunok")
     page.wait_for_selector(".toast:has-text('Studio\" finished')", timeout=30000)
+
+
+def test_the_team_board_shows_on_the_page_and_can_be_turned_off(cfg, browse):
+    from contextlib import contextmanager
+    serving = contextmanager(serve)
+    bps = Blueprints(cfg.workspace / "blueprint.db")
+    b = bps.save("Pair", [{"id": k, "kind": "agent", "title": t, "desc": "own part", "x": 60, "y": y}
+                          for k, t, y in (("a", "Alpha", 50), ("b", "Beta", 250))], [], options={"parallel": 2, "check": False})
+    with serving(cfg, [py("team_say('dates look like <b>2026-01-31</b>')"), py("import time\ntime.sleep(2)"), py("final('done')")] + [py("final('ok')")] * 4) as url:
+        def go(page):
+            _open(page, url)
+            page.click('#bp [data-bpact="edit"]')
+            page.wait_for_selector("#bpboardopt")
+            assert page.is_checked('[data-bpopt="board"]')
+            page.select_option('[data-bpopt="parallel"]', "1")     # (one at a time: nobody to share notes with)
+            assert not page.is_visible("#bpboardopt")
+            page.select_option('[data-bpopt="parallel"]', "2")
+            page.uncheck('[data-bpopt="board"]')
+            _save(page)
+            assert _saved(cfg, "Pair")["options"]["board"] is False
+            page.check('[data-bpopt="board"]')
+            _save(page)
+            req = urllib.request.Request(url + "api/blueprint/run", method="POST",
+                                         data=json.dumps({"id": b["id"], "request": "go"}).encode(),
+                                         headers={"Content-Type": "application/json", "X-Jevh-Token": "t"})
+            urllib.request.urlopen(req, timeout=10).read()
+            page.wait_for_selector("#bplow .bpboard:has-text('dates look like <b>2026-01-31</b>')", timeout=15000)   # (as text)
+            page.wait_for_function("BP.data.blueprints[0].running === false && BP.data.blueprints[0].last", timeout=30000)
+            page.click('[data-bplow="results"]')
+            page.wait_for_selector("#bplow .bprun .bpboard:has-text('dates look like')")
+            page.reload()                                             # (a page opened later still has it)
+            page.click('.rail [data-page="blueprint"]')
+            page.click('#bp [data-bpact="edit"]')
+            page.click('[data-bplow="activity"]')
+            page.wait_for_selector("#bplow .bpboard:has-text('dates look like')")
+            page.wait_for_selector("#bplow .bpact.k-board:has-text('Told the team')")
+            assert page.errors == []
+        browse(go)

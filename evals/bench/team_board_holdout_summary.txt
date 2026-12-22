@@ -1,0 +1,12 @@
+qwen4-35b-a3b-q8_0, 4 slots, 3 repeats, held-out cases
+  fit       board off: 3/3 right, 0 notes, 0 same-file warnings; per team 22 steps, 241k tokens read, 18.3k written, 133 s
+  fit       board on : 3/3 right, 17 notes, 1 same-file warnings; per team 27 steps, 270k tokens read, 12.4k written, 101 s
+  same file board off: 1/3 right, 0 notes, 0 same-file warnings; per team 8 steps, 65k tokens read, 2.5k written, 31 s
+  same file board on : 1/3 right, 9 notes, 3 same-file warnings; per team 13 steps, 111k tokens read, 3.4k written, 40 s
+  apart     board off: 3/3 right, 0 notes, 0 same-file warnings; per team 9 steps, 73k tokens read, 2.8k written, 34 s
+  apart     board on : 3/3 right, 4 notes, 0 same-file warnings; per team 11 steps, 92k tokens read, 3.1k written, 36 s
+failing:
+  one_settings_file off: settings.json: width is None; settings.json: height is None
+  one_settings_file on: settings.json: width is None; settings.json: height is None
+  one_settings_file on: settings.json: music_volume is None; settings.json: effects_volume is None; settings.json: width is None; settings.json: height is None
+  one_settings_file off: settings.json: width is None; settings.json: height is None

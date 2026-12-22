@@ -141,6 +141,17 @@ CASES = [
 ]
 
 
+def set_up(cfg, url: str) -> None:
+    """A throwaway workspace, and the server as it is, as the provider `bench`."""
+    cfg.workspace = Path(tempfile.mkdtemp(prefix="jevh-team-bench-")) / "ws"
+    # (a provider of its own with no engine: this bench can never start or swap a server; and no fallback to another model)
+    cfg.providers["bench"] = {"type": "openai", "base_url": url, "native_tools": True}
+    cfg.models = {}
+    cfg.mcp_servers = {}
+    cfg.jev = {**(cfg.jev or {}), "mode": "none"}
+    cfg.raw = {**cfg.raw, "jev": cfg.jev, "learning": False}
+
+
 def team_case(cfg, case: dict, width: int, root: str, timeout: float) -> dict:
     bps = blueprint.Blueprints(cfg.workspace / "blueprint.db")
     bp = bps.save(f"{case['name']} {width}", case["nodes"], case["edges"], options={"parallel": width, "check": False})
@@ -236,13 +247,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{url} is busy with something else: not starting")
         return 2
     print(f"{model} at {url}, {slots} slots", flush=True)
-    cfg.workspace = Path(tempfile.mkdtemp(prefix="jevh-parallel-bench-")) / "ws"
-    # (a provider of its own with no engine: this bench can never start or swap a server; and no fallback to another model)
-    cfg.providers["bench"] = {"type": "openai", "base_url": url, "native_tools": True}
-    cfg.models = {}
-    cfg.mcp_servers = {}
-    cfg.jev = {**(cfg.jev or {}), "mode": "none"}
-    cfg.raw = {**cfg.raw, "jev": cfg.jev, "learning": False}
+    set_up(cfg, url)
     global Harness
     real = Harness
     Harness = lambda c, on_event=None: real(c, on_event=on_event, model_override=f"bench:{model}")  # noqa: E731

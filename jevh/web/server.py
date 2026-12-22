@@ -194,7 +194,8 @@ class Hub:
 
         started = round(time.time(), 3)                    # (marks this run's lines: the page starts clean on a new run)
         steps: dict[str, dict] = {}
-        self.blueprint_steps[bp["id"]] = {"run": started, "steps": steps}   # (a page opened mid-run catches up from this)
+        board: list[dict] = []                             # (kept apart from the feed, which drops its oldest lines)
+        self.blueprint_steps[bp["id"]] = {"run": started, "steps": steps, "board": board}   # (a page opened mid-run catches up from this)
 
         def on_step(step):
             s = {k: step.get(k) for k in ("id", "title", "status")}
@@ -204,6 +205,8 @@ class Hub:
         def on_activity(item):
             item = {**item, "run": started}
             feed.append(item)
+            if item["kind"] in ("board", "clash"):
+                board.append(item)
             self.publish("blueprint_activity", {"bp": bp["id"], **item})
         return bpmod.run_blueprint(bp, request, self.blueprints.get, make, cancel,
                                    float(self.blueprint_cfg["timeout_minutes"]) * 60, on_step=on_step,
@@ -1404,6 +1407,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         blueprint_call(hub.blueprints.need, id)
         at = hub.blueprint_steps.get(id) or {}
         return {"items": list(hub.blueprint_activity.get(id, ())), "run": at.get("run"), "steps": dict(at.get("steps") or {}),
+                "board": list(at.get("board") or []),
                 "running": any(r["status"] == "running" for r in hub.blueprints.active(id))}
 
     @app.get("/api/blueprint/limits")
@@ -1414,7 +1418,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         prov = (hub.cfg.providers or {}).get(block.get("provider") or "") or {}
         props = ctxwin.server_props(prov["base_url"], quick=True) if prov.get("base_url") and ctxwin.DETECT["on"] else None
         eff = bpmod.options({}, hub.blueprint_cfg)
-        return {"max_parallel": bpmod.MAX_PARALLEL, "parallel": eff["parallel"], "on_fail": eff["on_fail"],
+        return {"max_parallel": bpmod.MAX_PARALLEL, "parallel": eff["parallel"], "board": eff["board"], "on_fail": eff["on_fail"],
                 "lead_rounds": eff["lead_rounds"], "check": eff["check"], "slots": (props or {}).get("slots")}
 
     @app.get("/api/blueprint/runs")

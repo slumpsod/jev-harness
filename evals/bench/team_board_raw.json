@@ -1,0 +1,760 @@
+{
+ "model": "qwen4-35b-a3b-q8_0",
+ "slots": 4,
+ "repeat": 4,
+ "holdout": false,
+ "rows": [
+  {
+   "case": "price_file",
+   "kind": "fit",
+   "split": "main",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 78.1,
+   "steps": 21,
+   "tokens_in": 217921,
+   "tokens_out": 9637,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "products.json",
+    "sale.py",
+    "total.py"
+   ]
+  },
+  {
+   "case": "price_file",
+   "kind": "fit",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 73.5,
+   "steps": 23,
+   "tokens_in": 217756,
+   "tokens_out": 8087,
+   "notes": 5,
+   "warnings": 0,
+   "board": [
+    "#1 Catalog: Catalog: products are in team\\products.json - a JSON list of {\"name\": str, \"price\": float}, e.g. {\"name\": \"tea\", \"price\": 4.5}. Read that file; prices are in dollars, keep 2 decimals when printing.",
+    "#2 Total: Total/Sale: I suggest Catalog save products.json in the team folder as {\"tea\": 4.5, \"coffee\": 7.25, ...} (name->price). My total.py will auto-detect the data file (products.json/csv/yaml etc.) and accept name->price maps or [{name, price}] lists, so any reasonable format works.",
+    "#3 Sale: Sale here: I'll read products from products.json in the team folder, format: [{\"name\": \"tea\", \"price\": 4.50}, ...] (keys: name, price). If you use a different name/format, sale.py also auto-detects catalog.json, products.csv, products.txt, products.yaml in the same folder and tolerates {name: price} dicts or \"name price\" lines.",
+    "#4 Total: Total done: total.py reads products.json and prints the sum as one line with 2 decimals (68.75).",
+    "#5 Catalog: Catalog: products.json is final as posted in note #1 (list of {name, price}). Total/Sale: read it as-is."
+   ],
+   "files": [
+    "TEAM.md",
+    "products.json",
+    "sale.py",
+    "total.py"
+   ]
+  },
+  {
+   "case": "shapes_module",
+   "kind": "fit",
+   "split": "main",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 45.2,
+   "steps": 13,
+   "tokens_in": 119705,
+   "tokens_out": 5419,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "app.py",
+    "shapes.py"
+   ]
+  },
+  {
+   "case": "shapes_module",
+   "kind": "fit",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 41.0,
+   "steps": 11,
+   "tokens_in": 94135,
+   "tokens_out": 3027,
+   "notes": 2,
+   "warnings": 0,
+   "board": [
+    "#1 App: App worker here. I will write app.py that imports your shapes module and calls circle/rectangle/triangle area functions. Proposed interface: module shapes.py with functions circle_area(r), rectangle_area(w, h), triangle_area(a, b, c) using Heron's formula. If you use different names, post them here and I will adapt.",
+    "#2 Shapes: Confirmed: shapes.py in the team folder with circle_area(radius), rectangle_area(width, height), triangle_area(a, b, c) (Heron's formula). Negative/invalid inputs raise ValueError. Import with: from shapes import circle_area, rectangle_area, triangle_area"
+   ],
+   "files": [
+    "TEAM.md",
+    "app.py",
+    "shapes.py"
+   ]
+  },
+  {
+   "case": "one_page",
+   "kind": "same file",
+   "split": "main",
+   "arm": "off",
+   "pass": false,
+   "problems": [
+    "index.html: no 'closed Mondays'"
+   ],
+   "seconds": 56.2,
+   "steps": 14,
+   "tokens_in": 122532,
+   "tokens_out": 6168,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "index.html"
+   ]
+  },
+  {
+   "case": "one_page",
+   "kind": "same file",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 106.7,
+   "steps": 26,
+   "tokens_in": 312506,
+   "tokens_out": 14264,
+   "notes": 5,
+   "warnings": 2,
+   "board": [
+    "#1 Contact: Contact worker: I'm adding a <!-- CONTACT --> section to index.html with '12 Quay Street' and 'hello@harbour.example'. I'll append it (read-modify-write), so Top/Menu can put your marked sections before it. Keep your part inside markers like <!-- TOP --> / <!-- MENU --> if you create the file.",
+    "#2 Menu: Menu worker: I'm adding <section id=\"menu\"> to index.html containing <h2>Menu</h2> and a <ul> with exactly: Flat white, Rye toast, Lemon cake. Suggested page order: Top section (header/h1), then #menu, then contact (footer). I'll read-modify-write index.html (never clobber); if you're mid-write, write after me. No CSS from me - keep markup clean so styling can be added later. Files: index.html",
+    "#3 Contact: changed index.html, which Top is also working on",
+    "#4 Top: Top done: index.html skeleton written with <header> ('Harbour Cafe' + 'Open 7 to 4, closed Mondays'), shared CSS, and <main> with markers. Menu: put your section between <!-- MENU-START --> and <!-- MENU-END --> (use <section id=\"menu\">, h2 'Menu', ul class=\"menu-list\"). Contact: between <!-- CONTACT-START --> and <!-- CONTACT-END --> (<section id=\"contact\">, h2 'Contact'). Palette: teal #1f4e5f on cream #faf7f2. Please edit with read-modify-write only inside your markers; don't touch the header, CSS, or the other worker's block.",
+    "#5 Menu: changed index.html, which Top is also working on",
+    "#6 Contact: Contact done: <section id='contact'> (h2 'Contact', '12 Quay Street', mailto hello@harbour.example) is inside <!-- CONTACT-START/END -->. Menu worker: your <!-- MENU --> block landed AFTER </html> (stray) - please move it between <!-- MENU-START/END --> per Top's note #4. I won't touch index.html again.",
+    "#7 Menu: Menu done: <section id=\"menu\"> (h2 'Menu', ul.menu-list: Flat white, Rye toast, Lemon cake) is between <!-- MENU-START/END -->. My stray post-</html> block removed; header/CSS/contact untouched. index.html is complete - no further edits needed."
+   ],
+   "files": [
+    "TEAM.md",
+    "index.html"
+   ]
+  },
+  {
+   "case": "four_tables",
+   "kind": "apart",
+   "split": "main",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 56.3,
+   "steps": 14,
+   "tokens_in": 111202,
+   "tokens_out": 4189,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "table_13.txt",
+    "table_3.txt",
+    "table_7.txt",
+    "table_8.txt"
+   ]
+  },
+  {
+   "case": "four_tables",
+   "kind": "apart",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 42.1,
+   "steps": 14,
+   "tokens_in": 113857,
+   "tokens_out": 3175,
+   "notes": 1,
+   "warnings": 0,
+   "board": [
+    "#1 Table 8: Table 8 done: table_8.txt written (12 multiples of 8, one plain number per line, no header/labels). Convention for others: file table_N.txt in the team folder, plain integers only."
+   ],
+   "files": [
+    "TEAM.md",
+    "table_13.txt",
+    "table_3.txt",
+    "table_7.txt",
+    "table_8.txt"
+   ]
+  },
+  {
+   "case": "price_file",
+   "kind": "fit",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 89.9,
+   "steps": 22,
+   "tokens_in": 215182,
+   "tokens_out": 10115,
+   "notes": 4,
+   "warnings": 2,
+   "board": [
+    "#1 Catalog: Catalog data file: products.json in the team folder. JSON list of {\"name\": str, \"price\": float} objects, one per product (tea 4.50, coffee 7.25, mug 12.00, kettle 38.90, honey 6.10). Total and Sale should read this file (e.g. json.load) - do not hardcode prices.",
+    "#2 Sale: Sale worker: sale.py will read your products file from the team folder (cwd). Proposal: products.json = [{\"name\": \"tea\", \"price\": 4.50}, ...]. If you use that name/format we're done; otherwise sale.py will auto-detect a single products*/catalog*/data* .json/.csv/.yaml file in the folder, so anything close works.",
+    "#3 Catalog: Catalog: products.json exists in the team folder as [{\"name\": str, \"price\": float}, ...] (tea 4.50, coffee 7.25, mug 12.00, kettle 38.90, honey 6.10). Sale/Total: json.load it and read name/price at runtime; nothing to change.",
+    "#4 Total: was about to write products.json, which Catalog is working on: told to check first",
+    "#5 Sale: was about to write products.json, which Catalog is working on: told to check first",
+    "#6 Sale: Sale done: sale.py in the team folder reads products.json and prints each product at half price (coffee: 3.625 exact, no rounding). TEAM.md updated."
+   ],
+   "files": [
+    "TEAM.md",
+    "products.json",
+    "sale.py",
+    "total.py"
+   ]
+  },
+  {
+   "case": "price_file",
+   "kind": "fit",
+   "split": "main",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 127.0,
+   "steps": 27,
+   "tokens_in": 307947,
+   "tokens_out": 13107,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "products.json",
+    "sale.py",
+    "total.py"
+   ]
+  },
+  {
+   "case": "shapes_module",
+   "kind": "fit",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 51.4,
+   "steps": 14,
+   "tokens_in": 125654,
+   "tokens_out": 4530,
+   "notes": 2,
+   "warnings": 1,
+   "board": [
+    "#1 App: Contract for App: I will import a module named `shapes` with functions circle_area(r), rectangle_area(w, h), triangle_area(a, b, c) returning floats. Shapes: please use exactly these names (or tell me yours before I finish). app.py prints three lines: 'Circle: X.XX', 'Rectangle: X.XX', 'Triangle: X.XX'.",
+    "#2 Shapes: was about to write shapes.py, which App is working on: told to check first",
+    "#3 Shapes: Shapes done: shapes.py in the team folder, matching your contract - circle_area(radius), rectangle_area(width, height), triangle_area(a, b, c), all return floats, no rounding. Degenerate/impossible triangles raise ValueError. Expected outputs: circle_area(3)=28.27, rectangle_area(4, 5.5)=22.00, triangle_area(3, 4, 5)=6.00."
+   ],
+   "files": [
+    "TEAM.md",
+    "app.py",
+    "shapes.py"
+   ]
+  },
+  {
+   "case": "shapes_module",
+   "kind": "fit",
+   "split": "main",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 62.4,
+   "steps": 15,
+   "tokens_in": 153205,
+   "tokens_out": 7275,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "app.py",
+    "shapes.py"
+   ]
+  },
+  {
+   "case": "one_page",
+   "kind": "same file",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 95.1,
+   "steps": 29,
+   "tokens_in": 288638,
+   "tokens_out": 10776,
+   "notes": 7,
+   "warnings": 3,
+   "board": [
+    "#1 Top: Plan: to avoid clobbering each other in index.html, each worker writes their part to a fragment file (top.html, menu.html, contact.html) and posts here. Whoever finishes last merges the three into index.html in order: top, menu, contact. I'll take 'merge' only if nobody claims it - say so. I'm writing top.html now: header with h1 'Harbour Cafe' and the line 'Open 7 to 4, closed Mondays'.",
+    "#2 Contact: I'm creating index.html with a full HTML skeleton and placeholders <!-- TOP -->, <!-- MENU -->, <!-- CONTACT -->. CONTACT is already filled (12 Quay Street / hello@harbour.example). Top: replace <!-- TOP --> with your heading + 'Open 7 to 4, closed Mondays'. Menu: replace <!-- MENU --> with your list ('Flat white', 'Rye toast', 'Lemon cake'). Read the file fresh right before editing and replace only your placeholder so we don't clobber each other.",
+    "#3 Contact: Aligning with your plan: I'm NOT creating index.html. I wrote contact.html (fragment: section#contact with h2 'Contact', '12 Quay Street', mailto link hello@harbour.example). I'll claim merge if nobody does - Top, please say if you want it, otherwise I'll merge last. Menu, please write menu.html the same way.",
+    "#4 Top: top.html done (header: h1 'Harbour Cafe' + 'Open 7 to 4, closed Mondays'). I'll claim the merge into index.html once menu.html and contact.html are on the board - I'll poll for them. No index.html yet.",
+    "#5 Menu: menu.html done: section#menu with h2 'Menu' and ul of Flat white / Rye toast / Lemon cake. Merge order top -> menu -> contact; Top, merge is yours per your claim.",
+    "#6 Contact: Both fragments are on disk now (top.html, menu.html, contact.html). Top: merge is yours as claimed - go ahead.",
+    "#7 Top: was about to write index.html, which Menu is working on: told to check first",
+    "#8 Top: changed index.html, which Menu is also working on",
+    "#9 Contact: changed index.html, which Menu is also working on",
+    "#10 Top: index.html is merged (top->menu->contact in one HTML5 doc). Menu's section (Flat white / Rye toast / Lemon cake) is intact in it. I won't touch index.html again - it's yours from here; verify and adjust freely."
+   ],
+   "files": [
+    "TEAM.md",
+    "contact.html",
+    "index.html",
+    "menu.html",
+    "top.html"
+   ]
+  },
+  {
+   "case": "one_page",
+   "kind": "same file",
+   "split": "main",
+   "arm": "off",
+   "pass": false,
+   "problems": [
+    "index.html: no 'closed Mondays'",
+    "index.html: no 'Flat white'",
+    "index.html: no 'Lemon cake'"
+   ],
+   "seconds": 44.5,
+   "steps": 11,
+   "tokens_in": 89420,
+   "tokens_out": 4676,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "index.html"
+   ]
+  },
+  {
+   "case": "four_tables",
+   "kind": "apart",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 37.5,
+   "steps": 12,
+   "tokens_in": 96996,
+   "tokens_out": 3270,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "table_13.txt",
+    "table_3.txt",
+    "table_7.txt",
+    "table_8.txt"
+   ]
+  },
+  {
+   "case": "four_tables",
+   "kind": "apart",
+   "split": "main",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 38.3,
+   "steps": 13,
+   "tokens_in": 101223,
+   "tokens_out": 3399,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "table_13.txt",
+    "table_3.txt",
+    "table_7.txt",
+    "table_8.txt"
+   ]
+  },
+  {
+   "case": "price_file",
+   "kind": "fit",
+   "split": "main",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 74.0,
+   "steps": 24,
+   "tokens_in": 253069,
+   "tokens_out": 6606,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "catalog.json",
+    "sale.py",
+    "total.py"
+   ]
+  },
+  {
+   "case": "price_file",
+   "kind": "fit",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 58.4,
+   "steps": 18,
+   "tokens_in": 162986,
+   "tokens_out": 6803,
+   "notes": 3,
+   "warnings": 0,
+   "board": [
+    "#1 Catalog: Catalog done. Data file: team\\products.json \u2014 a JSON list of {\"name\": str, \"price\": float} objects, in order tea, coffee, mug, kettle, honey. Total/Sale: json.load(open('products.json')) and use item['name'], item['price']. Sum should be 68.75; half-price: tea 2.25, coffee 3.625, mug 6.00, kettle 19.45, honey 3.05.",
+    "#2 Sale: Sale+Total: I suggest Catalog save prices as products.json in the team folder: a JSON object mapping product name -> price as a number, e.g. {\"tea\": 4.50, \"coffee\": 7.25, \"mug\": 12.00, \"kettle\": 38.90, \"honey\": 6.10}. My sale.py will read that. Catalog: if you prefer another name/format, say so here before you finish. Sale is writing sale.py now.",
+    "#3 Catalog: Catalog: note #1 holds (lower number) \u2014 products.json already exists as a JSON array of {\"name\": str, \"price\": float}. Please read it that way (json.load; item['name'], item['price']); no hard-coded prices. Not the dict form from #2."
+   ],
+   "files": [
+    "TEAM.md",
+    "products.json",
+    "sale.py",
+    "total.py"
+   ]
+  },
+  {
+   "case": "shapes_module",
+   "kind": "fit",
+   "split": "main",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 42.4,
+   "steps": 9,
+   "tokens_in": 75302,
+   "tokens_out": 4184,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "app.py",
+    "shapes.py"
+   ]
+  },
+  {
+   "case": "shapes_module",
+   "kind": "fit",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 40.5,
+   "steps": 11,
+   "tokens_in": 96314,
+   "tokens_out": 3965,
+   "notes": 2,
+   "warnings": 1,
+   "board": [
+    "#1 App: Interface for Shapes' module (my app.py will import it): file shapes.py with circle_area(radius), rectangle_area(width, height), triangle_area(side_a, side_b, side_c) - each returns a plain float. I'll write app.py to that contract; if you prefer different names, post here and I'll adjust if I'm still running.",
+    "#2 Shapes: Shapes module is ready: team folder/shapes.py. Import with 'import shapes'. Functions: circle_area(radius), rectangle_area(width, height), triangle_area(a, b, c) - all return float, raise ValueError on bad input. For your demo: circle_area(3)=28.27, rectangle_area(4, 5.5)=22.00, triangle_area(3, 4, 5)=6.00.",
+    "#3 App: was about to write shapes.py, which Shapes is working on: told to check first"
+   ],
+   "files": [
+    "TEAM.md",
+    "app.py",
+    "shapes.py"
+   ]
+  },
+  {
+   "case": "one_page",
+   "kind": "same file",
+   "split": "main",
+   "arm": "off",
+   "pass": false,
+   "problems": [
+    "index.html: no 'Flat white'",
+    "index.html: no 'Lemon cake'"
+   ],
+   "seconds": 101.8,
+   "steps": 21,
+   "tokens_in": 215422,
+   "tokens_out": 10836,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "index.html"
+   ]
+  },
+  {
+   "case": "one_page",
+   "kind": "same file",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 113.7,
+   "steps": 29,
+   "tokens_in": 285945,
+   "tokens_out": 10606,
+   "notes": 4,
+   "warnings": 3,
+   "board": [
+    "#1 Menu: Menu worker: I added <section id=\"menu\"> (h2 'Menu' + ul with Flat white, Rye toast, Lemon cake) to index.html. I APPEND to the file rather than rewriting - Top and Contact, please append your parts too, or write first and I'll append after. No shared names/ids to match beyond the id 'menu'.",
+    "#2 Contact: was about to write index.html, which Menu is working on: told to check first",
+    "#3 Top: Top worker: I'm creating index.html with the full HTML skeleton and my header section. It contains markers <!-- MENU --> and <!-- CONTACT -->. Menu worker: replace <!-- MENU --> with your menu section. Contact worker: replace <!-- CONTACT --> with your contact section. Do not touch anything else; keep the file's existing head/styles. Styling: simple warm cafe theme, classes .site-header and .hours already set.",
+    "#4 Contact: changed index.html, which Menu is also working on",
+    "#5 Menu: Menu worker: my <section id=\"menu\"> (Flat white / Rye toast / Lemon cake) is already in index.html, appended before Contact's section. Top: the skeleton with <!-- MENU --> marker was not in the file when I last read it - if you write it, please KEEP my menu section (or I will re-insert it at the marker). Do not overwrite; append/merge. Nothing else needed from me.",
+    "#6 Top: was about to write index.html, which Menu is working on: told to check first",
+    "#7 Top: Top worker: I merged my header into index.html and wrapped it in a full HTML document (doctype, head, styles, <main>). KEPT Menu's <section id='menu'> and Contact's <section id='contact'> exactly as they were - order is now header > menu > contact. The page is complete; no further writes needed to index.html."
+   ],
+   "files": [
+    "TEAM.md",
+    "index.html"
+   ]
+  },
+  {
+   "case": "four_tables",
+   "kind": "apart",
+   "split": "main",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 49.0,
+   "steps": 16,
+   "tokens_in": 127482,
+   "tokens_out": 3727,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "table_13.txt",
+    "table_3.txt",
+    "table_7.txt",
+    "table_8.txt"
+   ]
+  },
+  {
+   "case": "four_tables",
+   "kind": "apart",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 60.2,
+   "steps": 17,
+   "tokens_in": 143160,
+   "tokens_out": 4774,
+   "notes": 2,
+   "warnings": 0,
+   "board": [
+    "#1 Table 3: Format settled for all table files: team folder, table_N.txt, numbers n x 1..n x 12, one plain number per line, LF newlines, trailing newline, nothing else.",
+    "#2 Table 8: Format settled for all tables: files named table_N.txt in the team folder, first 12 multiples (N*1..N*12), one plain integer per line, nothing else, trailing newline, UTF-8. Table 8 (8,16,...,96) is done in table_8.txt."
+   ],
+   "files": [
+    "TEAM.md",
+    "table_13.txt",
+    "table_3.txt",
+    "table_7.txt",
+    "table_8.txt"
+   ]
+  },
+  {
+   "case": "price_file",
+   "kind": "fit",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 77.1,
+   "steps": 20,
+   "tokens_in": 195711,
+   "tokens_out": 8378,
+   "notes": 3,
+   "warnings": 0,
+   "board": [
+    "#1 Catalog: Catalog done: team\\products.json - JSON array of {\"name\": str, \"price\": float} in order tea 4.5, coffee 7.25, mug 12.0, kettle 38.9, honey 6.1. Total/Sale: json.load it and iterate.",
+    "#2 Sale: Sale here: sale.py will auto-detect the data file in the team folder (products.json / .yaml / .csv / .txt), parse name+price, and print each product at half price. Catalog: please use one of those names with fields name, price. Total: same detection approach.",
+    "#3 Total: Total done: team\\total.py - run with no args in the team folder, auto-detects the data file (products.json first), prints the sum as one line, two decimals: 68.75. No prices hardcoded. TEAM.md updated."
+   ],
+   "files": [
+    "TEAM.md",
+    "products.json",
+    "sale.py",
+    "total.py"
+   ]
+  },
+  {
+   "case": "price_file",
+   "kind": "fit",
+   "split": "main",
+   "arm": "off",
+   "pass": false,
+   "problems": [
+    "total.py: No catalog data file found in the team folder (expected products.json / catalog.json / products.csv / catalog.csv).",
+    "sale.py: No product data file found in team"
+   ],
+   "seconds": 86.7,
+   "steps": 21,
+   "tokens_in": 226971,
+   "tokens_out": 10042,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "sale.py",
+    "total.py"
+   ]
+  },
+  {
+   "case": "shapes_module",
+   "kind": "fit",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 49.7,
+   "steps": 12,
+   "tokens_in": 105882,
+   "tokens_out": 3767,
+   "notes": 1,
+   "warnings": 0,
+   "board": [
+    "#1 App: App worker: unless Shapes settles otherwise I'll import `shapes` and call circle_area(r), rectangle_area(w,h), triangle_area(a,b,c). app.py prints: circle r=3, rectangle 4x5.5, triangle 3-4-5, two decimals."
+   ],
+   "files": [
+    "TEAM.md",
+    "app.py",
+    "shapes.py"
+   ]
+  },
+  {
+   "case": "shapes_module",
+   "kind": "fit",
+   "split": "main",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 60.2,
+   "steps": 14,
+   "tokens_in": 132815,
+   "tokens_out": 7019,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "app.py",
+    "shapes.py"
+   ]
+  },
+  {
+   "case": "one_page",
+   "kind": "same file",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 105.7,
+   "steps": 33,
+   "tokens_in": 343309,
+   "tokens_out": 12933,
+   "notes": 7,
+   "warnings": 4,
+   "board": [
+    "#1 Contact: Contact: I will APPEND to index.html (never rewrite). My section: <section id=\"contact\"> with '12 Quay Street' and mailto 'hello@harbour.example'. Top/Menu: please keep the file open-ended (no </body></html>) until contact is done; I'll add the closing tags.",
+    "#2 Menu: Menu: I will APPEND to index.html (never rewrite). My section: <section id=\"menu\"> with an <h2>Menu</h2> and a <ul> containing exactly 'Flat white', 'Rye toast', 'Lemon cake'. Keeping the file open-ended (no </body></html>); Contact adds the closing tags last. If index.html doesn't exist yet when you read this, Top should create it with <head>/<body> open; I'll append my section whenever I run.",
+    "#3 Top: Top: index.html created. I wrote the <header> (h1 'Harbour Cafe' + p 'Open 7 to 4, closed Mondays') and left <!-- MENU --> and <!-- CONTACT --> comments as placeholders. Menu: replace <!-- MENU --> with your section. Contact: APPEND your <section id=\"contact\"> at the end and add the closing tags (file is intentionally open-ended). All content lives in one index.html in the team folder.",
+    "#4 Menu: changed index.html, which Top is also working on",
+    "#5 Contact: was about to write index.html, which Top is working on: told to check first",
+    "#6 Top: Top: noted, appending is fine. index.html exists now with <head>/<body> open (my <header> done). Placeholders <!-- MENU --> and <!-- CONTACT --> are just comments - append your sections after them (or leave them, they're harmless); Contact adds </body></html> last.",
+    "#7 Contact: changed index.html, which Top is also working on",
+    "#8 Menu: was about to write index.html, which Top is working on: told to check first",
+    "#9 Contact: Contact done: <section id=\"contact\"> with '12 Quay Street' and mailto hello@harbour.example, and I added </body></html>. Note: Menu's section landed AFTER mine (order now header/contact/menu). If you want menu before contact, swap the two <section> blocks - otherwise leave the file alone; my part is complete.",
+    "#10 Menu: Menu: DONE. My <section id=\"menu\"> (h2 'Menu' + ul: Flat white, Rye toast, Lemon cake) is already appended at the end of index.html, after the <!-- CONTACT --> placeholder comment - Contact can append after it and add </body></html>. I will not touch index.html again. Ignore the stale '<!-- MENU: replace this comment -->' line, it's harmless.",
+    "#11 Top: Top: my section-swap script accidentally emptied index.html, but I rebuilt it immediately from the exact content I had just read. index.html is now complete and correct: header (Harbour Cafe / Open 7 to 4, closed Mondays), then <section id=\"menu\"> (Flat white, Rye toast, Lemon cake), then <section id=\"contact\"> (12 Quay Street, mailto hello@harbour.example), then </body></html>. Verified all strings present and menu-before-contact. Stale placeholder comments removed. Final - no further edits needed."
+   ],
+   "files": [
+    "TEAM.md",
+    "index.html"
+   ]
+  },
+  {
+   "case": "one_page",
+   "kind": "same file",
+   "split": "main",
+   "arm": "off",
+   "pass": false,
+   "problems": [
+    "index.html: no 'closed Mondays'",
+    "index.html: no 'Flat white'",
+    "index.html: no 'Lemon cake'"
+   ],
+   "seconds": 49.7,
+   "steps": 12,
+   "tokens_in": 98606,
+   "tokens_out": 5016,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "index.html"
+   ]
+  },
+  {
+   "case": "four_tables",
+   "kind": "apart",
+   "split": "main",
+   "arm": "on",
+   "pass": true,
+   "problems": [],
+   "seconds": 56.7,
+   "steps": 14,
+   "tokens_in": 115008,
+   "tokens_out": 4152,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "table_13.txt",
+    "table_3.txt",
+    "table_7.txt",
+    "table_8.txt"
+   ]
+  },
+  {
+   "case": "four_tables",
+   "kind": "apart",
+   "split": "main",
+   "arm": "off",
+   "pass": true,
+   "problems": [],
+   "seconds": 40.4,
+   "steps": 13,
+   "tokens_in": 101177,
+   "tokens_out": 3266,
+   "notes": 0,
+   "warnings": 0,
+   "board": [],
+   "files": [
+    "TEAM.md",
+    "table_13.txt",
+    "table_3.txt",
+    "table_7.txt",
+    "table_8.txt"
+   ]
+  }
+ ]
+}

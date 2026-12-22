@@ -381,6 +381,7 @@ class Harness:
         self.deadline: float | None = None            # when the next turn's time is up (time.time()); the worker sees it
         self.isolated = False                          # True: every turn starts fresh, no earlier turn carried (a Blueprint
                                                        # team: each worker continued the last one's whole conversation)
+        self.team: Any = None                          # its worker's seat at a Blueprint team's board (jevh/team_board.py)
         self._enhanced: str | None = None         # this turn's enhanced request (jevh/enhance.py), None: the user's words
 
     def _tool_env(self) -> dict[str, str]:
@@ -1490,6 +1491,9 @@ class Harness:
             "say": lambda text, files=None: self._say(task, persona, text, files),
             "report_failure": lambda what, detail="": self.failure_watch.report(task, what, detail),
         }
+        seat = self.team if task.parent is None else None
+        handlers["team_say"] = lambda text, files=None: seat.post(text, files) if seat is not None else \
+            "(nobody else is at work with you: nothing was posted)"
         workdir = Path(resume["workdir"]) if resume and resume.get("workdir") else \
             self.session_dir / f"u{turn_no}t{task.id}-{persona.name}"   # task ids restart every turn
         if "devices" in persona.tools:
@@ -1506,6 +1510,7 @@ class Harness:
                         self.cfg.lim("compact_tokens"), self.cfg.lim("keep_steps"), task.checkpoint)
         worker.keep_reasoning = self.cfg.lim("keep_reasoning")
         worker.deadline = self.deadline                 # (a Blueprint worker's share of the team's time; None: no clock)
+        worker.team = seat
         worker.narrate = bool(self.cfg.lim("narrate"))
         worker.budget = self._budget_fn(worker)
         cs = self.context_settings   # (jevh/context.py) how the prompt is sized and what compaction keeps

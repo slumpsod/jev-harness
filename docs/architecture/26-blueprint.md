@@ -86,6 +86,22 @@ starts its answer with `BLOCKED:` and what it assumed; its step is marked `block
 check see it. Workers that make hidden decisions apart, each reasonable, that do not fit together are one of the commonest
 ways a team fails (Cognition, "Don't build multi-agents"; the MAST taxonomy's inter-agent misalignment, ~32% of failures).
 
+**The team board** (`jevh/team_board.py`; `board` option, on by default, only with `parallel` over 1). `TEAM.md` helps whoever
+starts after it was written; those at work at the same moment used to settle the same names and formats apart. So each run
+has a `Board` and each worker a `Seat` at it (`h.team`, `worker.team`; the lead worker of the turn only, not its hand-offs):
+
+- Its task ends with who else is at work and their parts, how the board works, and the notes already on it (`Seat.brief`).
+- `team_say("...", files=[...])` in the REPL puts up a numbered note (600 characters, 12 notes a worker) and claims files.
+- The others get unread notes at the end of their conversation before their next model call (`Worker._hear_team`). It is not
+  the user's message path: nothing is cut off, the request does not change, and the note says who wrote it. If two notes
+  disagree, the lower number holds. A `final()` over unread notes is held once.
+- **Same file.** Before a worker's code runs, the files it plainly writes over are read from it (`writes`, Python's `ast`). If
+  one belongs to somebody still at work, the code is not run, once: sent again, it runs. A write the code does not show
+  is seen after it (the folder before and after the step), and both are told.
+
+Later waves and a lead's next round start with the board's notes too; a block's workers speak from the block's seat. The page
+shows the notes above **Activity** and in **Results** (`runs.board`). No model call is made for any of it.
+
 **Done means.** With `blueprint.accept` on (off by default; a blueprint's own `accept` option overrides it), each worker's prompt says up front what the check will look at (every requirement in the request, its part, that the files exist) and asks it to check its own part against what it made before it finishes (`ACCEPTANCE`). Measured 2026-12-18 (arms `check` vs `accept`, 4 cases x 2): both 8/8, the check asked for no redo in either, and `accept` took a median 38 s against 27 s (+2 model calls), so it is off until a case shows a gain (the bench cases already pass without it).
 
 **The check.** With `blueprint.check` on (the default), when every worker is done a checker turn reads the request, each
@@ -111,7 +127,8 @@ Each blueprint keeps its own options (`blueprints.options`, JSON; the editor's *
 |---|---|---|
 | `mode` | `pipeline` (default), `lead` | the drawn order, or a lead (below) |
 | `on_fail` | `skip` (default), `stop` | a failed worker skips only what depends on it, or ends the team |
-| `parallel` | 1 (default) to 8 (`MAX_PARALLEL`); the page offers 1, 2, 4 and 8 | ready nodes side by side, in waves; each lane after the first is a harness and session of its own (`sessions` in the result) working in the first session's `team/` folder. Blocks run one node at a time. See *More at once than the model has slots* |
+| `parallel` | 1 (default) to 8 (`MAX_PARALLEL`); the page offers 1, 2, 4 and 8 | ready nodes side by side, in waves; each lane after the first is a harness and session of its own (`sessions` in the result) working in the first session's `team/` folder. A leader's team takes lanes nobody is on, so all together are never more than `parallel`. Blocks run one node at a time. See *More at once than the model has slots* |
+| `board` | true (default), false | those side by side share a live board of notes, and are stopped once from writing over each other's files (*The team board*) |
 | `check` | true (default), false | the check after the drawn order (not in lead mode, where the lead judges) |
 | `lead_persona`, `lead_rounds` | an assistant; 1-6 (3) | who leads; how many rounds of work it may give out |
 
@@ -227,9 +244,28 @@ share the same graphics cards. These are two runs each (one held out) of small j
 builds were not measured. That is why the default stays 1. A `parallel` 8 team with failed files or "nothing streamed" would mean the
 waiting is wrong.
 
+**The team board, measured** (2026-12-21, `evals/bench/team_board.py`, Qwen4 35B A3B Q8 on Strata with 4 slots; small teams of 2 to 4
+at once; scored by running or reading what they made).
+
+| Cases | Board off | Board on |
+|---|---|---|
+| A part must use what another settles (8 runs each) | 7/8, median 68 s | 8/8, 55 s |
+| Three write one page (4 each) | 0/4, 53 s | 4/4, 106 s |
+| Parts with nothing in common (4 each) | 4/4, 45 s | 4/4, 49 s |
+| Held out: must use what another settles (3 each) | 3/3, 133 s | 3/3, 101 s |
+| Held out: two write one settings file (3 each) | 1/3, 31 s | 1/3, 40 s |
+| Held out: nothing in common (3 each) | 3/3, 34 s | 3/3, 36 s |
+
+The gain is in files several write: without the board parts of the page were lost every time. It costs about twice the time and
+tokens there, and next to nothing where nobody has to agree. The held-out settings file was no better: in both failures with the
+board nothing was lost, but the two agreed on key names the request did not ask for (`screen_width`, or groups in a file asked to
+be flat). So the board keeps work and makes parts agree; it does not make them follow the request more closely. Few runs of small
+jobs: long builds, leaders and more than four at once were not measured.
+
 `tests/test_blueprint.py` (offline: the graph is checked, a run is a team in one session with each worker a pinned turn, blocks
 run recursively, the queue serializes and stops, the API and the command line work), `tests/test_blueprint_tool.py` (the worker's
-tool: the cast, composing and editing, the refusals, the store the harness gives worker REPLs, the skill) and
+tool: the cast, composing and editing, the refusals, the store the harness gives worker REPLs, the skill),
+`tests/test_team_board.py` (the board: notes reach the others in time, the same file, `final()` held once, a leader beside others) and
 `tests/test_blueprint_ui.py` (the page in a real browser: draw, connect, run, read, reuse, delete; unsaved work survives a refresh; 4 and 8; phone and dark). Live models: `python evals/bench/blueprint.py` (`--stage compose|run|arms`,
 `--repeat`, `--holdout`, `--offline`): the worker composes a team only when asked (and never runs it), and real teams hand a
 file on, merge two branches, run a block and stop. Run 2026-12-18 on Qwen4-35B-A3B (Strata, `jev.mode: none`, 2 repeats): composing FIRE 6/6 (a lead team included), HOLD 6/6

@@ -340,6 +340,13 @@ def say(text: str = "", files: list | str | None = None) -> str:
     return f"(told the user, with {len(sent)} file{'s' if len(sent) != 1 else ''})" if sent else "(told the user)"
 
 
+def team_say(text: str = "", files: list | str | None = None) -> str:
+    """In a Blueprint team: a short note on the team's board, read by the assistants working at the same time as you
+    before their next step. For what their part has to match. files: files in the team folder you are working on."""
+    names = [files] if isinstance(files, (str, os.PathLike)) else list(files or [])
+    return _call("team_say", str(text), [str(f) for f in names])
+
+
 def request(persona: str, task: str, inputs: list | None = None) -> dict:
     """Hand a sub-task to another assistant and wait. Returns {status, answer, artifacts}."""
     return _call("request", persona, task, inputs or [])
@@ -499,7 +506,7 @@ G: dict = {"__name__": "__main__", "ctx": {}, "peek": peek, "llm_query": llm_que
            "request": request, "request_async": request_async, "wait": wait, "request_all": request_all,
            "save_artifact": save_artifact, "load_artifact": load_artifact,
            "list_artifacts": list_artifacts, "final": final, "mcp": mcp, "mcp_find": mcp_find, "recall": recall,
-           "remember": remember, "ask_user": ask_user, "ask_location": ask_location, "say": say, "start_job": start_job,
+           "remember": remember, "ask_user": ask_user, "ask_location": ask_location, "say": say, "team_say": team_say, "start_job": start_job,
            "job_status": job_status,
            "job_wait": job_wait, "report_failure": report_failure, "look_at": look_at}
 _BUILTINS = set(G)   # the harness's own helpers: never snapshotted (they come back with the REPL)

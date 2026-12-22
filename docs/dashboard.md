@@ -50,6 +50,10 @@ time.
 hands out the work), what happens if one fails, and the check at the end. If you choose more than your model server answers at
 once, the others wait for their turn; the page says when that applies.
 
+When more than one works at a time, they share a **team board**: each tells the others the names, formats and files it settles on,
+and is warned before two of them write the same file. You can read the board above **Activity** and in **Results**, or turn it off in
+**Team settings** (*Let them share notes while they work*).
+
 **Run** (it saves your changes first) asks what the team should do. A bar shows who is working and how far they are, **Activity**
 shows each step, and **Stop** ends it. When it is done, **Results** has the answer and each assistant's own, with **Continue in the
 chat**. Nobody can answer the team's questions while it works, so put everything it needs in the request. Under **More**, a team

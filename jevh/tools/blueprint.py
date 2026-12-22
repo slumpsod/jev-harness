@@ -218,7 +218,7 @@ def create(name: str, description: str, workers, wires=None, is_block: bool = Fa
     `model` pins the model its turns run on), wired in the order
     given unless you pass wires (pairs of titles or ids). `options` only when the user asks for them:
     {"mode": "lead"} (one assistant plans, briefs and checks the rest; "lead_persona": who), {"parallel": 4}
-    (independent branches side by side, 1 to 8 at once), {"on_fail": "stop"}, {"check": False}. -> the summary (id, order)."""
+    (independent branches side by side, 1 to 8 at once; they share a live board of notes unless {"board": False}), {"on_fail": "stop"}, {"check": False}. -> the summary (id, order)."""
     bps = _bps()
     cast = _cast()
     nodes = _norm_workers(workers, cast, bps)

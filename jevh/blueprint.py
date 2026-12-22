@@ -37,10 +37,11 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import standing, store
+from .team_board import Board
 
 DEFAULTS = {"max_steps": None, "timeout_minutes": 60, "keep_runs": 30, "max_blueprints": 60, "max_nodes": 30, "answer_cap": 6000,
             "context_cap": 8000, "check": True, "check_retries": 1, "check_persona": None, "accept": False,
-            "on_fail": "skip", "parallel": 1, "lead_persona": None, "lead_rounds": 3}
+            "on_fail": "skip", "parallel": 1, "board": True, "lead_persona": None, "lead_rounds": 3}
 NAME_CAP, DESC_CAP, TITLE_CAP = 80, 4000, 80
 MAX_EDGES = 120
 BEAT_SECONDS, STALE_SECONDS = 30, 180   # a live run is beaten every 30 s; one not beaten for 3 minutes is dead
@@ -200,7 +201,8 @@ MODES, ON_FAIL = ("pipeline", "lead"), ("skip", "stop")
 def _norm_options(raw: Any) -> dict:
     """A blueprint's own Run options; a key left out (or None) means the setting in config.yaml `blueprint:`.
     mode: pipeline (the drawn order) | lead (a lead turn plans and gives briefs); on_fail: skip (only what is downstream
-    of a failed node is skipped) | stop; parallel: 1 to MAX_PARALLEL (ready branches side by side; the page offers 1, 2, 4, 8); check: true | false; accept: true | false (workers are told
+    of a failed node is skipped) | stop; parallel: 1 to MAX_PARALLEL (ready branches side by side; the page offers 1, 2, 4, 8); board: true | false (those at work
+    at the same time tell each other what they settle: jevh/team_board.py); check: true | false; accept: true | false (workers are told
     up front what the check will look at and check their own part before they finish);
     lead_persona: the assistant that leads; lead_rounds: 1-6."""
     if not raw:
@@ -225,6 +227,8 @@ def _norm_options(raw: Any) -> dict:
             raise BlueprintError(f"parallel is a number from 1 to {MAX_PARALLEL}") from None
     if raw.get("check") is not None:
         out["check"] = bool(raw["check"])
+    if raw.get("board") is not None:
+        out["board"] = bool(raw["board"])
     if raw.get("accept") is not None:
         out["accept"] = bool(raw["accept"])
     if raw.get("check_mode") not in (None, ""):
@@ -326,6 +330,8 @@ class Blueprints:
         """)
         if "beat" not in {r[1] for r in self.db.execute("PRAGMA table_info(runs)")}:
             self.db.execute("ALTER TABLE runs ADD COLUMN beat REAL")   # (a store made before runs had a heartbeat)
+        if "board" not in {r[1] for r in self.db.execute("PRAGMA table_info(runs)")}:
+            self.db.execute("ALTER TABLE runs ADD COLUMN board TEXT DEFAULT '[]'")   # (made before the team board)
         if "options" not in {r[1] for r in self.db.execute("PRAGMA table_info(blueprints)")}:
             self.db.execute("ALTER TABLE blueprints ADD COLUMN options TEXT DEFAULT '{}'")   # (made before Run options)
         self.db.commit()
@@ -504,14 +510,14 @@ class Blueprints:
                 self.db.commit()
 
     def finish_run(self, rid: int, status: str, answer: str = "", error: str = "", session: str | None = None,
-                   node_log: list | None = None) -> None:
+                   node_log: list | None = None, board: list | None = None) -> None:
         now = time.time()
         row = self._all("SELECT started FROM runs WHERE id=?", (rid,))
         started = (row[0]["started"] if row else None) or now
         cap = int(self.cfg["answer_cap"])
-        self._run("UPDATE runs SET finished=?, seconds=?, status=?, answer=?, error=?, session=?, nodes=? WHERE id=?",
+        self._run("UPDATE runs SET finished=?, seconds=?, status=?, answer=?, error=?, session=?, nodes=?, board=? WHERE id=?",
                   (now, round(max(0.0, now - started), 1), status, str(answer or "")[:cap], str(error or "")[:2000],
-                   session or "", json.dumps(_cap_log(node_log or [], cap)), rid))
+                   session or "", json.dumps(_cap_log(node_log or [], cap)), json.dumps(board or []), rid))
 
     def runs(self, bid: int, limit: int = 20) -> list[dict]:
         out = []
@@ -521,6 +527,10 @@ class Blueprints:
                 d["nodes"] = json.loads(d.get("nodes") or "[]")
             except (TypeError, ValueError):
                 d["nodes"] = []
+            try:
+                d["board"] = json.loads(d.get("board") or "[]")
+            except (TypeError, ValueError):
+                d["board"] = []
             out.append(d)
         return out
 
@@ -682,6 +692,7 @@ def options(bp: dict, cfg: dict) -> dict:
     top (the page's Run options; `Blueprints.save(options=...)`)."""
     own = bp.get("options") or {}
     out = {"mode": "pipeline", "on_fail": cfg.get("on_fail", "skip"), "parallel": int(cfg.get("parallel", 1)),
+           "board": bool(cfg.get("board", True)),
            "check": bool(cfg.get("check", True)), "accept": bool(cfg.get("accept", False)),
            "check_mode": cfg.get("check_mode") or "run",
            "lead_persona": cfg.get("lead_persona") or None,
@@ -714,12 +725,13 @@ def _isolate(h: Any) -> None:
         pass
 
 
-def _working(h: Any, step: dict, deadline: float | None = None) -> None:
+def _working(h: Any, step: dict, deadline: float | None = None, seat: Any = None) -> None:
     """Mark harness `h` as working for this step's node, so the events it sends are put under that node, and give it
-    the node's deadline (its worker sees the clock and finishes in time)."""
+    the node's deadline (its worker sees the clock and finishes in time) and its seat at the team's board, if any."""
     try:
         h.bp_node = {"id": step["id"], "title": step.get("title", "")}
         h.deadline = deadline
+        h.team = seat
     except Exception:  # noqa: BLE001
         pass
 
@@ -777,17 +789,23 @@ def run_blueprint(bp: dict, request: str, get: Callable[[int], dict | None],
                   cancel: threading.Event | None = None, timeout: float = 3600.0,
                   on_step: Callable[[dict], None] | None = None, cfg: dict | None = None, depth: int = 0,
                   harness: Any = None, team_dir: Path | None = None,
-                  on_activity: Callable[[dict], None] | None = None) -> dict:
+                  on_activity: Callable[[dict], None] | None = None, seat: Any = None) -> dict:
     """Do one blueprint: -> {status, answer, error, session, sessions, nodes[, check]}. `get(bid)` looks a block up;
     `make_harness(on_event)` builds a harness (the first is the team's session; with `parallel` over 1, one more per extra
     worker side by side, each in a session of its own but the same team folder) - or `harness` is one already running, which is how
     a block node keeps the team's session; `on_step(step)` is called as each node starts and ends; `on_activity(item)` with
-    what a worker is doing as it does it (see `activity`), so a running team can be watched. Never raises."""
+    what a worker is doing as it does it (see `activity`), so a running team can be watched. `seat`: the
+    team board seat of the block this run is (its workers speak and listen as that block). Never raises."""
     cfg = {**DEFAULTS, **(cfg or {})}
     cancel = cancel if cancel is not None else threading.Event()
     made: list[Any] = []          # every harness this run built (closed at the end)
     live: list[Any] = []          # every harness at work (Stop and the time limit cancel them all)
     timed_out = threading.Event()
+
+    def on_note(n: dict) -> None:   # (a line on the team's board, for the page)
+        if on_activity is not None:
+            on_activity({"node": n["from"], "title": n["title"], "kind": "board" if n["kind"] == "note" else "clash", "persona": "",
+                         "step": 0, "text": n["text"], "files": n["files"], "n": n["n"], "ts": n["ts"]})
 
     def build() -> Any:
         holder: dict[str, Any] = {}
@@ -838,13 +856,15 @@ def run_blueprint(bp: dict, request: str, get: Callable[[int], dict | None],
                     return
         threading.Thread(target=watch, name="blueprint-stop", daemon=True).start()
         run = _Run(bp, request, get, h, build if (harness is None and make_harness is not None) else None, cancel, cfg,
-                   on_step, depth, timed_out, t_start, team_dir if team_dir is not None else _team_dir(h))
+                   on_step, depth, timed_out, t_start, team_dir if team_dir is not None else _team_dir(h), on_note, seat)
         try:
             out = run.lead() if run.opts["mode"] == "lead" else run.graph()
         finally:
             timer.cancel()
             done.set()
         out["session"] = h.session
+        if run.board is not None and run.board.notes:
+            out["board"] = run.board.notes
         out["sessions"] = [x.session for x in [h] + [m for m in made if m is not h]]
         return out
     except Exception as e:  # noqa: BLE001 - a broken blueprint is an error result, not a dead server
@@ -1008,13 +1028,17 @@ class _Run:
     a failed node skips only what is downstream of it when `on_fail` is skip), then the check. `lead()`: a lead turn
     plans, gives the nodes briefs, reads what they made and decides the next round, until it says done."""
 
-    def __init__(self, bp, request, get, h, build, cancel, cfg, on_step, depth, timed_out, t_start, team_dir):
+    def __init__(self, bp, request, get, h, build, cancel, cfg, on_step, depth, timed_out, t_start, team_dir, on_note=None,
+                 seat=None):
         self.bp, self.request, self.get, self.h, self.build = bp, request, get, h, build
         self.cancel, self.cfg, self.on_step, self.depth = cancel, cfg, on_step, depth
         self.timed_out, self.t_start, self.team_dir = timed_out, t_start, team_dir
         self.opts = options(bp, cfg)
         if self.build is None or depth > 0:
             self.opts["parallel"] = 1        # (a block runs in its team's session, one node at a time)
+        # workers side by side hear each other on the team's board (jevh/team_board.py); a block's share the block's seat
+        self.seat = seat
+        self.board = Board(team_dir, on_note) if self.opts["parallel"] > 1 and self.opts["board"] else None
         self.nodes = {n["id"]: n for n in bp["nodes"]}
         self.seq = order(bp["nodes"], bp["edges"])
         self.incoming: dict[str, list[str]] = {nid: [] for nid in self.seq}
@@ -1027,6 +1051,7 @@ class _Run:
         self.log: list[dict] = []
         self.status, self.error = "ok", ""
         self._lock = threading.Lock()
+        self._idle = list(range(1, self.opts["parallel"]))   # lanes nobody is on (0 is the run's own harness)
         self._spare: dict[int, Any] = {}     # lane -> its harness, for side-by-side work, made as they are needed
         self._spare_lock = threading.Lock()  # (lanes start together: built one after another, exactly one each)
 
@@ -1085,8 +1110,17 @@ class _Run:
     def work(self, nid: str, h, prompt_node: dict | None = None, upstream: list | None = None,
              feedback: str = "", redo: bool = False) -> dict:
         """One node's turn (or a block's run, or a lead node leading its team) on harness `h`. -> its step, in the log."""
+        if self.board is None:
+            return self._work(nid, h, prompt_node, upstream, feedback, redo, self.seat)
+        seat = self.board.sit(nid, _title(self.nodes[nid]))
+        try:
+            return self._work(nid, h, prompt_node, upstream, feedback, redo, seat)
+        finally:
+            self.board.leave(seat)
+
+    def _work(self, nid: str, h, prompt_node: dict | None, upstream: list | None, feedback: str, redo: bool, seat) -> dict:
         if nid in self.team:
-            return self.lead_node(nid, h, brief=(prompt_node or {}).get("brief", ""), feedback=feedback, redo=redo)
+            return self.lead_node(nid, h, brief=(prompt_node or {}).get("brief", ""), feedback=feedback, redo=redo, seat=seat)
         node = prompt_node or self.nodes[nid]
         step = self.add({"id": nid, "title": _title(self.nodes[nid]), "status": "running", "answer": "", "error": "",
                          "seconds": 0.0, **({"redo": True} if redo else {})})
@@ -1101,7 +1135,7 @@ class _Run:
                     f"{self.request}\n\nYour brief from the team's lead:\n{node['desc']}"
                 sub = run_blueprint(other, req, self.get, cancel=self.cancel,
                                     timeout=timeout_left(self.cfg, self.t_start), cfg=self.cfg, depth=self.depth + 1,
-                                    harness=h, team_dir=self.team_dir)
+                                    harness=h, team_dir=self.team_dir, seat=seat)
                 step.update(status=sub["status"], answer=sub["answer"], error=sub["error"], nodes=sub.get("nodes", []))
             else:
                 if upstream is None:
@@ -1110,7 +1144,7 @@ class _Run:
                                       self.answers.get(nid, "") if feedback else "",
                                       [(_title(self.nodes[u]), self.files.get(u, [])) for u in self.incoming[nid]]
                                       if prompt_node is None else None, self.opts.get("accept", False))
-                _working(h, step, self.share(nid))
+                _working(h, step, self.share(nid), seat)
                 r = h.turn(prompt, force=node["persona"] or None, model=node.get("model"))
                 lead = r.tasks[0] if r.tasks else None
                 step["answer"] = r.answer or ""
@@ -1138,12 +1172,16 @@ class _Run:
         self.emit(step)
         return step
 
-    def side_by_side(self, jobs: list[Callable[[Any], dict]]) -> list[dict]:
+    def side_by_side(self, jobs: list[Callable[[Any], dict]], h: Any = None) -> list[dict]:
         """Do these jobs (independent of each other) `parallel` at a time, each lane on a harness of its own. -> their
-        steps, in the order given."""
-        width = self.opts["parallel"]
+        steps, in the order given. `h`: the harness of the lead node that gives them out. It is idle meanwhile, so the
+        first lane is on it, and the others take only harnesses nobody is on: a lead and its team at work beside other
+        nodes never share one with them, and all together are never more than `parallel` at once."""
+        width, base = self.opts["parallel"], h or self.h
         if width <= 1 or len(jobs) <= 1:
-            return [fn(self.h) for fn in jobs]
+            return [fn(base) for fn in jobs]
+        with self._lock:
+            extra = [self._idle.pop(0) for _ in range(min(width, len(jobs)) - 1) if self._idle]
         out: dict[int, dict] = {}
         q: queue.Queue = queue.Queue()
         for i, fn in enumerate(jobs):
@@ -1151,10 +1189,8 @@ class _Run:
 
         def lane(slot: int) -> None:
             try:
-                h = self.harness_for(slot)
-            except Exception as e:  # noqa: BLE001 - a lane that cannot get a harness leaves its jobs to the others
-                if slot == 0:
-                    raise
+                h = self.harness_for(slot) if slot else base
+            except Exception:  # noqa: BLE001 - a lane that cannot get a harness leaves its jobs to the others
                 return
             while True:
                 try:
@@ -1166,14 +1202,16 @@ class _Run:
                 except Exception as e:  # noqa: BLE001
                     out[i] = {"status": "error", "answer": "", "error": f"{type(e).__name__}: {e}"}
         lanes = [threading.Thread(target=lane, args=(s,), name=f"blueprint-lane-{s}", daemon=True)
-                 for s in range(min(width, len(jobs)))]
+                 for s in [0, *extra]]
         for t in lanes:
             t.start()
         for t in lanes:
             t.join()
-        for i, fn in enumerate(jobs):          # (whatever a dead lane left: on the team's own harness)
+        with self._lock:
+            self._idle += extra
+        for i, fn in enumerate(jobs):          # (whatever a dead lane left)
             if i not in out:
-                out[i] = fn(self.h)
+                out[i] = fn(base)
         return [out[i] for i in range(len(jobs))]
 
     # -- the drawn order ---------------------------------------------------------------------
@@ -1213,6 +1251,8 @@ class _Run:
                 break
             for n in wave:
                 state[n] = "running"
+            if self.board is not None and len(wave) > 1:
+                self.board.expect([(n, _title(self.nodes[n]), self.nodes[n]["desc"]) for n in wave])
             steps = self.side_by_side([lambda h, n=n: self.work(n, h, feedback=feedback.get(n, ""), redo=n in feedback)
                                        for n in wave])
             for n, st in zip(wave, steps):
@@ -1297,7 +1337,8 @@ class _Run:
         return {"status": self.status if self.log else "error", "answer": answer, "error": self.error, "session": "",
                 "nodes": self.log}
 
-    def lead_node(self, nid: str, h, brief: str = "", feedback: str = "", redo: bool = False) -> dict:
+    def lead_node(self, nid: str, h, brief: str = "", feedback: str = "", redo: bool = False,
+                  seat=None) -> dict:
         """A node that leads the nodes wired into it: the lead loop over its team, as this node's assistant, with its
         part, any brief or check note it was given, and what its team's own inputs produced. -> its step."""
         node = self.nodes[nid]
@@ -1309,7 +1350,7 @@ class _Run:
             part += f"\n\nA check of the team's work found a problem with your team's part. Have it fixed:\n{feedback}"
         status, answer, error = self.lead_loop(self.team[nid], node["persona"], nid, _title(node), part=part,
                                                given=[], hint="", members_upstream=True, h=h,
-                                               model=node.get("model"))
+                                               model=node.get("model"), seat=seat)
         step = {"id": nid, "title": _title(node), "status": status, "answer": answer, "error": error,
                 "seconds": round(time.time() - t0, 1), "led": [_title(self.nodes[m]) for m in self.team[nid]],
                 **({"redo": True} if redo else {})}
@@ -1318,7 +1359,7 @@ class _Run:
 
     def lead_loop(self, cast_ids: list[str], persona: str | None, sid: str, title: str, part: str,
                   given: list, hint: str, members_upstream: bool, h=None,
-                  model: dict | None = None) -> tuple[str, str, str]:
+                  model: dict | None = None, seat=None) -> tuple[str, str, str]:
         """Rounds of: the lead's turn (plan, or read and decide) -> its briefs done (side by side when `parallel` > 1)
         -> back to the lead, until it says done or its rounds run out. -> (status, answer, error)."""
         h = h or self.h
@@ -1342,7 +1383,7 @@ class _Run:
                              "answer": "", "error": "", "seconds": 0.0})
             t0 = time.time()
             try:
-                _working(h, step, self.share())
+                _working(h, step, self.share(), seat)
                 r = h.turn(_lead_prompt(self.request, cast, results, self.team_dir, min(rnd, rounds), rounds,
                                         _context_cap(self.cfg), hint, problem, part=part, inputs=inputs, at_once=at_once),
                            force=persona or None, model=model)
@@ -1391,7 +1432,9 @@ class _Run:
                        f"{', '.join(_title(n) for n in cast)})") if bad else ""
             if not jobs:
                 continue
-            for (nid, brief), st in zip(picked, self.side_by_side(jobs)):
+            if self.board is not None and len(jobs) > 1:
+                self.board.expect([(nid, _title(self.nodes[nid]), brief) for nid, brief in picked])
+            for (nid, brief), st in zip(picked, self.side_by_side(jobs, h)):
                 self.answers[nid] = st.get("answer") or self.answers.get(nid, "")
                 results.append({"worker": _title(self.nodes[nid]), "brief": brief, "status": st["status"],
                                 "answer": st.get("answer", ""), "error": st.get("error", "")})
@@ -1496,7 +1539,7 @@ class Runner:
             with self._lock:
                 self._mine.pop(bid, None)
         self.bps.finish_run(rid, out["status"], out.get("answer", ""), out.get("error", ""),
-                            out.get("session") or None, out.get("nodes") or [])
+                            out.get("session") or None, out.get("nodes") or [], out.get("board"))
         self.bps.trim()
         if self.on_change:
             self.on_change()
@@ -1613,7 +1656,8 @@ def main(argv: list[str] | None = None) -> int:
                                     float(bps.cfg["timeout_minutes"]) * 60, cfg=bps.cfg)
             finally:
                 alive.set()
-            bps.finish_run(rid, out["status"], out["answer"], out["error"], out["session"] or None, out["nodes"])
+            bps.finish_run(rid, out["status"], out["answer"], out["error"], out["session"] or None, out["nodes"],
+                           out.get("board"))
             for s in out["nodes"]:
                 print(f"  [{s['status']:<9}] {s['title']}: {(s['error'] or s['answer'])[:100]!r}")
             print(out["answer"] or out["error"])

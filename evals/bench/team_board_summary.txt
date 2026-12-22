@@ -1,0 +1,13 @@
+qwen4-35b-a3b-q8_0, 4 slots, 4 repeats
+  fit       board off: 7/8 right, 0 notes, 0 same-file warnings; per team 18 steps, 186k tokens read, 7.1k written, 68 s
+  fit       board on : 8/8 right, 22 notes, 4 same-file warnings; per team 16 steps, 144k tokens read, 5.7k written, 55 s
+  same file board off: 0/4 right, 0 notes, 0 same-file warnings; per team 13 steps, 111k tokens read, 5.6k written, 53 s
+  same file board on : 4/4 right, 23 notes, 12 same-file warnings; per team 29 steps, 301k tokens read, 11.9k written, 106 s
+  apart     board off: 4/4 right, 0 notes, 0 same-file warnings; per team 14 steps, 106k tokens read, 3.6k written, 45 s
+  apart     board on : 4/4 right, 3 notes, 0 same-file warnings; per team 14 steps, 114k tokens read, 3.7k written, 49 s
+failing:
+  one_page off: index.html: no 'closed Mondays'
+  one_page off: index.html: no 'closed Mondays'; index.html: no 'Flat white'; index.html: no 'Lemon cake'
+  one_page off: index.html: no 'Flat white'; index.html: no 'Lemon cake'
+  price_file off: total.py: No catalog data file found in the team folder (expected products.json / catalog.json / products.csv / catalog.csv).; sale.py: No product data file found in team
+  one_page off: index.html: no 'closed Mondays'; index.html: no 'Flat white'; index.html: no 'Lemon cake'

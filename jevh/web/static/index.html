@@ -805,6 +805,12 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
 .bpact .t { margin-left: auto; color: var(--muted); font-size: 11px; }
 .bpact.err .h, .bpact.k-question .h { color: var(--bad-ink); }
 .bpact.k-done .h { font-weight: 600; }
+.bpact.k-clash .h, .bpmsg.clash { color: var(--bad-ink); }
+.bpboard { margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; max-height: 220px; overflow: auto; }
+.bpboard:empty { display: none; } .bprun .bpboard { margin-bottom: 8px; }
+.bpboard ol { list-style: none; margin: 4px 0 0; padding: 0; }
+.bpmsg { padding: 5px 0; overflow-wrap: anywhere; }
+.bpmsg + .bpmsg { border-top: 1px solid var(--line); }
 .bpact details { margin-top: 3px; } .bpact summary { cursor: pointer; color: var(--muted); font-size: 11.5px; }
 .bpact pre { white-space: pre-wrap; margin: 4px 0 0; max-height: 200px; overflow: auto; font-size: 11.5px; }
 .bpnow { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3271,7 +3277,7 @@ $("page-calendar").addEventListener("click", async (ev) => {
 // refresh must never take away what is being drawn. Only Save writes the copy back.
 const BP = {data: null, rev: -1, open: new Set(), runs: {}, editing: null, draft: null, dirty: false, stale: false, sel: null,
             wireFrom: null, wire: null, tab: "team", low: "activity", err: "", steps: {}, boot: Date.now(), drag: null, limits: null,
-            feed: {}, watch: new Set(), feedLoaded: new Set(), feedAsked: new Set()};   // (watch: what a running team is doing)
+            feed: {}, board: {}, watch: new Set(), feedLoaded: new Set(), feedAsked: new Set()};   // (watch: what a running team is doing)
 const bpPost = (path, body) => api(path, {method: "POST", body: JSON.stringify(body || {})});
 const bpFind = (id) => ((BP.data || {}).blueprints || []).find((x) => x.id === id);
 const bpName = (n) => n.title || (n.kind === "block" ? ((bpFind(n.block) || {}).name || "Saved team") : n.persona || "Assistant");
@@ -3437,7 +3443,7 @@ function bpCard(b) {
       <details class="bpmore"><summary aria-label="More for ${esc(b.name)}">More</summary><div class="menu">
         <button type="button" data-bpact="block" data-id="${b.id}">${b.is_block ? "Stop using as a step in other teams" : "Use as a step in other teams"}</button>
         <button type="button" class="bad" data-bpact="delete" data-id="${b.id}">Delete</button></div></details></div>
-    ${watch ? `<div class="bpsec"><b>Activity</b><div class="bpwatch" data-bpfeed="${b.id}">${bpFeedHtml(b.id, null)}</div></div>` : ""}
+    ${watch ? `<div class="bpsec"><b>Activity</b><div class="bpboard" data-bpboard="${b.id}">${bpBoardHtml(BP.board[b.id])}</div><div class="bpwatch" data-bpfeed="${b.id}">${bpFeedHtml(b.id, null)}</div></div>` : ""}
     ${open ? `<div class="bpsec"><b>Results</b><div class="bpruns">${bpRuns(b.id)}</div></div>` : ""}</section>`;
 }
 document.addEventListener("click", (ev) => { for (const m of document.querySelectorAll(".bpmore[open]")) if (!m.contains(ev.target)) m.open = false; });
@@ -3449,7 +3455,7 @@ async function bpFeedLoad(id) {
   BP.feedAsked.add(id);
   try {
     const d = await api(`/api/blueprint/activity?id=${id}`);
-    BP.feed[id] = d.items || [];
+    BP.feed[id] = d.items || []; BP.board[id] = d.board || [];
     if (d.run && !(BP.steps[id] && BP.steps[id].run > d.run)) BP.steps[id] = {run: d.run, steps: d.steps || {}};
   } catch { BP.feed[id] = BP.feed[id] || []; }
   BP.feedAsked.delete(id); BP.feedLoaded.add(id);
@@ -3457,7 +3463,8 @@ async function bpFeedLoad(id) {
 }
 function bpFeedAdd(id, item) {
   const f = BP.feed[id] = BP.feed[id] || [];
-  if (f.length && f[f.length - 1].run !== item.run) f.length = 0;   // (a new run: start clean, as the server does)
+  if (f.length && f[f.length - 1].run !== item.run) { f.length = 0; BP.board[id] = []; }   // (a new run: start clean, as the server does)
+  if (item.kind === "board" || item.kind === "clash") (BP.board[id] = BP.board[id] || []).push(item);
   f.push(item); if (f.length > BP_FEED_MAX) f.splice(0, f.length - BP_FEED_MAX);
   if (!BP._paint) BP._paint = new Set();
   BP._paint.add(id);
@@ -3470,9 +3477,21 @@ function bpFeedPaint(id) {   // repaint only the feed (and the "now" line), neve
     el.innerHTML = bpFeedHtml(id, BP.editing === id ? BP.sel : null);
     if (stick) el.scrollTop = el.scrollHeight;
   }
+  for (const el of document.querySelectorAll(`[data-bpboard="${id}"]`)) {
+    const html = bpBoardHtml(BP.board[id]); if (el._html === html) continue;
+    el._html = html; el.innerHTML = html; el.scrollTop = el.scrollHeight;
+  }
   document.querySelectorAll(`[data-bpprog="${id}"] .bpnow`).forEach((el) => { el.outerHTML = bpNowLine(id); });
 }
+function bpBoardHtml(notes) {   // the team board: what assistants working at the same time told each other (jevh/team_board.py)
+  if (!(notes || []).length) return "";
+  return `<b>Team board</b> <span class="kv">what they told each other while working</span><ol>${notes.map((n) =>
+    `<li class="bpmsg ${n.kind === "clash" ? "clash" : ""}"><span class="badge">${esc(n.title || "Team")}</span> ${esc(n.text)}${
+      (n.files || []).length && n.kind !== "clash" ? ` <span class="kv">working on ${n.files.map(esc).join(", ")}</span>` : ""}</li>`).join("")}</ol>`;
+}
 function bpWhat(a) {   // one line of activity in words
+  if (a.kind === "board") return ["Told the team: " + a.text, ""];
+  if (a.kind === "clash") return ["Same file: " + a.text, ""];
   if (a.kind === "code") { const op = parseOps(a.text)[0]; return [op.past + (op.detail ? `: ${op.detail}` : ""), a.text]; }
   if (a.kind === "output") return [a.error ? "Error" : "Output", a.text];
   if (a.kind === "question") return ["Asked: " + a.text.slice(0, 200), ""];
@@ -3507,6 +3526,7 @@ function bpRuns(id) {   // the results: the newest run open, the older ones one 
       ${r.seconds ? `<span>took ${bpDur(r.seconds)}</span>` : ""}</span></summary>
       <div class="req">You asked: ${esc(r.request || "")}</div>
       ${r.error ? `<div class="why">${esc(r.error)}</div>` : ""}${r.answer ? `<div class="answer">${md(r.answer)}</div>` : ""}
+      ${(r.board || []).length ? `<div class="bpboard">${bpBoardHtml(r.board)}</div>` : ""}
       ${(r.nodes || []).length ? `<div class="kv">What each assistant did:</div>${r.nodes.map(step).join("")}` : ""}
       ${/^\d{8}-\d{6}-[0-9a-f]{4}$/.test(r.session || "") ? `<div style="margin:8px 0 4px"><button type="button" data-bpact="session" data-session="${esc(r.session)}" title="Open this run in the chat, to ask about it or carry on">Continue in the chat</button></div>` : ""}</details>`).join("");
 }
@@ -3612,6 +3632,7 @@ function bpPaintLow() {   // under the canvas: the team's activity, or its resul
   if (!act && BP.runs[id] === undefined) bpLoadRuns(id);
   el.innerHTML = `<div class="bptabs" role="tablist"><button type="button" role="tab" data-bplow="activity" aria-selected="${act}">Activity</button><button type="button" role="tab" data-bplow="results" aria-selected="${!act}">Results</button></div>
     ${act ? `<div class="kv" id="bpwatchwho">${n ? `Only ${esc(bpName(n))}. Click an empty part of the drawing for the whole team.` : "The whole team. Click an assistant to see only its work."}</div>
+      <div class="bpboard" data-bpboard="${id}">${bpBoardHtml(BP.board[id])}</div>
       <div class="bpwatch tall" data-bpfeed="${id}">${bpFeedHtml(id, BP.sel)}</div>` : `<div class="bpruns">${bpRuns(id)}</div>`}`;
 }
 function bpPaintInsp() {
@@ -3665,6 +3686,8 @@ function bpOptionsCard(b) {
   return `<div class="card" id="bpopts">
     <label>Assistants working at the same time ${sel("parallel", [["", `Default (${at(lim.parallel || 1).toLowerCase()})`], ...counts.map((n) => [String(n), at(n)])])}
       <span class="bphint" id="bpparhint">${esc(bpParallelHint(b))}</span></label>
+    <label class="inl" id="bpboardopt" ${bpParallel(b) > 1 ? "" : "hidden"}><input type="checkbox" data-bpopt="board" ${(o.board ?? lim.board ?? true) ? "checked" : ""}>
+      <span>Let them share notes while they work<br><span class="bphint">They tell each other the names, formats and files they settle on, and get a warning before two of them write the same file.</span></span></label>
     <label>Who decides the order ${sel("mode", [["", "The drawing: follow the lines"], ["lead", "A leader: it plans and hands out the work"]])}
       <span class="bphint">${lead ? "The leader gives each assistant a task, reads the result and decides what comes next. The lines are only a suggestion." :
       "Each assistant starts when the ones connected into it are done."}</span></label>
@@ -3900,12 +3923,12 @@ $("page-blueprint").addEventListener("change", (ev) => {
   if (el.dataset.bpopt) {
     const k = el.dataset.bpopt;
     b.options = {...(b.options || {})};
-    if (k === "check") b.options.check = el.checked;
+    if (k === "check" || k === "board") b.options[k] = el.checked;
     else if (el.value === "") delete b.options[k];
     else b.options[k] = (k === "parallel" || k === "lead_rounds") ? Number(el.value) : el.value;
     bpTouch();
     if (k === "mode") { bpPaintInsp(); bpPaintCanvas(); const again = document.querySelector('[data-bpopt="mode"]'); if (again) again.focus(); }
-    if (k === "parallel") $("bpparhint").textContent = bpParallelHint(b);
+    if (k === "parallel") { $("bpparhint").textContent = bpParallelHint(b); $("bpboardopt").hidden = bpParallel(b) < 2; }
     return;
   }
   const box = el.closest("[data-bpinsp]"), n = box && curNode(box.dataset.bpinsp); if (!n) return;
