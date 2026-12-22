@@ -1263,10 +1263,15 @@ class Session:
             self._dock_file.unlink(missing_ok=True)
         try:
             if self.real:   # attached to the user's Chrome: ask it to close (it saves cookies and tabs), then let go
-                try:
-                    self._browser.new_browser_cdp_session().send("Browser.close")
-                except Exception:  # noqa: BLE001 - already gone
-                    pass
+                for _ in range(3):   # this ask is what makes Chrome write its cookies; a dropped one
+                                     # must not fall through to the hard kill below
+                    try:
+                        self._browser.new_browser_cdp_session().send("Browser.close")
+                        break
+                    except Exception:  # noqa: BLE001 - already gone: nothing left to ask
+                        if self._proc is None or self._proc.poll() is not None:
+                            break
+                        time.sleep(0.5)
                 try:
                     self._browser.close()
                 except Exception:  # noqa: BLE001
