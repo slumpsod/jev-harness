@@ -1,0 +1,7 @@
+qwen4-35b-a3b-q8_0, 4 slots, 2 repeats
+  queue old: 0/8 waiting requests answered, longest wait 30 s; LLMError: qwen4-35b-a3b-q8_0@http://127.0.0.1:8093/v1: no tokens for 30s (nothing streamed)
+  queue new: 8/8 waiting requests answered, longest wait 54 s
+  team parallel 1: 2/2 right, files 16/16, at work at once 1, slots busy 2, died in line 0, median 95 s
+  team parallel 4: 2/2 right, files 16/16, at work at once 4, slots busy 4, died in line 0, median 89 s
+  team parallel 8: 2/2 right, files 16/16, at work at once 8, slots busy 4, died in line 0, median 114 s
+nothing failing

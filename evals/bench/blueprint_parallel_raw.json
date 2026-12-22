@@ -1,0 +1,152 @@
+{
+ "model": "qwen4-35b-a3b-q8_0",
+ "slots": 4,
+ "repeat": 2,
+ "holdout": false,
+ "rows": [
+  {
+   "stage": "queue",
+   "arm": "old",
+   "full": true,
+   "waiting": 4,
+   "answered": 0,
+   "longest": 30.2,
+   "errors": [
+    "LLMError: qwen4-35b-a3b-q8_0@http://127.0.0.1:8093/v1: no tokens for 30s (nothing streamed)"
+   ],
+   "seconds": 31.7,
+   "pass": false
+  },
+  {
+   "stage": "queue",
+   "arm": "new",
+   "full": true,
+   "waiting": 4,
+   "answered": 4,
+   "longest": 53.3,
+   "errors": [],
+   "seconds": 54.0,
+   "pass": true
+  },
+  {
+   "stage": "team",
+   "case": "eight_tables",
+   "split": "main",
+   "arm": 1,
+   "status": "ok",
+   "right": 8,
+   "files": 8,
+   "peak": 1,
+   "slots": 2,
+   "stalls": 0,
+   "sessions": 1,
+   "seconds": 101.4,
+   "problems": [],
+   "pass": true
+  },
+  {
+   "stage": "team",
+   "case": "eight_tables",
+   "split": "main",
+   "arm": 4,
+   "status": "ok",
+   "right": 8,
+   "files": 8,
+   "peak": 4,
+   "slots": 4,
+   "stalls": 0,
+   "sessions": 4,
+   "seconds": 91.2,
+   "problems": [],
+   "pass": true
+  },
+  {
+   "stage": "team",
+   "case": "eight_tables",
+   "split": "main",
+   "arm": 8,
+   "status": "ok",
+   "right": 8,
+   "files": 8,
+   "peak": 8,
+   "slots": 4,
+   "stalls": 0,
+   "sessions": 8,
+   "seconds": 132.2,
+   "problems": [],
+   "pass": true
+  },
+  {
+   "stage": "queue",
+   "arm": "old",
+   "full": true,
+   "waiting": 4,
+   "answered": 0,
+   "longest": 30.2,
+   "errors": [
+    "LLMError: qwen4-35b-a3b-q8_0@http://127.0.0.1:8093/v1: no tokens for 30s (nothing streamed)"
+   ],
+   "seconds": 30.9,
+   "pass": false
+  },
+  {
+   "stage": "queue",
+   "arm": "new",
+   "full": true,
+   "waiting": 4,
+   "answered": 4,
+   "longest": 54.4,
+   "errors": [],
+   "seconds": 55.1,
+   "pass": true
+  },
+  {
+   "stage": "team",
+   "case": "eight_tables",
+   "split": "main",
+   "arm": 1,
+   "status": "ok",
+   "right": 8,
+   "files": 8,
+   "peak": 1,
+   "slots": 0,
+   "stalls": 0,
+   "sessions": 1,
+   "seconds": 88.5,
+   "problems": [],
+   "pass": true
+  },
+  {
+   "stage": "team",
+   "case": "eight_tables",
+   "split": "main",
+   "arm": 4,
+   "status": "ok",
+   "right": 8,
+   "files": 8,
+   "peak": 4,
+   "slots": 4,
+   "stalls": 0,
+   "sessions": 4,
+   "seconds": 86.3,
+   "problems": [],
+   "pass": true
+  },
+  {
+   "stage": "team",
+   "case": "eight_tables",
+   "split": "main",
+   "arm": 8,
+   "status": "ok",
+   "right": 8,
+   "files": 8,
+   "peak": 8,
+   "slots": 4,
+   "stalls": 0,
+   "sessions": 8,
+   "seconds": 94.8,
+   "problems": [],
+   "pass": true
+  }
+ ]
+}

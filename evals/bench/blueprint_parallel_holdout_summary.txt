@@ -1,0 +1,4 @@
+qwen4-35b-a3b-q8_0, 4 slots, 1 repeats, held-out team
+  team parallel 4: 1/1 right, files 7/7, at work at once 4, slots busy 4, died in line 0, median 90 s
+  team parallel 8: 1/1 right, files 7/7, at work at once 6, slots busy 4, died in line 0, median 90 s
+nothing failing

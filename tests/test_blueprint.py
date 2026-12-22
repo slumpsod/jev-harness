@@ -628,6 +628,48 @@ def test_ready_branches_run_side_by_side_on_two_harnesses(bps):
     assert len(RuleHarness.made) == 1 and out["sessions"] == ["sess-h0"]
 
 
+@pytest.mark.parametrize("width", [4, 8])
+def test_as_many_work_at_once_as_chosen(bps, width):
+    """`width` workers are at work at the same moment (each waits for the others to arrive: fewer would time out), on
+    exactly `width` harnesses, and never more than that with ten ready."""
+    nodes = [{"id": f"n{i}", "kind": "agent", "title": f"W{i}", "desc": "own part"} for i in range(10)]
+    b = bps.save("Wide", nodes, [], options={"parallel": width, "check": False})
+    gate, lock, now, peak = threading.Barrier(width), threading.Lock(), [0], [0]
+
+    def rule(p, f):
+        with lock:
+            now[0] += 1
+            peak[0] = max(peak[0], now[0])
+        if int(_who(p)[1:]) < width:      # (the first wave)
+            gate.wait(timeout=10)
+        time.sleep(0.05)
+        with lock:
+            now[0] -= 1
+        return "done"
+    out = run_blueprint(b, "go", bps.get, factory(rule), threading.Event(), 60)
+    assert out["status"] == "ok" and peak[0] == width
+    assert len(RuleHarness.made) == width == len(set(out["sessions"])) and all(h.closes == 1 for h in RuleHarness.made)
+
+
+def test_a_lead_may_brief_as_many_as_may_work_at_once(bps):
+    nodes = [{"id": f"n{i}", "kind": "agent", "title": f"W{i}", "desc": "own part"} for i in range(8)]
+    for parallel, want in [(2, 4), (8, 8)]:       # (four a round, as before, unless more may work at once)
+        b = bps.save("Led", nodes, [], options={"mode": "lead", "parallel": parallel, "lead_rounds": 1})
+        asked = []
+
+        def rule(p, f):
+            if "You are the lead" not in p:
+                return "done"
+            asked.append(p)
+            if len(asked) > 1:
+                return '```json\n{"done": true, "answer": "all in"}\n```'
+            return "```json\n" + __import__("json").dumps(
+                {"assign": [{"worker": f"W{i}", "brief": "go"} for i in range(8)]}) + "\n```"
+        out = run_blueprint(b, "go", bps.get, factory(rule), threading.Event(), 60)
+        assert out["status"] == "ok" and f"at most {want} at once" in asked[0]
+        assert len({s["id"] for s in out["nodes"] if s["id"].startswith("n")}) == want
+
+
 def test_side_by_side_workers_share_the_team_folder(bps, tmp_path):
     b = bps.save("Wide", BRANCHES[:3], BWIRES[:1], options={"parallel": 2, "check": False})
 
@@ -692,8 +734,13 @@ def test_options_are_checked_kept_on_edit_and_shown(bps):
         bps.save("x", TEAM, WIRES, options={"mode": "swarm"})
     with pytest.raises(BlueprintError, match="skip or stop"):
         bps.save("x", TEAM, WIRES, options={"on_fail": "retry"})
-    b = bps.save("x", TEAM, WIRES, options={"mode": "lead", "parallel": 9})
-    assert b["options"] == {"mode": "lead", "parallel": 2}                     # (parallel capped at the two slots)
+    with pytest.raises(BlueprintError, match="from 1 to 8"):
+        bps.save("x", TEAM, WIRES, options={"parallel": "lots"})
+    for asked, kept in [(1, 1), (2, 2), (4, 4), (8, 8), (9, 8), (0, 1)]:         # (1 to 8 kept as chosen; past that, capped)
+        assert bps.save("n", TEAM, WIRES, options={"parallel": asked})["options"] == {"parallel": kept}
+        assert blueprint.options({}, {**blueprint.DEFAULTS, "parallel": asked})["parallel"] == kept   # (config.yaml's too)
+    assert blueprint.options({}, blueprint.DEFAULTS)["parallel"] == 1            # (the default is still one at a time)
+    b = bps.save("x", TEAM, WIRES, options={"mode": "lead", "parallel": 2})
     b = bps.save("x renamed", TEAM, WIRES, bid=b["id"])                          # (options not given: kept)
     assert b["options"]["mode"] == "lead"
     eff = blueprint.options(b, blueprint.DEFAULTS)

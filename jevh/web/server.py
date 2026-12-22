@@ -166,6 +166,7 @@ class Hub:
         self.blueprint_cfg = bpmod.settings(cfg.raw)
         self.blueprints = bpmod.Blueprints(cfg.workspace / "blueprint.db", self.blueprint_cfg)
         self.blueprint_activity: dict[int, deque] = {}   # bp id -> what its running team's workers did lately (Watch)
+        self.blueprint_steps: dict[int, dict] = {}      # bp id -> {run, steps: {node id: {title, status}}} of its latest run
         self.blueprint_runner = bpmod.Runner(
             self.blueprints, self._run_blueprint,
             on_change=lambda: self.publish("blueprint", {"rev": self.blueprints.rev()}),
@@ -189,11 +190,16 @@ class Hub:
             h.devices = self.devices
             h.step_limit = self.blueprint_cfg.get("max_steps") or None   # (Settings > Limits: a team worker's steps)
             return h
-        def on_step(step):
-            self.publish("blueprint_step", {"bp": bp["id"], **{k: step.get(k) for k in ("id", "title", "status")}})
         feed = self.blueprint_activity[bp["id"]] = deque(maxlen=BLUEPRINT_ACTIVITY_KEEP)   # (a new run starts clean)
 
         started = round(time.time(), 3)                    # (marks this run's lines: the page starts clean on a new run)
+        steps: dict[str, dict] = {}
+        self.blueprint_steps[bp["id"]] = {"run": started, "steps": steps}   # (a page opened mid-run catches up from this)
+
+        def on_step(step):
+            s = {k: step.get(k) for k in ("id", "title", "status")}
+            steps[str(s["id"])] = {"title": s["title"], "status": s["status"]}
+            self.publish("blueprint_step", {"bp": bp["id"], "run": started, **s})
 
         def on_activity(item):
             item = {**item, "run": started}
@@ -1396,7 +1402,20 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         """What the blueprint's team did lately, latest last: the run going now, or the last run since the dashboard
         started (the page's Watch panel fills from this, then from `blueprint_activity` events)."""
         blueprint_call(hub.blueprints.need, id)
-        return {"items": list(hub.blueprint_activity.get(id, ())), "running": any(r["status"] == "running" for r in hub.blueprints.active(id))}
+        at = hub.blueprint_steps.get(id) or {}
+        return {"items": list(hub.blueprint_activity.get(id, ())), "run": at.get("run"), "steps": dict(at.get("steps") or {}),
+                "running": any(r["status"] == "running" for r in hub.blueprints.active(id))}
+
+    @app.get("/api/blueprint/limits")
+    def blueprint_limits() -> dict:
+        """What the page's "at the same time" choice needs: the most this version allows, what a blueprint that does not
+        choose gets, and how many requests the model server answers at once (`slots`; None when it does not say)."""
+        block = (hub.cfg.models or {}).get("strong") or {}
+        prov = (hub.cfg.providers or {}).get(block.get("provider") or "") or {}
+        props = ctxwin.server_props(prov["base_url"], quick=True) if prov.get("base_url") and ctxwin.DETECT["on"] else None
+        eff = bpmod.options({}, hub.blueprint_cfg)
+        return {"max_parallel": bpmod.MAX_PARALLEL, "parallel": eff["parallel"], "on_fail": eff["on_fail"],
+                "lead_rounds": eff["lead_rounds"], "check": eff["check"], "slots": (props or {}).get("slots")}
 
     @app.get("/api/blueprint/runs")
     def blueprint_runs(id: int, limit: int = 20) -> dict:

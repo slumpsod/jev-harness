@@ -96,7 +96,7 @@ default (`limits.thinking_watch: 0`); the repetition check always runs.
 
 | Failure | Where | What happens |
 |---|---|---|
-| Nothing streams within the first-chunk limit | `llm.py:205` | `LLMError "no tokens for Ns (nothing streamed)"` |
+| Nothing streams within the first-chunk limit, unless every slot of the server is busy (`GET /slots`: then it is waiting in line, and the wait goes on up to `QUEUE_WAIT_MAX`) | `llm.py`, `_chat` | `LLMError "no tokens for Ns (nothing streamed)"` |
 | A gap between chunks > `idle_timeout` (180s) | `llm.py:205` | `LLMError "no tokens for 180s"` |
 | Either of the above | `worker.py:1057` | the step is retried up to 2 more times (`SILENT_RETRIES`); sampling differs on a retry |
 | HTTP error / unreachable | `llm.py:205` | `LLMError`: the task fails (`stopped=error`, resumable) |

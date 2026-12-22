@@ -206,10 +206,10 @@ blueprint:
   accept: false          # true: each worker is told up front what the check will look at and checks its own part before it finishes (evals/bench/blueprint.py arms accept: same pass rate, ~40% slower on the cases so far)
   check_persona: null    # the assistant that checks (null: Jev routes it, as for any request)
   on_fail: skip          # a failed worker: skip only what depends on it (other branches go on), or stop the team
-  parallel: 1            # ready branches side by side: 1, or 2 (a second session works the other branch; uses both model slots)
+  parallel: 1            # ready branches side by side, 1 to 8 (the page offers 1, 2, 4, 8). Each extra one is a session of its own; more than the model server has slots wait their turn
   lead_persona: null     # lead mode: the assistant that plans, briefs and judges (null: Jev routes it)
   lead_rounds: 3         # lead mode: rounds of work the lead may give out before it must say done
-  # each of these can be set per blueprint on its page (How the team runs), or by the worker's tool when you ask
+  # each of these can be set per blueprint on its page (Team settings), or by the worker's tool when you ask
 
 learning: true                  # remember facts and learn skills after successful turns (jevh/learn.py)
 

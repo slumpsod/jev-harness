@@ -798,9 +798,7 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
 .calsay { font-size: 12.5px; min-height: 1.4em; overflow-wrap: anywhere; } .calsay.err { color: var(--bad-ink); }
 .calex { display: flex; gap: 6px; flex-wrap: wrap; } .calex button { border-radius: var(--pill); font-size: 12px; padding: 3px 10px; text-align: left; }
 /* blueprint */
-.bpwatch { margin-top: 8px; max-height: 260px; overflow: auto; border-top: 1px solid var(--line); padding-top: 6px; font-size: 12.5px; }
-.bpwatch.tall { max-height: 300px; border: 1px solid var(--line); border-radius: var(--card); padding: 6px 10px; background: var(--surface1); }
-.bpwatchhead { margin-top: 12px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
+.bpwatch { margin-top: 8px; max-height: 300px; overflow: auto; font-size: 12.5px; }
 .bpact { padding: 5px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .bpact:last-child { border-bottom: 0; }
 .bpact .h { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
@@ -809,61 +807,92 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
 .bpact.k-done .h { font-weight: 600; }
 .bpact details { margin-top: 3px; } .bpact summary { cursor: pointer; color: var(--muted); font-size: 11.5px; }
 .bpact pre { white-space: pre-wrap; margin: 4px 0 0; max-height: 200px; overflow: auto; font-size: 11.5px; }
-.bpnow { margin: 0 0 6px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bpnow { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bpcards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); align-items: start; }
-.bpc { margin: 0; padding: 12px 14px; min-width: 0; }
-.bph { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.bph h3 { flex: 1; min-width: 0; margin: 0; font: 650 14px/1.3 var(--font-display); overflow-wrap: anywhere; }
-.bph .blk { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--surface3); border: 1px solid var(--line); color: var(--muted); }
-.bpstat { font-size: 12px; color: var(--muted); margin: 3px 0 6px; overflow-wrap: anywhere; }
-.bpdesc { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.bpruns { margin-top: 8px; border-top: 1px solid var(--line); }
-.bprun { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; overflow-wrap: anywhere; }
+.bpc { margin: 0; padding: 16px 18px; min-width: 0; position: relative; } .bpc:has(.bpmore[open]) { z-index: 5; }
+.bph { display: flex; align-items: center; gap: 8px; }
+.bph h3 { flex: 1; min-width: 0; margin: 0; font: 650 15px/1.3 var(--font-display); overflow-wrap: anywhere; }
+.bph .blk { font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--surface3); border: 1px solid var(--line); color: var(--muted); }
+.bpflow { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 10px 0; font-size: 12px; color: var(--muted); }
+.bpflow .p { padding: 2px 9px; border-radius: var(--pill); background: var(--surface3); border: 1px solid var(--line); color: var(--text); overflow-wrap: anywhere; }
+.bpflow .p.running { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.bpflow .p.ok::before { content: "✓ "; color: var(--good-ink); font-weight: 700; }
+.bpflow .p.error::before { content: "! "; color: var(--bad-ink); font-weight: 700; } .bpflow .p.error { border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.bpflow .p.skipped, .bpflow .p.cancelled { opacity: .6; text-decoration: line-through; }
+.bpstat { font-size: 12.5px; color: var(--muted); margin: 0 0 12px; overflow-wrap: anywhere; } .bpstat b.bad { color: var(--bad-ink); font-weight: 600; }
+.bpdesc { font-size: 13px; color: var(--muted); margin: 4px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.bpc .btnrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bpmore { position: relative; margin-left: auto; }
+.bpmore > summary { list-style: none; cursor: pointer; padding: 6px 12px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface2); }
+.bpmore > summary::-webkit-details-marker { display: none; }
+.bpmore .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; display: grid; gap: 4px; padding: 6px; width: max-content; max-width: min(280px, 76vw); border: 1px solid var(--line2); border-radius: var(--r-sm);
+  background: linear-gradient(var(--surface2), var(--surface2)) var(--bg); box-shadow: 0 8px 26px rgb(0 0 0 / 22%); }
+.bpmore .menu button { text-align: left; background: none; border-color: transparent; } .bpmore .menu button:hover { background: var(--hover); } .bpmore .menu .bad { color: var(--bad-ink); }
+.bpsec { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 8px; }
+.bpprog { padding: 10px 12px; margin: 0 0 12px; border-radius: var(--r-sm); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 13px; min-width: 0; }
+.bpprog .l { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; } .bpprog .l b { overflow-wrap: anywhere; } .bpprog .l span { flex: none; color: var(--muted); font-size: 12px; }
+.bpbar { height: 6px; border-radius: 6px; background: var(--surface3); overflow: hidden; margin: 8px 0 6px; } .bpbar i { display: block; height: 100%; background: var(--grad); transition: width .4s var(--ease); }
+.bprun { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
 .bprun:last-child { border-bottom: 0; }
-.bprun .m { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 11.5px; }
-.bprun pre { white-space: pre-wrap; margin: 6px 0 0; font: inherit; max-height: 220px; overflow: auto; }
+.bprun summary { cursor: pointer; } .bprun > summary .m { display: inline-flex; width: calc(100% - 20px); vertical-align: top; }
+.bprun .m { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+.bprun .req { margin: 8px 0; color: var(--muted); } .bprun .answer { font-size: 14px; max-height: 420px; overflow: auto; margin: 8px 0; }
+.bprun .who { margin: 4px 0; } .bprun .who > div { padding: 4px 0 6px 18px; max-height: 260px; overflow: auto; }
+.bprun .why { color: var(--bad-ink); margin: 8px 0; white-space: pre-wrap; }
 .badge.running { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent-ink, var(--text)); }
 .badge.cancelled { background: var(--surface3); color: var(--muted); }
+.bphero { max-width: 860px; margin: 4vh auto 0; text-align: center; } .bphero h2 { font: 650 22px/1.3 var(--font-display); margin: 0 0 8px; } .bphero > p { color: var(--muted); margin: 0 auto 22px; max-width: 60ch; }
+.bptpls { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); text-align: left; }
+.bptpl { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border-radius: var(--r-sm); border: 1px solid var(--line2); background: var(--surface2); cursor: pointer; text-align: left; white-space: normal; }
+.bptpl b { font-size: 13.5px; color: var(--text); } .bptpl span { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.bpdlg .bptpl input { position: absolute; opacity: 0; pointer-events: none; } .bptpl:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+.bptpl:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bphead { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; } .bphead #bpname { flex: 1 1 220px; min-width: 0; max-width: 340px; font-weight: 650; } .bphead #bpdesc { flex: 3 1 260px; min-width: 0; }
+.bptoolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.bptoolbar .grow { flex: 1; } .bpdirty { font-size: 12.5px; color: var(--muted); } .bpdirty.on { color: var(--warn-ink); font-weight: 600; }
+.bpnote { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; padding: 9px 12px; border-radius: var(--r-sm); font-size: 13px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.bpnote.bad { border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 10%, transparent); color: var(--bad-ink); } .bpnote > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .bpedit { display: flex; gap: 14px; align-items: flex-start; }
 .bpcanvaswrap { flex: 1; min-width: 0; }
-.bpcanvas { position: relative; overflow: auto; height: min(66vh, 640px); border: 1px solid var(--line); border-radius: var(--card);
-  background: radial-gradient(circle, var(--line) 1px, transparent 1px) 0 0/22px 22px, var(--surface2); touch-action: none; }
-.bpsize { position: relative; width: 2200px; height: 1500px; }
+.bpcanvas { position: relative; overflow: auto; height: min(56vh, 560px); border: 1px solid var(--line2); border-radius: var(--r);
+  background: radial-gradient(circle, var(--line2) 1px, transparent 1px) 0 0/22px 22px local, var(--bg); cursor: grab; }
+.bpsize { position: relative; }
 .bpwirelayer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.bpwirelayer path { pointer-events: stroke; cursor: pointer; }
-.bpnode { position: absolute; width: 190px; padding: 9px 11px; border: 1.5px solid var(--line); border-radius: 12px;
-  background: var(--surface1); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: grab; user-select: none; }
+.bpwirelayer .w { fill: none; stroke: var(--muted); stroke-width: 2; } .bpwirelayer .hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: pointer; }
+.bpwirelayer g:hover .w { stroke: var(--bad); stroke-width: 3; } .bpwirelayer .tmp { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 6 5; }
+.bpnode { position: absolute; width: 190px; padding: 10px 12px; border: 1.5px solid var(--line2); border-radius: 12px; touch-action: none;
+  background: linear-gradient(var(--surface2), var(--surface2)) var(--bg); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: grab; user-select: none; }
+.bpnode:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .bpnode.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
-.bpnode.wirefrom { border-color: var(--accent); }
-.bpnode.drag { cursor: grabbing; opacity: .92; }
-.bpnode .t { font: 650 13px/1.25 var(--font-display); overflow-wrap: anywhere; padding-right: 14px; }
-.bpnode .s { font-size: 11px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
-.bpnode .dot { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--surface3); border: 1px solid var(--line); }
-.bpnode .dot.ok { background: var(--good, #3fb56b); border-color: transparent; }
-.bpnode .bplead { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 1px 5px;
-  border-radius: 4px; background: var(--accent, #6b8afd); color: #fff; vertical-align: 1px; }
-.bpnode .dot.error, .bpnode .dot.cancelled { background: var(--bad, #d05656); border-color: transparent; }
-.bpnode .dot.running { background: var(--accent); border-color: transparent; animation: bppulse 1.1s infinite; }
-@keyframes bppulse { 50% { opacity: .35; } }
-.bpport { position: absolute; top: 50%; width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--muted);
-  background: var(--surface1); transform: translateY(-50%); cursor: crosshair; padding: 0; }
-.bpport.in { left: -8px; } .bpport.out { right: -8px; }
-.bpport:hover, .bpport.on { border-color: var(--accent); background: var(--accent); }
-.bpinsp { width: 300px; flex: none; display: grid; gap: 10px; align-content: start; }
-@media (max-width: 900px) { .bpedit { flex-direction: column; } .bpinsp { width: 100%; } }
-.bpinsp .card { padding: 12px 14px; }
-.bpinsp label { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
-.bpinsp input[type=text], .bpinsp select, .bpinsp textarea { width: 100%; }
-.bpinsp textarea { min-height: 110px; }
-.bptoolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
-.bptoolbar .grow { flex: 1; }
-.bphint { font-size: 12px; color: var(--muted); }
-.bprundlg form, .bpdlg form { display: grid; gap: 10px; }
+.bpnode.st-running { border-color: var(--accent); } .bpnode.st-error { border-color: var(--bad); } .bpnode.st-ok { border-color: color-mix(in srgb, var(--fast) 65%, var(--line2)); }
+.bpcanvas.wiring .bpnode:not(.wirefrom) { cursor: pointer; border-style: dashed; border-color: var(--accent); }
+.bpnode.wirefrom { border-color: var(--accent); } .bpnode.drag { cursor: grabbing; opacity: .92; }
+.bpnode .t { display: flex; gap: 7px; align-items: flex-start; font: 650 13px/1.3 var(--font-display); overflow-wrap: anywhere; } .bpnode .t > span:last-child { min-width: 0; }
+.bpnode .n { flex: none; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border-radius: 9px; background: var(--surface3); border: 1px solid var(--line); font: 700 10.5px/1 var(--font-body); color: var(--muted); }
+.bpnode .s { font-size: 11.5px; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; } .bpnode .s.miss { color: var(--warn-ink); }
+.bpnode .st { margin-top: 6px; font-size: 11px; font-weight: 650; color: var(--muted); } .bpnode.st-running .st { color: var(--text); animation: bppulse 1.4s infinite; } .bpnode.st-ok .st { color: var(--good-ink); } .bpnode.st-error .st { color: var(--bad-ink); }
+.bpnode .bplead { font-size: 10.5px; font-weight: 650; padding: 1px 7px; border-radius: var(--pill); border: 1px solid var(--accent); color: var(--text); }
+@keyframes bppulse { 50% { opacity: .5; } } @media (prefers-reduced-motion: reduce) { .bpnode .st { animation: none !important; } }
+.bpport { position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted);
+  background: linear-gradient(var(--surface2), var(--surface2)) var(--bg); transform: translateY(-50%); cursor: crosshair; padding: 0; touch-action: none; }
+.bpport::after { content: ""; position: absolute; inset: -11px; } .bpport.in { left: -10px; } .bpport.out { right: -10px; }
+.bpport:hover:not(:disabled), .bpnode.wirefrom .bpport.out { border-color: var(--accent); background: var(--accent); } .bpport:active:not(:disabled) { transform: translateY(-50%); }
+.bpinsp { width: 320px; flex: none; min-width: 0; }
+.bptabs { display: flex; gap: 4px; margin-bottom: 10px; padding: 3px; border-radius: var(--r-sm); background: var(--surface3); } .bptabs button { flex: 1; border-color: transparent; background: none; padding: 5px 10px; font-size: 12.5px; color: var(--muted); }
+.bptabs button[aria-selected=true] { background: linear-gradient(var(--surface2), var(--surface2)) var(--bg); color: var(--text); font-weight: 650; }
+.bptabs button { box-shadow: none !important; border-color: transparent !important; } .bptabs button[aria-selected=false] { background: none !important; } .bptabs button[aria-selected=true] { border-color: var(--line2) !important; }
+.bpinsp .card { padding: 14px 16px; margin: 0; display: grid; gap: 14px; }
+.bpinsp label { display: grid; gap: 5px; font-size: 12.5px; color: var(--text); font-weight: 600; } .bpinsp label.inl { display: flex; gap: 9px; align-items: flex-start; font-weight: 500; }
+.bpinsp input[type=text], .bpinsp select, .bpinsp textarea { width: 100%; font-weight: 400; } .bpinsp textarea { min-height: 120px; padding: 8px 10px; resize: vertical; }
+.bpinsp fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; } .bpinsp legend { font-size: 12.5px; font-weight: 600; padding: 0 0 6px; }
+.bphint { font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.45; } .bphint.warn { color: var(--warn-ink); }
+.bplow { margin: 14px 0 0; padding: 12px 16px; } .bplow .bptabs { max-width: 300px; margin-bottom: 8px; }
+@media (max-width: 900px) { .bpedit { flex-direction: column; align-items: stretch; } .bpinsp { width: 100%; } .bpcanvas { height: 46vh; } .bpmore { margin-left: 0; } .bpmore .menu { right: auto; left: 0; } .bptoolbar .grow { flex-basis: 100%; height: 0; } }
+.bprundlg form, .bpdlg form { display: grid; gap: 12px; }
 .bprundlg.dlg, .bpdlg.dlg { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; }
-.bprundlg form label, .bpdlg form label { display: grid; gap: 4px; margin: 0; font-size: 12.5px; color: var(--muted); }
-.bprundlg form label.inl, .bpdlg form label.inl { display: flex; align-items: center; gap: 8px; }
-.bprundlg textarea { min-height: 90px; }
-.bpsay { font-size: 12.5px; min-height: 1.4em; overflow-wrap: anywhere; } .bpsay.err { color: var(--bad-ink); }
+.bprundlg form > label, .bpdlg form > label { display: grid; gap: 4px; margin: 0; font-size: 12.5px; color: var(--muted); }
+.bpdlg form .bptpl { display: grid; margin: 0; align-items: start; }
+.bprundlg textarea { min-height: 110px; } .bpdlg textarea { min-height: 60px; }
 /* newsroom */
 .nr { container-type: inline-size; }
 .nrnotes { margin-bottom: 14px; }
@@ -1234,7 +1263,7 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
       <i class="rsep" aria-hidden="true"></i>
       <button class="rbtn" data-page="newsroom" data-tip="Newsroom: tiles that follow news and posts and notify you. Ask in the chat to add one" aria-label="Newsroom"><svg class="ic"><use href="#i-news"/></svg><i class="count" id="nrcount" hidden></i></button>
       <button class="rbtn" data-page="calendar" data-tip="Calendar: tasks the assistant does on a day" aria-label="Calendar"><svg class="ic"><use href="#i-cal"/></svg><i class="count" id="calcount" hidden></i></button>
-      <button class="rbtn" data-page="blueprint" data-tip="Blueprint: workflows of assistants, drawn as a node graph" aria-label="Blueprint"><svg class="ic"><use href="#i-nodes"/></svg></button>
+      <button class="rbtn" data-page="blueprint" data-tip="Blueprints: teams of assistants that do a job together" aria-label="Blueprints"><svg class="ic"><use href="#i-nodes"/></svg></button>
     </div>
     <div class="grow"></div>
     <button class="rbtn" data-page="settings" id="setbtn" data-tip="Settings: models and search, devices, status and updates" aria-label="Settings"><svg class="ic"><use href="#i-sliders"/></svg><i class="count" id="updcount" hidden></i></button>
@@ -1342,7 +1371,7 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
   <main class="page" id="page-blueprint" aria-labelledby="bptitle" hidden>
     <header class="pagehead">
       <button type="button" class="back" data-back title="Back to the chat (Esc)"><svg class="ic"><use href="#i-back"/></svg><span>Chat</span></button>
-      <div class="ptitle"><h1 id="bptitle" tabindex="-1">Blueprint</h1><span class="psub">Workflows of assistants: place them, describe their part, wire the order, run the team</span></div>
+      <div class="ptitle"><h1 id="bptitle" tabindex="-1">Blueprints</h1><span class="psub">Teams of assistants that work through a job together</span></div>
       <div class="pageacts" id="bpacts"></div>
     </header>
     <div class="pagebody"><div class="pagewrap" id="bp"></div></div>
@@ -1416,20 +1445,23 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
 </dialog>
 <dialog class="dlg bprundlg" id="bprundlg" aria-labelledby="bprunh">
   <form id="bprunform" autocomplete="off">
-    <h3 id="bprunh">Run a blueprint</h3>
-    <div class="kv" id="bprunteam"></div>
-    <label>What should the team work on? <textarea name="request" placeholder="Ship the landing page: research it, build it, test it"></textarea></label>
-    <div class="kv">The whole team runs in one session of its own, each worker a turn of it, in the order the wires say. Nobody is there to answer their questions.</div>
-    <div class="rverr" id="bprunerr" hidden></div>
+    <h3 id="bprunh">Run the team</h3>
+    <div id="bprunteam"></div>
+    <label>What should the team do? <textarea name="request" maxlength="2000" placeholder="Write a one page article about honey bees for ten year olds"></textarea></label>
+    <div><button type="button" class="linkbtn" id="bprunlast" hidden>Use the last request again</button></div>
+    <div class="kv">Include everything they need to know: they cannot ask you questions while they work.</div>
+    <div class="rverr" id="bprunerr" role="alert" hidden></div>
     <div class="btnrow"><button type="button" id="bpruncancel">Cancel</button><button class="primary" type="submit" id="bprunok">Run the team</button></div>
   </form>
 </dialog>
 <dialog class="dlg bpdlg" id="bpnewdlg" aria-labelledby="bpnewh">
   <form id="bpnewform" autocomplete="off">
     <h3 id="bpnewh">New blueprint</h3>
-    <label>Name <input type="text" name="name" maxlength="80" placeholder="Ship the landing page"></label>
-    <label>What is this team for? <textarea name="description" placeholder="Research, build and test a page, in that order"></textarea></label>
-    <div class="btnrow"><button type="button" id="bpnewcancel">Cancel</button><button class="primary" type="submit" id="bpnewok">Create and draw it</button></div>
+    <div class="bptpls" id="bpnewtpls" role="radiogroup" aria-label="Start from"></div>
+    <label>Name <input type="text" name="name" maxlength="80" placeholder="Article team"></label>
+    <label>What is it for? (optional) <textarea name="description" maxlength="4000" placeholder="Research a topic, write it up, then edit it"></textarea></label>
+    <div class="rverr" id="bpnewerr" role="alert" hidden></div>
+    <div class="btnrow"><button type="button" id="bpnewcancel">Cancel</button><button class="primary" type="submit" id="bpnewok">Create</button></div>
   </form>
 </dialog>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
@@ -3235,83 +3267,193 @@ $("page-calendar").addEventListener("click", async (ev) => {
 });
 
 // ---- blueprint: workflows of assistants as a node graph (jevh/blueprint.py) ----
-const BP = {data: null, rev: -1, open: new Set(), runs: {}, editing: null, sel: null, wireFrom: null,
-            nodeStates: {}, busy: new Set(), boot: Date.now(), drag: null,
-            feed: {}, watch: new Set(), feedLoaded: new Set()};   // (Watch: what a running team's workers are doing)
+// The editor works on a copy of its own (BP.draft): the page is refreshed whenever any blueprint changes or runs, and a
+// refresh must never take away what is being drawn. Only Save writes the copy back.
+const BP = {data: null, rev: -1, open: new Set(), runs: {}, editing: null, draft: null, dirty: false, stale: false, sel: null,
+            wireFrom: null, wire: null, tab: "team", low: "activity", err: "", steps: {}, boot: Date.now(), drag: null, limits: null,
+            feed: {}, watch: new Set(), feedLoaded: new Set(), feedAsked: new Set()};   // (watch: what a running team is doing)
 const bpPost = (path, body) => api(path, {method: "POST", body: JSON.stringify(body || {})});
-const bpPersonaLabel = (n) => n.kind === "block" ? `block: blueprint #${n.block}` : (n.persona || "Jev routes it");
+const bpFind = (id) => ((BP.data || {}).blueprints || []).find((x) => x.id === id);
+const bpName = (n) => n.title || (n.kind === "block" ? ((bpFind(n.block) || {}).name || "Saved team") : n.persona || "Assistant");
+const bpWho = (n) => n.kind === "block" ? `Saved team: ${(bpFind(n.block) || {}).name || `#${n.block}`}` : (n.persona || "Assistant chosen automatically");
+const bpCopy = (b) => JSON.parse(JSON.stringify(b));
+const BP_WORDS = {ok: "Finished", error: "Failed", cancelled: "Stopped", interrupted: "Interrupted", queued: "Waiting", running: "Working", skipped: "Skipped", round: "Working"};
+const bpWord = (s) => BP_WORDS[s] || s;
+const BP_TPL = {
+  blank: {name: "Start empty", what: "One assistant. Add the rest yourself.", nodes: [["n1", "", "", 60, 60]], edges: []},
+  research: {name: "Research and write", what: "Two assistants research at the same time, a third writes it up.", options: {parallel: 2},
+    nodes: [["a", "Research: basics", "Research the main facts about the topic. Save them in basics.md, with sources.", 60, 50],
+            ["b", "Research: examples", "Find real examples, numbers and quotes about the topic. Save them in examples.md, with sources.", 60, 210],
+            ["c", "Writer", "Write the piece from the research. Use only facts the research found. Save it as a file.", 350, 130]],
+    edges: [["a", "c"], ["b", "c"]]},
+  build: {name: "Plan, build, test", what: "One plans, one builds from the plan, one tests and fixes it.",
+    nodes: [["a", "Planner", "Write SPEC.md: what to build, the features as a checklist, and the files it needs. Write no code.", 60, 70],
+            ["b", "Builder", "Build all of it, following SPEC.md. Get a working version first, then add the rest.", 330, 70],
+            ["c", "Tester", "Run it and try every feature in SPEC.md. Fix what is broken and list what you checked.", 600, 70]],
+    edges: [["a", "b"], ["b", "c"]]},
+  led: {name: "Team with a leader", what: "A leader hands out the work, reads it and sends it back if needed.",
+    nodes: [["a", "Specialist 1", "Describe what this assistant is good at and what it should make.", 60, 50],
+            ["b", "Specialist 2", "Describe what this assistant is good at and what it should make.", 60, 210],
+            ["c", "Leader", "Keep the parts consistent, and judge the work against the request.", 350, 130, true]],
+    edges: [["a", "c"], ["b", "c"]]}};
 
 async function refreshBlueprint(force = false) {
   try {
-    const d = await api(`/api/blueprint${force || BP.rev < 0 ? "" : `?rev=${BP.rev}`}`);
+    const d = await api(`/api/blueprint${force === true || BP.rev < 0 ? "" : `?rev=${BP.rev}`}`);
     if (d.unchanged) return;
     BP.data = d; BP.rev = d.rev;
-    if (S.view === "blueprint") renderBlueprint();
+    if (S.view === "blueprint") bpSync();
   } catch { /* the page retries on the next event or poll */ }
 }
+async function bpLoadLimits() {   // how many may work at once here (a server started before this page was updated: 2)
+  try { BP.limits = await api("/api/blueprint/limits"); } catch { BP.limits = null; }
+  if (BP.editing && S.view === "blueprint" && !BP.sel) bpPaintInsp();
+}
+function bpSync() {   // fresh data has come: show it, and leave the drawing alone
+  if (!BP.editing) { renderBlueprint(); return; }
+  const live = bpFind(BP.editing);
+  if (!live) { bpLeave(); toast("That blueprint was deleted."); return; }
+  if (live.updated !== BP.draft.updated) {
+    if (!BP.dirty) { BP.draft = bpCopy(live); if (!curNode(BP.sel)) BP.sel = null; renderBpEditor(); return; }
+    BP.stale = true; bpPaintTools();
+  }
+  bpPaintRun(BP.editing);
+}
+const BP_DOT = (d) => { let st = BP.steps[d.bp]; if (!st || (d.run && st.run !== d.run)) st = BP.steps[d.bp] = {run: d.run, steps: {}}; return st.steps; };
 function blueprintEvent(e) {
   const d = e.data || {};
   if (e.kind === "blueprint_activity") { bpFeedAdd(d.bp, d); return; }
-  if (e.kind === "blueprint_step" && BP.editing && d.bp === BP.editing) {   // watch the team work, node by node
-    BP.nodeStates[d.id] = d.status;
-    const el = document.querySelector(`.bpnode[data-bpn="${CSS.escape(d.id)}"] .dot`);
-    if (el) el.className = `dot ${d.status === "running" ? "running" : d.status === "ok" ? "ok" : d.status === "error" ? "error" : (d.status === "cancelled" || d.status === "skipped") ? "cancelled" : ""}`;
-    return;
-  }
-  if ((e.kind === "blueprint_done") && e.ts * 1000 > BP.boot - 1500) {
-    const t = document.createElement("div"); t.className = "toast";
-    t.textContent = `Blueprint "${d.bp}" ${d.status === "ok" ? "finished" : d.status}: ${(d.error || d.answer || "").slice(0, 140)}`;
-    $("toasts").append(t); setTimeout(() => t.remove(), 9000);
+  if (e.kind === "blueprint_step") { BP_DOT(d)[d.id] = {title: d.title, status: d.status}; bpPaintRun(d.bp); return; }
+  if (e.kind === "blueprint_done" && e.ts * 1000 > BP.boot - 1500) {
+    toast(`Blueprint "${d.bp}" ${d.status === "ok" ? "finished" : d.status === "cancelled" ? "was stopped" : "did not finish"}: ${(d.error || d.answer || "").slice(0, 140)}`, d.status === "error");
+    delete BP.runs[d.id]; BP.open.add(d.id);      // (the result is what you wait for: open it)
+    if (BP.editing === d.id) { BP.low = "results"; bpPaintLow(); }
   }
   refreshBlueprint();
 }
 
+// -- the shape of a team, in words ---------------------------------------------------------------------
+const bpLeadOf = (b, id) => b.edges.map((e) => e.from === id && b.nodes.find((x) => x.id === e.to && x.lead)).find(Boolean) || null;
+function bpDepths(b) {   // node id -> the step it works in (1, 2, ...); a leader's own team works when the leader does
+  const d = {}, left = new Set(b.nodes.map((n) => n.id));
+  while (left.size) {
+    const now = [...left].filter((id) => !b.edges.some((e) => e.to === id && left.has(e.from)));
+    if (!now.length) { left.forEach((id) => { d[id] = 1; }); break; }
+    for (const id of now) {
+      d[id] = Math.max(1, ...b.edges.filter((e) => e.to === id).map((e) => d[e.from] + (bpLeadOf(b, e.from) ? 0 : 1)));
+      left.delete(id);
+    }
+  }
+  return d;
+}
+const bpLed = (b) => (b.options || {}).mode === "lead";
+function bpStages(b) {   // [[nodes that may work at the same time], ...]; the members of a leader's team are named with it
+  const d = bpDepths(b), out = [];
+  for (const n of b.nodes) if (!bpLeadOf(b, n.id)) (out[d[n.id]] = out[d[n.id]] || []).push(n);
+  return out.filter(Boolean);
+}
+function bpWidest(b) {   // the most that could ever work at once in this drawing
+  if (bpLed(b)) return b.nodes.length;
+  return Math.max(1, ...bpStages(b).map((s) => s.length), ...b.nodes.filter((n) => n.lead).map((n) => b.edges.filter((e) => e.to === n.id).length));
+}
+function bpFlow(b, states) {   // the team as a line: A, B then C
+  const st = (states || {}).steps || {};
+  const pill = (n) => `<span class="p ${esc((st[n.id] || {}).status || "")}">${esc(bpName(n))}</span>`;
+  if (bpLed(b)) return `<div class="bpflow"><span>Leader (${esc(b.options.lead_persona || "chosen automatically")}) directs</span>${b.nodes.map(pill).join("")}</div>`;
+  return `<div class="bpflow">${bpStages(b).map((s) => s.map((n) => {
+    const team = n.lead ? b.edges.filter((e) => e.to === n.id).map((e) => b.nodes.find((x) => x.id === e.from)).filter(Boolean) : [];
+    return pill(n) + (team.length ? `<span>directs</span>${team.map(pill).join("")}` : "");
+  }).join("")).join('<span aria-label="then">→</span>')}</div>`;
+}
+const bpParallel = (b) => (b.options || {}).parallel || (BP.limits || {}).parallel || 1;
+
+// -- a run as it goes: what is working, how far it is ---------------------------------------------------
+function bpProgress(b) {
+  if (!b || !b.running) return "";
+  const act = b.active || {status: "running"}, st = (BP.steps[b.id] || {}).steps || {};
+  if (act.status === "queued") return `<div class="bpprog" role="status"><div class="l"><b>Waiting to start</b></div><div class="bphint">Another team is running. Teams run one at a time.</div></div>`;
+  const ended = b.nodes.filter((n) => ["ok", "error", "skipped", "cancelled"].includes((st[n.id] || {}).status)).length;
+  const busy = Object.entries(st).filter(([, s]) => s.status === "running" || s.status === "round").map(([id, s]) => id === "__check__" ? "Final check" : (s.title || id));
+  const min = act.started ? bpDur(Math.max(0, Date.now() / 1000 - act.started)) : "";
+  return `<div class="bpprog" role="status"><div class="l"><b>${busy.length ? `Working: ${esc(busy.join(", "))}` : "Starting..."}</b><span>${ended} of ${b.nodes.length} done${min ? `, ${min}` : ""}</span></div>
+    <div class="bpbar" aria-hidden="true"><i style="width:${Math.round(100 * ended / Math.max(1, b.nodes.length))}%"></i></div>${bpNowLine(b.id)}</div>`;
+}
+function bpPaintRun(id) {   // only what shows the run: never the text being typed, nor the canvas's place
+  if (S.view !== "blueprint") return;
+  const b = bpFind(id); if (!b) return;
+  document.querySelectorAll(`[data-bpprog="${id}"]`).forEach((el) => { el.innerHTML = bpProgress(b); });
+  const flow = document.querySelector(`.bpc[data-bpc="${id}"] .bpflow`);
+  if (flow && b.running) flow.outerHTML = bpFlow(b, BP.steps[id]);
+  if (BP.editing !== id) return;
+  const st = (BP.steps[id] || {}).steps || {};
+  document.querySelectorAll("#bpsize .bpnode").forEach((el) => {
+    const s = (st[el.dataset.bpn] || {}).status || "";
+    el.classList.remove("st-running", "st-ok", "st-error", "st-skipped", "st-cancelled");
+    if (s) el.classList.add(`st-${s === "round" ? "running" : s}`);
+    const line = el.querySelector(".st"); line.textContent = s ? bpWord(s) : ""; line.hidden = !s;
+  });
+  bpDrawWires(); bpPaintTools();
+}
+setInterval(() => {   // (the clock on a running team; asks the server nothing)
+  if (S.view === "blueprint" && !document.hidden && BP.data) for (const b of BP.data.blueprints) if (b.running) document.querySelectorAll(`[data-bpprog="${b.id}"]`).forEach((el) => { el.innerHTML = bpProgress(b); });
+}, 5000);
+
 // -- the list of blueprints -------------------------------------------------------------------------
+const bpTplCards = (radio) => Object.entries(BP_TPL).map(([k, t]) => radio
+  ? `<label class="bptpl"><input type="radio" name="tpl" value="${k}" ${k === radio ? "checked" : ""}><b>${esc(t.name)}</b><span>${esc(t.what)}</span></label>`
+  : `<button type="button" class="bptpl" data-bpact="new" data-tpl="${k}"><b>${esc(t.name)}</b><span>${esc(t.what)}</span></button>`).join("");
 function renderBlueprint() {
-  const acts = $("bpacts");
-  acts.innerHTML = BP.editing
-    ? `<button type="button" data-bpact="back">Done drawing</button>`
+  $("bpacts").innerHTML = BP.editing
+    ? `<button type="button" data-bpact="back">All blueprints</button>`
     : `<button class="primary" data-bpact="new">New blueprint</button>`;
   if (BP.editing) { renderBpEditor(); return; }
-  const d = BP.data || {blueprints: []};
-  const cards = d.blueprints.map(bpCard).join("");
-  $("bp").innerHTML = `
-    ${d.blueprints.length ? `<div class="bpcards">${cards}</div>`
-      : `<div class="empty">No blueprints yet. A blueprint is a team of assistants drawn as a graph: place each
-         worker, write the part it plays, wire the order, and run it with a request. <b>New blueprint</b> to draw one, or ask in the chat to
-         compose one ("spin up a team for X").</div>`}
-    <div class="kv" style="margin-top:12px">Runs happen when you ask: the page runs a team now, or
-      <code>paragon blueprint run &lt;id&gt; "the request"</code> from a terminal. Every run is one session in History.</div>`;
-  for (const b of d.blueprints) if (BP.open.has(b.id) && BP.runs[b.id] === undefined) bpLoadRuns(b.id);
+  if (!BP.data) { $("bp").innerHTML = '<div class="empty">Loading...</div>'; return; }
+  const list = BP.data.blueprints;
+  $("bp").innerHTML = list.length ? `<div class="bpcards">${list.map(bpCard).join("")}</div>
+      <div class="kv" style="margin-top:14px">You can also ask in the chat: &ldquo;make a team that researches a topic and writes an article&rdquo;. Every run is kept in History.</div>`
+    : `<div class="bphero"><h2>Put a team of assistants on a job</h2>
+        <p>Give each assistant a part, and connect them in the order they should work. Each one sees what the ones before it made. Then tell the team what to do.</p>
+        <div class="bptpls">${bpTplCards()}</div>
+        <p style="margin-top:22px">Or ask in the chat: &ldquo;make a team that researches a topic and writes an article&rdquo;.</p></div>`;
+  for (const b of list) {
+    if (BP.open.has(b.id) && BP.runs[b.id] === undefined) bpLoadRuns(b.id);
+    if (b.running && !BP.feedLoaded.has(b.id)) bpFeedLoad(b.id);     // (opened mid-run: how far it is)
+  }
 }
 function bpCard(b) {
-  const open = BP.open.has(b.id);
-  const last = b.last;
+  const open = BP.open.has(b.id), watch = BP.watch.has(b.id), last = b.last, at = Math.min(bpParallel(b), bpWidest(b));
+  const how = last ? (last.status === "ok" ? `Last run finished ${agoStr(last.finished)}` : `<b class="bad">Last run ${esc(bpWord(last.status).toLowerCase())}</b> ${agoStr(last.finished)}`) : "Not run yet";
   return `<section class="card bpc" data-bpc="${b.id}">
-    <div class="bph"><h3>${esc(b.name)}</h3>${b.is_block ? `<i class="blk" title="Saved as a block: other blueprints can use this team as one node">block</i>` : ""}
-      ${b.running ? `<span class="badge running">running</span>` : ""}</div>
-    <div class="bpstat">${b.nodes.length} node${b.nodes.length === 1 ? "" : "s"}, ${b.edges.length} wire${b.edges.length === 1 ? "" : "s"}
-      ${last ? ` - last run ${esc(last.status)} ${agoStr(last.finished)}` : " - never run"}</div>
-    ${b.running ? bpNowLine(b.id) : ""}
+    <div class="bph"><h3>${esc(b.name)}</h3>${b.is_block ? `<i class="blk" title="Other blueprints can use this team as one step">reusable</i>` : ""}
+      ${b.running ? `<span class="badge running">${(b.active || {}).status === "queued" ? "waiting" : "running"}</span>` : ""}</div>
     ${b.description ? `<p class="bpdesc">${esc(b.description)}</p>` : ""}
-    <div class="btnrow"><button type="button" data-bpact="edit" data-id="${b.id}">Draw it</button>
-      <button type="button" data-bpact="watch" data-id="${b.id}" aria-expanded="${BP.watch.has(b.id)}"
-        title="See what each worker is doing">${BP.watch.has(b.id) ? "Hide activity" : b.running ? "Watch" : "Activity"}</button>
-      <button type="button" data-bpact="run" data-id="${b.id}" ${b.running ? "disabled" : ""}>Run</button>
-      <button type="button" data-bpact="stop" data-id="${b.id}" ${b.running ? "" : "hidden"}>Stop</button>
-      <button type="button" data-bpact="block" data-id="${b.id}">${b.is_block ? "Un-block" : "Save as block"}</button>
-      <button type="button" data-bpact="delete" data-id="${b.id}">Delete</button><span class="grow"></span>
-      <button type="button" data-bpact="runs" data-id="${b.id}" aria-expanded="${open}">${open ? "Hide runs" : "Runs"}</button></div>
-    ${BP.watch.has(b.id) ? `<div class="bpwatch" data-bpfeed="${b.id}">${bpFeedHtml(b.id, null)}</div>` : ""}
-    ${open ? `<div class="bpruns">${bpRuns(b.id)}</div>` : ""}</section>`;
+    ${bpFlow(b, b.running ? BP.steps[b.id] : null)}
+    <div data-bpprog="${b.id}">${bpProgress(b)}</div>
+    <div class="bpstat">${b.nodes.length} assistant${b.nodes.length === 1 ? "" : "s"}, ${at > 1 ? `up to ${at} at the same time` : "one at a time"}. ${how}</div>
+    <div class="btnrow">${b.running ? `<button type="button" data-bpact="stop" data-id="${b.id}">Stop</button>` : `<button type="button" class="primary" data-bpact="run" data-id="${b.id}">Run</button>`}
+      <button type="button" data-bpact="edit" data-id="${b.id}">Edit</button>
+      <button type="button" data-bpact="runs" data-id="${b.id}" aria-expanded="${open}">${open ? "Hide results" : "Results"}</button>
+      <button type="button" data-bpact="watch" data-id="${b.id}" aria-expanded="${watch}" title="What each assistant is doing, step by step">${watch ? "Hide activity" : "Activity"}</button>
+      <details class="bpmore"><summary aria-label="More for ${esc(b.name)}">More</summary><div class="menu">
+        <button type="button" data-bpact="block" data-id="${b.id}">${b.is_block ? "Stop using as a step in other teams" : "Use as a step in other teams"}</button>
+        <button type="button" class="bad" data-bpact="delete" data-id="${b.id}">Delete</button></div></details></div>
+    ${watch ? `<div class="bpsec"><b>Activity</b><div class="bpwatch" data-bpfeed="${b.id}">${bpFeedHtml(b.id, null)}</div></div>` : ""}
+    ${open ? `<div class="bpsec"><b>Results</b><div class="bpruns">${bpRuns(b.id)}</div></div>` : ""}</section>`;
 }
+document.addEventListener("click", (ev) => { for (const m of document.querySelectorAll(".bpmore[open]")) if (!m.contains(ev.target)) m.open = false; });
 
-// -- Watch: what a running team's workers are doing, line by line (blueprint_activity events) ---------------------
+// -- Activity: what a running team's assistants are doing, line by line (blueprint_activity events) ---------------
 const BP_FEED_MAX = 400;
 async function bpFeedLoad(id) {
-  try { BP.feed[id] = (await api(`/api/blueprint/activity?id=${id}`)).items || []; } catch { BP.feed[id] = BP.feed[id] || []; }
-  BP.feedLoaded.add(id);
-  bpFeedPaint(id);
+  if (BP.feedAsked.has(id)) return;
+  BP.feedAsked.add(id);
+  try {
+    const d = await api(`/api/blueprint/activity?id=${id}`);
+    BP.feed[id] = d.items || [];
+    if (d.run && !(BP.steps[id] && BP.steps[id].run > d.run)) BP.steps[id] = {run: d.run, steps: d.steps || {}};
+  } catch { BP.feed[id] = BP.feed[id] || []; }
+  BP.feedAsked.delete(id); BP.feedLoaded.add(id);
+  bpFeedPaint(id); bpPaintRun(id);
 }
 function bpFeedAdd(id, item) {
   const f = BP.feed[id] = BP.feed[id] || [];
@@ -3325,11 +3467,10 @@ function bpFeedPaint(id) {   // repaint only the feed (and the "now" line), neve
   if (S.view !== "blueprint") return;
   for (const el of document.querySelectorAll(`[data-bpfeed="${id}"]`)) {
     const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 40;   // (follow the newest line unless scrolled up)
-    el.innerHTML = bpFeedHtml(id, el.dataset.node || (BP.editing === id ? BP.sel : null));
+    el.innerHTML = bpFeedHtml(id, BP.editing === id ? BP.sel : null);
     if (stick) el.scrollTop = el.scrollHeight;
   }
-  const now = document.querySelector(`.bpc[data-bpc="${id}"] .bpnow`);
-  if (now) now.outerHTML = bpNowLine(id);
+  document.querySelectorAll(`[data-bpprog="${id}"] .bpnow`).forEach((el) => { el.outerHTML = bpNowLine(id); });
 }
 function bpWhat(a) {   // one line of activity in words
   if (a.kind === "code") { const op = parseOps(a.text)[0]; return [op.past + (op.detail ? `: ${op.detail}` : ""), a.text]; }
@@ -3341,14 +3482,13 @@ function bpWhat(a) {   // one line of activity in words
 }
 function bpNowLine(id) {
   const f = BP.feed[id] || [], a = f[f.length - 1];
-  if (!a) return `<div class="bpnow kv">Working...</div>`;
-  return `<div class="bpnow kv"><b>${esc(a.title || a.persona || "Team")}</b>: ${esc(bpWhat(a)[0].slice(0, 160))}</div>`;
+  return a ? `<div class="bpnow">${esc(a.title || a.persona || "Team")}: ${esc(bpWhat(a)[0].slice(0, 160))}</div>` : `<div class="bpnow"></div>`;
 }
 function bpFeedHtml(id, node) {
   if (!BP.feedLoaded.has(id)) { bpFeedLoad(id); return '<div class="kv">Loading...</div>'; }
   let f = BP.feed[id] || [];
   if (node) f = f.filter((a) => a.node === node);
-  if (!f.length) return `<div class="kv">${node ? "Nothing from this worker yet." : "Nothing yet: start a run, and what each worker does shows up here as it does it."}</div>`;
+  if (!f.length) return `<div class="kv">${node ? "Nothing from this assistant yet." : "Nothing yet. Run the team, and you can follow each assistant's work here."}</div>`;
   return f.map((a) => {
     const [head, more] = bpWhat(a);
     const who = node ? "" : `<span class="badge">${esc(a.title || a.persona || "Team")}</span> `;
@@ -3357,16 +3497,18 @@ function bpFeedHtml(id, node) {
       ${more && more !== head ? `<details><summary>${a.kind === "code" ? "code" : "more"}</summary><pre>${esc(more)}</pre></details>` : ""}</div>`;
   }).join("");
 }
-function bpRuns(id) {
+function bpRuns(id) {   // the results: the newest run open, the older ones one click away
   const runs = BP.runs[id]; if (!runs) return '<div class="kv" style="padding:8px 0">Loading...</div>';
-  if (!runs.length) return '<div class="kv" style="padding:8px 0">No runs yet.</div>';
-  return runs.map((r) => `<div class="bprun"><div class="m"><span class="badge ${esc(r.status)}">${esc(r.status)}</span>
+  if (!runs.length) return '<div class="kv" style="padding:8px 0">No results yet. Run the team, and what it made shows up here.</div>';
+  const step = (s) => `<details class="who"><summary><span class="badge ${esc(s.status)}">${esc(bpWord(s.status))}</span> ${esc(s.title || s.id)}${s.seconds ? ` <span class="kv">${bpDur(s.seconds)}</span>` : ""}</summary>
+      <div>${s.error ? `<div class="why">${esc(s.error)}</div>` : ""}${s.answer ? `<div class="answer">${md(s.answer)}</div>` : s.error ? "" : '<span class="kv">No answer kept.</span>'}</div></details>`;
+  return runs.map((r, i) => `<details class="bprun" ${i === 0 ? "open" : ""}><summary><span class="m"><span class="badge ${esc(r.status)}">${esc(bpWord(r.status))}</span>
       <span>${esc(new Date((r.started || 0) * 1000).toLocaleString(undefined, {weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"}))}</span>
-      ${r.seconds ? `<span>${bpDur(r.seconds)}</span>` : ""}<span class="grow"></span>
-      ${/^\d{8}-\d{6}-[0-9a-f]{4}$/.test(r.session || "") ? `<button type="button" data-bpact="session" data-session="${esc(r.session)}" title="Carry on this run's session in the chat">Open session</button>` : ""}</div>
-      <div class="kv" style="margin:4px 0 0">Request: ${esc(r.request || "")}</div>
-      ${(r.nodes || []).map((s) => `<div class="m" style="margin-top:4px"><span class="badge ${esc(s.status)}">${esc(s.title || s.id)}</span> ${esc((s.error || s.answer || "").slice(0, 160))}</div>`).join("")}
-      ${r.error ? `<pre class="rverr">${esc(r.error)}</pre>` : ""}${r.answer ? `<pre>${esc(r.answer)}</pre>` : ""}</div>`).join("");
+      ${r.seconds ? `<span>took ${bpDur(r.seconds)}</span>` : ""}</span></summary>
+      <div class="req">You asked: ${esc(r.request || "")}</div>
+      ${r.error ? `<div class="why">${esc(r.error)}</div>` : ""}${r.answer ? `<div class="answer">${md(r.answer)}</div>` : ""}
+      ${(r.nodes || []).length ? `<div class="kv">What each assistant did:</div>${r.nodes.map(step).join("")}` : ""}
+      ${/^\d{8}-\d{6}-[0-9a-f]{4}$/.test(r.session || "") ? `<div style="margin:8px 0 4px"><button type="button" data-bpact="session" data-session="${esc(r.session)}" title="Open this run in the chat, to ask about it or carry on">Continue in the chat</button></div>` : ""}</details>`).join("");
 }
 const bpDur = (s) => s >= 90 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`;
 function agoStr(ts) {
@@ -3376,237 +3518,323 @@ function agoStr(ts) {
 }
 async function bpLoadRuns(id) {
   try { BP.runs[id] = (await api(`/api/blueprint/runs?id=${id}&limit=20`)).runs; } catch { BP.runs[id] = []; }
-  if (S.view === "blueprint" && !BP.editing) renderBlueprint();
+  if (S.view !== "blueprint") return;
+  if (BP.editing) { if (BP.editing === id) bpPaintLow(); } else renderBlueprint();
 }
 
-// -- the editor: the canvas --------------------------------------------------------------------------
+// -- the editor ---------------------------------------------------------------------------------------
+function curBp() { return BP.draft; }
+function curNode(id) { return BP.draft ? BP.draft.nodes.find((n) => n.id === id) : null; }
+function bpEdit(id, sel = null) {
+  const b = bpFind(id); if (!b) return;
+  Object.assign(BP, {editing: id, draft: bpCopy(b), dirty: false, stale: false, err: "", sel, tab: sel ? "agent" : "team", wireFrom: null, low: b.running || !b.last ? "activity" : "results"});
+  renderBlueprint();
+  $("bp").parentElement.scrollTop = 0;
+}
+function bpLeave() {
+  Object.assign(BP, {editing: null, draft: null, dirty: false, stale: false, err: "", sel: null, wireFrom: null});
+  renderBlueprint();
+}
+function bpTouch() { BP.dirty = true; BP.err = ""; bpPaintTools(); }
+addEventListener("beforeunload", (ev) => { if (BP.dirty) ev.preventDefault(); });
+
 function renderBpEditor() {
-  const b = BP.data.blueprints.find((x) => x.id === BP.editing);
-  if (!b) { BP.editing = null; renderBlueprint(); return; }
-  BP.nodeStates = BP.nodeStates || {};
-  const personas = Object.entries(S.personas || {});
-  const blocks = (BP.data.blueprints || []).filter((x) => x.id !== b.id);
+  const b = curBp();
   $("bp").innerHTML = `
-    <div class="bptoolbar">
-      <input type="text" id="bpname" value="${esc(b.name)}" maxlength="80" style="max-width:280px" aria-label="Blueprint name">
-      <input type="text" id="bpdesc" value="${esc(b.description || "")}" maxlength="4000" placeholder="What is this team for?" style="flex:1;min-width:200px" aria-label="Blueprint description">
-      <label class="inl" style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)">
-        <input type="checkbox" id="bpblock" ${b.is_block ? "checked" : ""}> save as block</label>
-      <span class="grow"></span>
-      <button type="button" id="bpaddagent" class="primary">+ Assistant</button>
-      <button type="button" id="bpaddblock" ${blocks.length ? "" : "disabled title='No other blueprint is saved yet to use as a block'"}>+ Block</button>
-      <button type="button" id="bpsave">Save</button>
-      <button type="button" id="bprunbtn">Run</button>
+    <div class="bphead">
+      <input type="text" id="bpname" value="${esc(b.name)}" maxlength="80" placeholder="Name this blueprint" aria-label="Blueprint name">
+      <input type="text" id="bpdesc" value="${esc(b.description || "")}" maxlength="4000" placeholder="What is this team for? (optional)" aria-label="What the team is for">
     </div>
+    <div class="bptoolbar" id="bptools"></div>
+    <div id="bpnotes"></div>
+    <div data-bpprog="${b.id}">${bpProgress(bpFind(b.id))}</div>
     <div class="bpedit">
       <div class="bpcanvaswrap">
-        <div class="bpcanvas" id="bpcanvas"><div class="bpsize" id="bpsize">
-          <svg class="bpwirelayer" id="bpwires"></svg>
-          ${b.nodes.map((n) => bpNodeHtml(n, b, personas, blocks)).join("")}
-        </div></div>
-        <div class="bphint" style="margin-top:6px">Drag nodes to place them. Click a node's right dot, then another
-          node, to wire the order. Click a wire to remove it. Each worker sees the request, its own description and
-          what the nodes wired into it produced.</div>
-        <div class="bpwatchhead"><b>Activity</b> <span class="kv" id="bpwatchwho">${BP.sel ? "this worker (click the canvas for the whole team)" : "the whole team (click a node for one worker)"}</span></div>
-        <div class="bpwatch tall" data-bpfeed="${b.id}">${bpFeedHtml(b.id, BP.sel)}</div>
+        <div class="bpcanvas" id="bpcanvas" aria-label="The team, as a drawing"><div class="bpsize" id="bpsize"></div></div>
+        <div class="bphint" id="bpcanvashint" style="margin-top:7px" aria-live="polite"></div>
       </div>
-      <aside class="bpinsp" id="bpinsp">${bpInspector(b, BP.sel)}</aside>
-    </div>`;
-  bpWireCanvas();
+      <aside class="bpinsp" id="bpinsp"></aside>
+    </div>
+    <section class="card bplow" id="bplow"></section>`;
+  bpPaintTools(); bpPaintCanvas(); bpPaintInsp(); bpPaintLow(); bpWireCanvas();
 }
-function bpNodeHtml(n, b, personas, blocks) {
-  const st = BP.nodeStates[n.id];
-  return `<div class="bpnode ${BP.sel === n.id ? "sel" : ""} ${BP.wireFrom === n.id ? "wirefrom" : ""}" data-bpn="${esc(n.id)}"
-      style="left:${n.x}px;top:${n.y}px" title="${esc(bpPersonaLabel(n))}">
-    <span class="dot ${st && st !== "queued" ? st : ""}"></span>
-    <button type="button" class="bpport in" data-port="in" data-n="${esc(n.id)}" title="wired into this node" aria-label="input"></button>
-    <div class="t">${n.lead ? `<span class="bplead" title="Leads the nodes wired into it">leads</span> ` : ""}${esc(n.title || (n.kind === "block" ? `Block #${n.block}` : n.persona || "assistant"))}</div>
-    <div class="s">${bpTeamNote(n, b)}${n.kind === "block" ? `block: blueprint #${n.block}` : esc(n.persona || "Jev routes it")}${n.desc ? ` - ${esc(n.desc.slice(0, 60))}` : ""}</div>
-    <button type="button" class="bpport out" data-port="out" data-n="${esc(n.id)}" title="wire this node into another" aria-label="output"></button>
+function bpPaintTools() {
+  const el = $("bptools"), b = curBp(); if (!el || !b) return;
+  const others = BP.data.blueprints.some((x) => x.id !== b.id), run = (bpFind(b.id) || {}).running;
+  const html = `<button type="button" id="bpaddagent">+ Assistant</button>
+    <button type="button" id="bpaddblock" ${others ? "" : "disabled"} title="${others ? "Use another blueprint as one step of this one" : "Make a second blueprint first: then you can use it as a step here"}">+ Saved team</button>
+    <button type="button" id="bptidy" title="Line the assistants up in the order they work">Tidy up</button><span class="grow"></span>
+    <span class="bpdirty ${BP.dirty ? "on" : ""}" role="status">${BP.dirty ? "Unsaved changes" : "Saved"}</span>
+    <button type="button" id="bpsave" ${BP.dirty ? "" : "disabled"}>Save</button>
+    ${run ? `<button type="button" data-bpact="stop" data-id="${b.id}">Stop</button>` : `<button type="button" id="bprunbtn" class="primary">${BP.dirty ? "Save and run" : "Run"}</button>`}`;
+  if (el._html !== html) { const was = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : ""; el.innerHTML = html; el._html = html; if (was && $(was)) $(was).focus(); }
+  $("bpnotes").innerHTML = (BP.err ? `<div class="bpnote bad" id="bperr" role="alert"><span>${esc(BP.err)}</span></div>` : "")
+    + (BP.stale ? `<div class="bpnote"><span>This blueprint was also changed somewhere else. Saving replaces that version with yours.</span><button type="button" data-bpact="reload">Load the other version</button></div>` : "");
+}
+function bpFail(msg) {   // said with the assistants' names: the store's own words may name a node by its id
+  for (const n of (BP.draft || {nodes: []}).nodes) msg = msg.split(`'${n.id}'`).join(`"${bpName(n)}"`);
+  if (BP.editing) { BP.err = msg; bpPaintTools(); $("bpnotes").scrollIntoView({block: "nearest"}); } else toast(msg, true);
+}
+function bpPaintCanvas() {
+  const size = $("bpsize"), b = curBp(); if (!size) return;
+  const d = bpDepths(b), had = document.activeElement && size.contains(document.activeElement) ? document.activeElement.dataset.bpn : null;
+  size.innerHTML = `<svg class="bpwirelayer" id="bpwires"></svg>${b.nodes.map((n) => bpNodeHtml(n, b, d)).join("")}`;
+  bpCanvasSize();
+  $("bpcanvas").classList.toggle("wiring", !!BP.wireFrom);
+  const from = BP.wireFrom && curNode(BP.wireFrom);
+  $("bpcanvashint").innerHTML = from ? `<b>Now click the assistant that should work after ${esc(bpName(from))}.</b> Press Esc to cancel.`
+    : b.nodes.length < 2 ? "Add another assistant to make a team. Click an assistant to say what it should do."
+    : "Drag from the dot on the right of an assistant to the one that should work after it. Click a line to remove it. The numbers show the order; assistants with the same number can work at the same time.";
+  if (had) { const el = size.querySelector(`[data-bpn="${CSS.escape(had)}"]`); if (el) el.focus({preventScroll: true}); }
+  bpPaintRun(b.id); bpDrawWires();
+}
+function bpCanvasSize() {
+  const b = curBp(), size = $("bpsize"), cv = $("bpcanvas");
+  size.style.width = `${Math.max(cv.clientWidth, ...b.nodes.map((n) => n.x + 260))}px`;
+  size.style.height = `${Math.max(cv.clientHeight, ...b.nodes.map((n) => n.y + 150))}px`;
+}
+function bpNodeHtml(n, b, d) {
+  const lead = bpLeadOf(b, n.id), num = bpLed(b) || lead ? "" : `<span class="n" title="Works in step ${d[n.id]}">${d[n.id]}</span>`;
+  return `<div class="bpnode ${BP.sel === n.id ? "sel" : ""} ${BP.wireFrom === n.id ? "wirefrom" : ""}" data-bpn="${esc(n.id)}" tabindex="0" role="button"
+      aria-label="${esc(bpName(n))}: ${esc(bpWho(n))}" style="left:${n.x}px;top:${n.y}px">
+    <button type="button" class="bpport in" data-port="in" data-n="${esc(n.id)}" title="Work comes in here" aria-label="work comes in" tabindex="-1"></button>
+    <div class="t">${num}<span>${esc(bpName(n))}</span></div>
+    ${n.lead ? `<div style="margin-top:4px"><span class="bplead">Leader</span></div>` : lead ? `<div class="s">in ${esc(bpName(lead))}'s team</div>` : ""}
+    <div class="s">${esc(bpWho(n))}</div>
+    ${n.desc ? `<div class="s">${esc(n.desc.slice(0, 60))}${n.desc.length > 60 ? "..." : ""}</div>` : n.kind === "agent" ? '<div class="s miss">Not told what to do yet</div>' : ""}
+    <div class="st" hidden></div>
+    <button type="button" class="bpport out" data-port="out" data-n="${esc(n.id)}" title="Drag to the assistant that works next" aria-label="connect to the next assistant" tabindex="-1"></button>
   </div>`;
 }
-function bpTeamNote(n, b) {
-  // a node wired into a lead is on its team: it works when the lead gives it a brief, not on its own
-  const lead = b.edges.map((e) => e.from === n.id && b.nodes.find((x) => x.id === e.to && x.lead)).find(Boolean);
-  return lead ? `<em>in ${esc(lead.title || lead.id)}'s team</em> · ` : "";
+function bpPaintLow() {   // under the canvas: the team's activity, or its results
+  const el = $("bplow"), id = BP.editing; if (!el || !id) return;
+  const n = curNode(BP.sel), act = BP.low === "activity";
+  if (!act && BP.runs[id] === undefined) bpLoadRuns(id);
+  el.innerHTML = `<div class="bptabs" role="tablist"><button type="button" role="tab" data-bplow="activity" aria-selected="${act}">Activity</button><button type="button" role="tab" data-bplow="results" aria-selected="${!act}">Results</button></div>
+    ${act ? `<div class="kv" id="bpwatchwho">${n ? `Only ${esc(bpName(n))}. Click an empty part of the drawing for the whole team.` : "The whole team. Click an assistant to see only its work."}</div>
+      <div class="bpwatch tall" data-bpfeed="${id}">${bpFeedHtml(id, BP.sel)}</div>` : `<div class="bpruns">${bpRuns(id)}</div>`}`;
 }
-function bpInspector(b, sel) {
-  const n = b.nodes.find((x) => x.id === sel);
-  if (!n) return `<div class="card kv">Click a node to describe its part: which assistant plays it, what it should
-    do, and where it sits in the order. Click the canvas background to deselect.</div>${bpOptionsCard(b)}`;
-  const personas = Object.entries(S.personas || {});
-  const blocks = (BP.data.blueprints || []).filter((x) => x.id !== b.id);
+function bpPaintInsp() {
+  const el = $("bpinsp"), b = curBp(); if (!el || !b) return;
+  const n = curNode(BP.sel), agent = BP.tab === "agent";
+  el.innerHTML = `<div class="bptabs" role="tablist"><button type="button" role="tab" data-bptab="agent" aria-selected="${agent}">Assistant</button><button type="button" role="tab" data-bptab="team" aria-selected="${!agent}">Team settings</button></div>
+    ${agent ? (n ? bpInspector(b, n) : `<div class="card"><div class="bphint">Click an assistant in the drawing to choose who it is and what it should do.</div></div>`) : bpOptionsCard(b)}`;
+}
+function bpInspector(b, n) {
+  const personas = Object.entries(S.personas || {}), blocks = BP.data.blueprints.filter((x) => x.id !== b.id);
+  const others = b.nodes.filter((x) => x.id !== n.id), into = new Set(b.edges.filter((e) => e.to === n.id).map((e) => e.from));
+  const about = n.persona && (S.personas[n.persona] || {}).description;
   return `<div class="card" data-bpinsp="${esc(n.id)}">
-    <div class="bph"><h3>${esc(n.title || n.id)}</h3><span class="grow"></span>
-      <button type="button" data-bpact="delnode" data-id="${esc(n.id)}" title="Remove this node">Remove</button></div>
-    <label>Title <input type="text" data-nf="title" value="${esc(n.title)}" maxlength="80" placeholder="${esc(n.kind === "block" ? `Block #${n.block}` : n.persona || "assistant")}"></label>
-    ${n.kind === "agent" ? `<label>Assistant
-      <select data-nf="persona"><option value="">Let Jev choose, as for any request</option>
-      ${personas.map(([pname]) => `<option value="${esc(pname)}" ${pname === n.persona ? "selected" : ""}>${esc(pname)}</option>`).join("")}</select></label>`
-    : `<label>Block (saved blueprint)
-      <select data-nf="block">${blocks.map((x) => `<option value="${x.id}" ${x.id === n.block ? "selected" : ""}>#${x.id} ${esc(x.name)}</option>`).join("")}</select></label>`}
-    ${n.kind === "agent" ? `<label class="inl" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-nf="lead" ${n.lead ? "checked" : ""}>
-      Leads the nodes wired into it (gives them briefs and judges their work, instead of them running on their own)</label>
-      ${n.lead ? `<div class="bphint">Team: ${b.edges.filter((e) => e.to === n.id).map((e) => esc((b.nodes.find((x) => x.id === e.from) || {}).title || e.from)).join(", ") || "nobody yet - wire workers into it"}</div>` : ""}` : ""}
-    <label>Description - the part this worker plays
-      <textarea data-nf="desc" maxlength="4000" placeholder="Research the topic and write down what matters for the next worker">${esc(n.desc)}</textarea></label>
-    <div class="kv">Wired in: ${b.edges.filter((e) => e.to === n.id).map((e) => esc(e.from)).join(", ") || "nothing (it starts the team)"}<br>
-      Wired out: ${b.edges.filter((e) => e.from === n.id).map((e) => esc(e.to)).join(", ") || "nothing"}</div>
+    <div class="bph"><h3>${esc(bpName(n))}</h3><button type="button" data-bpact="delnode" data-id="${esc(n.id)}">Remove</button></div>
+    <label>Name <input type="text" data-nf="title" value="${esc(n.title)}" maxlength="80" placeholder="${esc(n.kind === "block" ? bpName({...n, title: ""}) : "Researcher")}"></label>
+    ${n.kind === "agent" ? `<label>Who does it
+      <select data-nf="persona"><option value="">Choose the best one automatically</option>
+      ${personas.map(([p]) => `<option value="${esc(p)}" ${p === n.persona ? "selected" : ""}>${esc(p)}</option>`).join("")}
+      ${n.persona && !(n.persona in (S.personas || {})) ? `<option value="${esc(n.persona)}" selected>${esc(n.persona)} (not available now)</option>` : ""}</select>
+      ${about ? `<span class="bphint">${esc(String(about).slice(0, 160))}</span>` : ""}</label>`
+    : `<label>Saved team
+      <select data-nf="block">${blocks.map((x) => `<option value="${x.id}" ${x.id === n.block ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>`}
+    ${n.model ? `<div class="bphint">Runs on ${esc(n.model.model)} (${esc(n.model.provider)}). Ask in the chat to change that.</div>` : ""}
+    <label>What should it do?
+      <textarea data-nf="desc" maxlength="4000" placeholder="Research the topic and save the five most useful facts in facts.md">${esc(n.desc)}</textarea>
+      <span class="bphint">Say what to make and what to call the files. It sees your request, this text, and what the assistants before it made.</span></label>
+    ${others.length ? `<fieldset><legend>${n.lead ? "Its team" : "Works after"}</legend>
+      ${others.map((o) => `<label class="inl"><input type="checkbox" data-bpafter="${esc(o.id)}" ${into.has(o.id) ? "checked" : ""}> <span>${esc(bpName(o))}</span></label>`).join("")}
+      ${into.size ? "" : `<span class="bphint ${n.lead ? "warn" : ""}">${n.lead ? "A leader needs a team: tick who it leads." : "Nothing ticked: it starts right away."}</span>`}</fieldset>` : ""}
+    ${n.kind === "agent" && !bpLed(b) ? `<label class="inl"><input type="checkbox" data-nf="lead" ${n.lead ? "checked" : ""}>
+      <span>Make it the leader of the assistants connected into it<br><span class="bphint">It gives them their tasks, reads their work and can send it back.</span></span></label>` : ""}
+    ${n.lead ? `<div class="bphint">Team: ${others.filter((o) => into.has(o.id)).map((o) => esc(bpName(o))).join(", ") || "nobody yet"}</div>` : ""}
   </div>`;
 }
-
+function bpParallelHint(b) {   // what the choice means for this drawing, on this computer's model server
+  const at = bpParallel(b), wide = bpWidest(b), slots = (BP.limits || {}).slots, out = [];
+  if (at > 1 && wide === 1) out.push("In this drawing each assistant waits for the one before it, so they still work one at a time.");
+  else if (at > wide) out.push(`In this drawing at most ${wide} can work at the same time.`);
+  if (slots && Math.min(at, wide) > slots) out.push(`Your model answers ${slots} at a time, so the others wait for their turn. More than ${slots} may not finish sooner.`);
+  if (!out.length) out.push(at > 1 ? "They share the model, so each one works a little slower." : "Choose more when assistants do not need each other's work.");
+  return out.join(" ");
+}
 function bpOptionsCard(b) {
   // how the team runs (jevh/blueprint.py options): left as "default", a choice follows config.yaml's blueprint: settings
-  const o = b.options || {};
+  const o = b.options || {}, lim = BP.limits || {}, max = lim.max_parallel || 2;
   const sel = (k, opts) => `<select data-bpopt="${k}">${opts.map(([v, t]) =>
     `<option value="${esc(v)}" ${String(o[k] ?? "") === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
-  const personas = Object.keys(S.personas || {});
-  const lead = (o.mode || "pipeline") === "lead";
+  const personas = Object.keys(S.personas || {}), lead = bpLed(b);
+  const at = (n) => n === 1 ? "One at a time" : `${n} at the same time`;
+  const counts = [...new Set([1, 2, 4, 8, o.parallel].filter((n) => n && n <= max))].sort((x, y) => x - y);
   return `<div class="card" id="bpopts">
-    <div class="bph"><h3>How the team runs</h3></div>
-    <label>Mode ${sel("mode", [["", "Pipeline: the order you drew (default)"], ["lead", "Lead: one assistant plans, briefs and checks the others"]])}</label>
-    <div class="bphint">${lead ? "The lead gives each worker a brief, reads what they made and decides the next round; wires are only a suggested order." :
-      "Each worker runs after the ones wired into it and sees what they produced."}</div>
-    ${lead ? `<label>Lead assistant <select data-bpopt="lead_persona"><option value="">Let Jev choose</option>
+    <label>Assistants working at the same time ${sel("parallel", [["", `Default (${at(lim.parallel || 1).toLowerCase()})`], ...counts.map((n) => [String(n), at(n)])])}
+      <span class="bphint" id="bpparhint">${esc(bpParallelHint(b))}</span></label>
+    <label>Who decides the order ${sel("mode", [["", "The drawing: follow the lines"], ["lead", "A leader: it plans and hands out the work"]])}
+      <span class="bphint">${lead ? "The leader gives each assistant a task, reads the result and decides what comes next. The lines are only a suggestion." :
+      "Each assistant starts when the ones connected into it are done."}</span></label>
+    ${lead ? `<label>Leader <select data-bpopt="lead_persona"><option value="">Choose the best one automatically</option>
       ${personas.map((p) => `<option value="${esc(p)}" ${o.lead_persona === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
-      <label>Rounds at most ${sel("lead_rounds", [["", "default (3)"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["6", "6"]])}</label>` :
-    `<label>When a worker fails ${sel("on_fail", [["", "default (skip what depends on it)"], ["skip", "Skip only what depends on it"], ["stop", "Stop the whole team"]])}</label>
-     <label class="inl" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-bpopt="check" ${o.check === false ? "" : "checked"}>
-       Check the work against the request at the end (and redo a worker once)</label>`}
-    <label>Side by side ${sel("parallel", [["", "default (one at a time)"], ["1", "One worker at a time"], ["2", "Two at once (uses both model slots)"]])}</label>
-    <div class="bphint">Options save with the blueprint.</div>
+      <label>Rounds of work at most ${sel("lead_rounds", [["", `Default (${lim.lead_rounds || 3})`], ...["1", "2", "3", "4", "5", "6"].map((n) => [n, n])])}</label>` :
+    `<label>If an assistant fails ${sel("on_fail", [["", `Default (${lim.on_fail === "stop" ? "stop the team" : "the others go on"})`], ["skip", "The others go on, except those that need its work"], ["stop", "Stop the whole team"]])}</label>
+     <label class="inl"><input type="checkbox" data-bpopt="check" ${(o.check ?? lim.check ?? true) ? "checked" : ""}>
+       <span>Check the result at the end<br><span class="bphint">Compares the work with your request, and has one assistant redo its part if something is wrong.</span></span></label>`}
+    <label class="inl"><input type="checkbox" id="bpblock" ${b.is_block ? "checked" : ""}>
+      <span>Use this team as a step in other blueprints</span></label>
   </div>`;
 }
 
-// -- canvas behaviour: drag, wire, select -------------------------------------------------------------
+// -- canvas behaviour: drag, connect, select -------------------------------------------------------------
+function bpSelect(id) {
+  BP.sel = id; BP.tab = id ? "agent" : "team";
+  document.querySelectorAll("#bpsize .bpnode").forEach((x) => x.classList.toggle("sel", x.dataset.bpn === id));
+  bpPaintInsp(); if (BP.low === "activity") bpPaintLow();
+}
 function bpWireCanvas() {
   const cv = $("bpcanvas"), size = $("bpsize");
-  if (cv) {
-    cv.addEventListener("pointerdown", (ev) => {
-      const nodeEl = ev.target.closest(".bpnode");
-      const port = ev.target.closest(".bpport");
-      if (port) { bpPortClick(port.dataset.n, port.dataset.port); ev.preventDefault(); return; }
-      if (nodeEl) {
-        const nid = nodeEl.dataset.bpn;
-        BP.sel = nid;
-        size.querySelectorAll(".bpnode").forEach((x) => x.classList.toggle("sel", x.dataset.bpn === nid));
-        $("bpinsp").innerHTML = bpInspector(curBp(), nid);      // (the inspector, not the canvas: the drag keeps going)
-        bpFeedPaint(BP.editing);                                 // (the activity panel follows the selected worker)
-        if ($("bpwatchwho")) $("bpwatchwho").textContent = "this worker (click the canvas for the whole team)";
-        const n = curNode(nid); if (!n) return;
-        BP.drag = {id: nid, cx: ev.clientX - n.x, cy: ev.clientY - n.y, moved: false};
-        nodeEl.classList.add("drag");
-        cv.setPointerCapture(ev.pointerId);
-        ev.preventDefault();
-        return;
-      }
-      BP.sel = null; BP.wireFrom = null; renderBpEditor();
-    });
-    cv.addEventListener("pointermove", (ev) => {
-      if (!BP.drag) return;
-      const n = curNode(BP.drag.id); if (!n) return;
-      n.x = Math.max(0, Math.min(2000, Math.round(ev.clientX - BP.drag.cx)));
-      n.y = Math.max(0, Math.min(1400, Math.round(ev.clientY - BP.drag.cy)));
-      BP.drag.moved = true;
-      const el = size.querySelector(`[data-bpn="${CSS.escape(n.id)}"]`);
-      if (el) { el.style.left = n.x + "px"; el.style.top = n.y + "px"; }
-      bpDrawWires();
-    });
-    const endDrag = (ev) => {
-      if (!BP.drag) return;
-      const el = size.querySelector(`[data-bpn="${CSS.escape(BP.drag.id)}"]`);
-      if (el) el.classList.remove("drag");
-      BP.drag = null;
-      try { cv.releasePointerCapture(ev.pointerId); } catch { /* already gone */ }
-    };
-    cv.addEventListener("pointerup", endDrag);
-    cv.addEventListener("pointercancel", endDrag);
-  }
-  if (size) size.addEventListener("click", (ev) => {
-    const path = ev.target.closest("path[data-bpw]");
-    if (path) { bpRemoveWire(path.dataset.bpw); ev.stopPropagation(); }
+  const at = (ev) => { const r = size.getBoundingClientRect(); return {x: ev.clientX - r.left, y: ev.clientY - r.top}; };
+  cv.addEventListener("pointerdown", (ev) => {
+    if (ev.button) return;
+    const node = ev.target.closest(".bpnode"), port = ev.target.closest(".bpport"), nid = node && node.dataset.bpn;
+    if (BP.wireFrom && nid && nid !== BP.wireFrom) { const from = BP.wireFrom; BP.wireFrom = null; bpConnect(from, nid); ev.preventDefault(); return; }
+    if (port && port.dataset.port === "out") {
+      BP.wire = {from: nid, sx: ev.clientX, sy: ev.clientY, moved: false};
+      cv.setPointerCapture(ev.pointerId); ev.preventDefault(); return;
+    }
+    if (node) {
+      const n = curNode(nid);
+      bpSelect(nid); node.focus({preventScroll: true});
+      BP.drag = {id: nid, cx: ev.clientX - n.x, cy: ev.clientY - n.y, sx: ev.clientX, sy: ev.clientY, moved: false};
+      node.classList.add("drag");
+      cv.setPointerCapture(ev.pointerId); ev.preventDefault(); return;
+    }
+    if (ev.target.closest(".hit")) return;
+    if (BP.wireFrom) { BP.wireFrom = null; bpPaintCanvas(); }
+    bpSelect(null);
+    if (ev.pointerType === "mouse") { BP.pan = {x: ev.clientX + cv.scrollLeft, y: ev.clientY + cv.scrollTop}; cv.setPointerCapture(ev.pointerId); }   // (a finger scrolls it already)
   });
-  bpDrawWires();
+  cv.addEventListener("pointermove", (ev) => {
+    if (BP.pan) { cv.scrollLeft = BP.pan.x - ev.clientX; cv.scrollTop = BP.pan.y - ev.clientY; return; }
+    const g = BP.wire || BP.drag; if (!g) return;
+    if (!g.moved && Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy) < 4) return;   // (a shaky click is a click)
+    g.moved = true;
+    if (BP.wire) { bpDrawWires(at(ev)); return; }
+    const n = curNode(g.id); if (!n) return;
+    n.x = Math.max(0, Math.min(19000, Math.round(ev.clientX - g.cx)));
+    n.y = Math.max(0, Math.min(19000, Math.round(ev.clientY - g.cy)));
+    const el = size.querySelector(`[data-bpn="${CSS.escape(n.id)}"]`);
+    if (el) { el.style.left = n.x + "px"; el.style.top = n.y + "px"; }
+    bpDrawWires();
+  });
+  const end = (ev, done) => {
+    const wire = BP.wire, drag = BP.drag; BP.wire = BP.drag = BP.pan = null;
+    try { cv.releasePointerCapture(ev.pointerId); } catch { /* already gone */ }
+    if (drag) {
+      const el = size.querySelector(`[data-bpn="${CSS.escape(drag.id)}"]`); if (el) el.classList.remove("drag");
+      if (drag.moved) { bpCanvasSize(); bpTouch(); }
+    }
+    if (!wire) return;
+    if (wire.moved) {   // dropped on an assistant: connected
+      const over = done && document.elementFromPoint(ev.clientX, ev.clientY), to = over && over.closest("#bpsize .bpnode");
+      if (to && to.dataset.bpn !== wire.from) bpConnect(wire.from, to.dataset.bpn); else bpDrawWires();
+    } else if (done) { BP.wireFrom = BP.wireFrom === wire.from ? null : wire.from; bpPaintCanvas(); }   // just clicked: the next click says where to
+  };
+  cv.addEventListener("pointerup", (ev) => end(ev, true));
+  cv.addEventListener("pointercancel", (ev) => end(ev, false));
+  cv.addEventListener("click", (ev) => { const p = ev.target.closest("[data-bpw]"); if (p) { const [a, z] = p.dataset.bpw.split(">"); bpDisconnect(a, z); } });
+  cv.addEventListener("keydown", (ev) => {
+    const el = ev.target.closest(".bpnode"); if (!el || ev.target !== el) return;
+    const n = curNode(el.dataset.bpn), step = {ArrowLeft: [-22, 0], ArrowRight: [22, 0], ArrowUp: [0, -22], ArrowDown: [0, 22]}[ev.key];
+    if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); bpSelect(n.id); }
+    else if (step) { ev.preventDefault(); n.x = Math.max(0, n.x + step[0]); n.y = Math.max(0, n.y + step[1]); bpTouch(); bpPaintCanvas(); }
+  });
 }
-function curNode(id) {
-  const b = BP.data.blueprints.find((x) => x.id === BP.editing);
-  return b ? b.nodes.find((n) => n.id === id) : null;
+document.addEventListener("keydown", (ev) => {   // Esc while connecting ends that, not the page
+  if (ev.key === "Escape" && BP.wireFrom && S.view === "blueprint") { ev.stopPropagation(); ev.preventDefault(); BP.wireFrom = null; bpPaintCanvas(); }
+}, true);
+function bpConnect(from, to) {
+  const b = curBp(), seen = new Set(), stack = [to];
+  while (stack.length) { const x = stack.pop(); if (seen.has(x)) continue; seen.add(x); b.edges.forEach((e) => { if (e.from === x) stack.push(e.to); }); }
+  if (seen.has(from)) { bpPaintCanvas(); bpPaintInsp(); bpFail(`${bpName(curNode(from))} already works after ${bpName(curNode(to))}, so it cannot also come before it.`); return; }
+  if (!b.edges.some((e) => e.from === from && e.to === to)) { b.edges.push({from, to}); bpTouch(); }
+  bpPaintCanvas(); bpPaintInsp();
 }
-function curBp() { return BP.data.blueprints.find((x) => x.id === BP.editing); }
-function bpPortClick(nid, port) {
-  if (port === "out") {
-    BP.wireFrom = BP.wireFrom === nid ? null : nid;
-  } else if (BP.wireFrom && BP.wireFrom !== nid) {
-    const b = curBp();
-    if (b && !b.edges.some((e) => e.from === BP.wireFrom && e.to === nid)) b.edges.push({from: BP.wireFrom, to: nid});
-    BP.wireFrom = null;
-  } else { BP.wireFrom = null; }
-  renderBpEditor();
+function bpDisconnect(from, to) {
+  const b = curBp(); b.edges = b.edges.filter((e) => !(e.from === from && e.to === to));
+  bpTouch(); bpPaintCanvas(); bpPaintInsp();
 }
-function bpRemoveWire(key) {
-  const b = curBp(); if (!b) return;
-  const [from, to] = key.split(">");
-  b.edges = b.edges.filter((e) => !(e.from === from && e.to === to));
-  renderBpEditor();
-}
-function bpDrawWires() {
-  const size = $("bpsize"), svg = $("bpwires");
-  if (!size || !svg) return;
-  const b = curBp(); if (!b) return;
-  const pos = {};
-  for (const n of b.nodes) pos[n.id] = {x: n.x, y: n.y};
+function bpDrawWires(loose = null) {   // `loose`: where the line being dragged ends now
+  const size = $("bpsize"), svg = $("bpwires"), b = curBp(); if (!size || !svg || !b) return;
+  const mid = (n) => { const el = size.querySelector(`[data-bpn="${CSS.escape(n.id)}"]`); return n.y + (el ? el.offsetHeight / 2 : 34); };
+  const curve = (x1, y1, x2, y2) => { const dx = Math.max(40, Math.abs(x2 - x1) / 2); return `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`; };
   let out = "";
-  b.edges.forEach((e, i) => {
-    const a = pos[e.from], z = pos[e.to];
-    if (!a || !z) return;
-    const x1 = a.x + 190, y1 = a.y + 34, x2 = z.x, y2 = z.y + 34;
-    const dx = Math.max(40, Math.abs(x2 - x1) / 2);
-    out += `<path data-bpw="${esc(e.from)}>${esc(e.to)}" d="M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}"
-      fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#bparrow)" title="click to remove this wire"/>`;
-  });
+  for (const e of b.edges) {
+    const a = curNode(e.from), z = curNode(e.to); if (!a || !z) continue;
+    const d = curve(a.x + 200, mid(a), z.x - 11, mid(z));
+    out += `<g><path class="w" d="${d}" marker-end="url(#bparrow)"/><path class="hit" data-bpw="${esc(e.from)}>${esc(e.to)}" d="${d}"><title>${esc(bpName(a))}, then ${esc(bpName(z))}. Click to remove.</title></path></g>`;
+  }
+  const f = BP.wire && loose && curNode(BP.wire.from);
+  if (f) out += `<path class="tmp" d="${curve(f.x + 200, mid(f), loose.x, loose.y)}"/>`;
   svg.innerHTML = `<defs><marker id="bparrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
     <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>${out}`;
 }
 
 // -- editor actions -----------------------------------------------------------------------------------
-let bpCount = 0;
 function bpAddNode(kind) {
   const b = curBp(); if (!b) return;
-  const id = `n${++bpCount}${Date.now() % 1000}`;
-  const row = b.nodes.length % 6;
-  b.nodes.push({id, kind, title: "", desc: "", persona: null, block: null, x: 60 + row * 40, y: 60 + row * 90});
-  if (kind === "block") {
-    const others = (BP.data.blueprints || []).filter((x) => x.id !== b.id);
-    if (others.length) b.nodes[b.nodes.length - 1].block = others[0].id;
-  }
-  BP.sel = id;
-  renderBpEditor();
+  let i = 1; while (b.nodes.some((n) => n.id === `n${i}`)) i++;
+  const free = (x, y) => !b.nodes.some((n) => Math.abs(n.x - x) < 215 && Math.abs(n.y - y) < 130);   // the first open spot, down then across
+  let x = 60, y = 50;
+  while (!free(x, y)) { y += 150; if (y > 400) { y = 50; x += 280; } }
+  const n = {id: `n${i}`, kind, title: "", desc: "", persona: null, block: null, x, y};
+  if (kind === "block") n.block = (BP.data.blueprints.find((o) => o.id !== b.id) || {}).id;
+  b.nodes.push(n);
+  BP.sel = n.id; BP.tab = "agent";
+  bpTouch(); bpPaintCanvas(); bpPaintInsp(); if (BP.low === "activity") bpPaintLow();
+  const el = document.querySelector(`#bpsize [data-bpn="${n.id}"]`); if (el) { const cv = $("bpcanvas"); cv.scrollLeft = Math.max(0, x + 260 - cv.clientWidth); cv.scrollTop = Math.max(0, y + 150 - cv.clientHeight); }
 }
-async function bpSaveEditor() {
-  const b = curBp(); if (!b) return;
-  const name = $("bpname").value.trim(), desc = $("bpdesc").value.trim(), isBlock = $("bpblock").checked;
-  if (!name) { alert("Give the blueprint a name first."); return; }
-  for (const n of b.nodes) if (!n.title && !n.persona && n.kind === "agent") n.title = n.persona || "assistant";
+function bpTidy() {
+  const b = curBp(), d = bpDepths(b), rows = {};
+  // (a leader stands one column after its team, so its lines point forward)
+  const col = (n) => d[n.id] + b.nodes.filter((l) => l.lead && !bpLeadOf(b, l.id) && d[l.id] < d[n.id]).length + (n.lead && b.edges.some((e) => e.to === n.id && d[e.from] === d[n.id]) ? 1 : 0);
+  for (const n of b.nodes) { const c = col(n); rows[c] = rows[c] || []; rows[c].push(n); }
+  Object.keys(rows).map(Number).sort((x, y) => x - y).forEach((c, i) => rows[c].forEach((n, j) => { n.x = 60 + i * 280; n.y = 50 + j * 150; }));
+  bpTouch(); bpPaintCanvas();
+}
+async function bpSaveEditor() {   // -> saved?
+  const b = curBp(); if (!b) return false;
+  if (!b.name.trim()) { bpFail("Give the blueprint a name first."); $("bpname").focus(); return false; }
+  const loner = b.nodes.find((n) => n.lead && !b.edges.some((e) => e.to === n.id));
+  if (loner && !bpLed(b)) { bpSelect(loner.id); bpFail(`${bpName(loner)} is a leader but has no team yet. Tick who it leads, or turn the leader switch off.`); return false; }
+  if (!b.nodes.length) { bpFail("Add at least one assistant first."); return false; }
+  if (bpLed(b) && b.nodes.some((n) => n.lead)) { bpFail(`A leader already runs the whole team, so ${b.nodes.filter((n) => n.lead).map(bpName).join(", ")} cannot lead too. In Team settings, choose "The drawing", or turn that switch off.`); return false; }
   try {
-    const r = await bpPost("/api/blueprint/save", {id: b.id, name, description: desc, is_block: isBlock, nodes: b.nodes, edges: b.edges, options: b.options || {}});
-    BP.rev = -1; BP.runs = {};
-    await refreshBlueprint(true);
+    const r = await bpPost("/api/blueprint/save", {id: b.id, name: b.name.trim(), description: (b.description || "").trim(), is_block: b.is_block, nodes: b.nodes, edges: b.edges, options: b.options || {}});
+    if (BP.draft !== b) return true;
+    b.updated = r.blueprint.updated; BP.dirty = false; BP.stale = false; BP.err = "";
+    if ((b.options || {}).parallel && r.blueprint.options.parallel !== b.options.parallel) b.options = r.blueprint.options;
+    await refreshBlueprint(true); bpPaintTools();
     toast(`Blueprint "${r.blueprint.name}" saved.`);
-  } catch (e) { alert(e.message); }
+    return true;
+  } catch (e) { bpFail(e.message); return false; }
 }
-function toast(msg) {
+function toast(msg, bad = false) {
   const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
-  $("toasts").append(t); setTimeout(() => t.remove(), 6000);
+  if (bad) { t.setAttribute("role", "alert"); t.style.borderLeftColor = "var(--bad)"; }
+  $("toasts").append(t); setTimeout(() => t.remove(), 7000);
 }
 
 // -- run dialog ----------------------------------------------------------------------------------------
 function bpOpenRun(id) {
-  const b = (BP.data.blueprints || []).find((x) => x.id === id); if (!b) return;
-  $("bprunteam").innerHTML = `<b>${esc(b.name)}</b> - ${b.nodes.map((n) => esc(n.title || n.persona || (n.kind === "block" ? `block #${n.block}` : "assistant"))).join(" -> ") || "no nodes yet"}`;
+  const b = BP.editing === id ? BP.draft : bpFind(id); if (!b) return;
+  const at = Math.min(bpParallel(b), bpWidest(b)), last = ((bpFind(id) || {}).last || {}).request, empty = b.nodes.filter((n) => n.kind === "agent" && !n.desc.trim());
+  $("bprunh").textContent = `Run ${b.name}`;
+  $("bprunteam").innerHTML = `${bpFlow(b)}<div class="kv">${at > 1 ? `Up to ${at} work at the same time.` : "They work one at a time."}${empty.length ? ` Not told what to do: ${esc(empty.map(bpName).join(", "))}. They go by your request alone.` : ""}</div>`;
   $("bprunform").request.value = ""; $("bprunerr").hidden = true;
+  $("bprunlast").hidden = !last; $("bprunlast").onclick = () => { $("bprunform").request.value = last; $("bprunform").request.focus(); };
   $("bprundlg").dataset.id = id;
   $("bprundlg").showModal();
   $("bprunform").request.focus();
+}
+function bpOpenNew(tpl = "blank") {
+  $("bpnewform").reset(); $("bpnewerr").hidden = true;
+  $("bpnewtpls").innerHTML = bpTplCards(tpl);
+  $("bpnewdlg").showModal(); $("bpnewform").name.focus();
 }
 
 // -- the page's clicks ---------------------------------------------------------------------------------
@@ -3614,96 +3842,109 @@ document.addEventListener("click", async (ev) => {
   const t = ev.target.closest("[data-bpact]");
   if (t) {
     const act = t.dataset.bpact, id = Number(t.dataset.id);
-    if (act === "new") { $("bpnewform").reset(); $("bpnewdlg").showModal(); }
-    else if (act === "edit") { BP.editing = id; BP.sel = null; BP.wireFrom = null; BP.nodeStates = {}; await refreshBlueprint(true); }
-    else if (act === "back") { BP.editing = null; BP.sel = null; BP.wireFrom = null; renderBlueprint(); }
+    if (act === "new") bpOpenNew(t.dataset.tpl);
+    else if (act === "edit") bpEdit(id);
+    else if (act === "back") { if (!BP.dirty || confirm("Leave without saving your changes?")) bpLeave(); }
+    else if (act === "reload") { if (confirm("Replace your unsaved changes with the other version?")) bpEdit(BP.editing, null); }
     else if (act === "run") bpOpenRun(id);
-    else if (act === "stop") { BP.busy.add(id); try { await bpPost("/api/blueprint/stop", {id}); } catch (e) { alert(e.message); } finally { BP.busy.clear(); } refreshBlueprint(true); }
+    else if (act === "stop") { t.disabled = true; t.textContent = "Stopping..."; try { await bpPost("/api/blueprint/stop", {id}); } catch (e) { bpFail(e.message); } refreshBlueprint(true); }
     else if (act === "block") {
-      const b = (BP.data.blueprints || []).find((x) => x.id === id); if (!b) return;
+      const b = bpFind(id); if (!b) return;
       try { await bpPost("/api/blueprint/save", {id, name: b.name, description: b.description, is_block: !b.is_block, nodes: b.nodes, edges: b.edges, options: b.options || {}}); }
-      catch (e) { alert(e.message); }
-      BP.rev = -1; await refreshBlueprint(true);
+      catch (e) { bpFail(e.message); }
+      await refreshBlueprint(true);
     }
     else if (act === "delete") {
-      const b = (BP.data.blueprints || []).find((x) => x.id === id); if (!b) return;
-      if (!confirm(`Delete the blueprint "${b.name}" and its runs?`)) return;
-      try { await bpPost("/api/blueprint/delete", {id}); } catch (e) { alert(e.message); }
-      if (BP.editing === id) BP.editing = null;
-      BP.rev = -1; await refreshBlueprint(true);
+      const b = bpFind(id); if (!b) return;
+      if (!confirm(`Delete "${b.name}" and its results? This cannot be undone.`)) return;
+      try { await bpPost("/api/blueprint/delete", {id}); } catch (e) { bpFail(e.message); }
+      await refreshBlueprint(true);
     }
-    else if (act === "runs") {
-      if (BP.open.has(id)) BP.open.delete(id); else { BP.open.add(id); bpLoadRuns(id); }
-      renderBlueprint();
-    }
-    else if (act === "watch") {
-      if (BP.watch.has(id)) BP.watch.delete(id); else { BP.watch.add(id); BP.feedLoaded.delete(id); }
-      renderBlueprint();
-    }
+    else if (act === "runs") { if (BP.open.has(id)) BP.open.delete(id); else { BP.open.add(id); delete BP.runs[id]; } renderBlueprint(); }
+    else if (act === "watch") { if (BP.watch.has(id)) BP.watch.delete(id); else { BP.watch.add(id); BP.feedLoaded.delete(id); } renderBlueprint(); }
     else if (act === "delnode") {
-      const b = curBp(); if (!b) return;
-      b.nodes = b.nodes.filter((n) => n.id !== t.dataset.id);
-      b.edges = b.edges.filter((e) => e.from !== t.dataset.id && e.to !== t.dataset.id);
-      BP.sel = null; renderBpEditor();
+      const b = curBp(), nid = t.dataset.id; if (!b) return;
+      b.nodes = b.nodes.filter((n) => n.id !== nid);
+      b.edges = b.edges.filter((e) => e.from !== nid && e.to !== nid);
+      BP.wireFrom = null; bpTouch(); bpPaintCanvas(); bpSelect(null);
     }
     else if (act === "session") {
       try { await api(`/api/history/${encodeURIComponent(t.dataset.session)}/load`, {method: "POST"}); showChat(false); }
-      catch (e) { alert(e.message); }
+      catch (e) { bpFail(e.message); }
     }
     return;
   }
-  const el = ev.target.closest("#bpaddagent, #bpaddblock, #bpsave, #bprunbtn");
-  if (el) {
-    if (el.id === "bpaddagent") bpAddNode("agent");
-    else if (el.id === "bpaddblock") bpAddNode("block");
-    else if (el.id === "bpsave") bpSaveEditor();
-    else if (el.id === "bprunbtn") bpOpenRun(BP.editing);
+  const tab = ev.target.closest("[data-bptab], [data-bplow]");
+  if (tab) { if (tab.dataset.bptab) { BP.tab = tab.dataset.bptab; bpPaintInsp(); } else { BP.low = tab.dataset.bplow; bpPaintLow(); } return; }
+  const el = ev.target.closest("#bpaddagent, #bpaddblock, #bpsave, #bprunbtn, #bptidy");
+  if (!el) return;
+  if (el.id === "bpaddagent") bpAddNode("agent");
+  else if (el.id === "bpaddblock") bpAddNode("block");
+  else if (el.id === "bptidy") bpTidy();
+  else if (el.id === "bpsave") bpSaveEditor();
+  else if (!BP.dirty || await bpSaveEditor()) bpOpenRun(BP.editing);   // (what runs is what is saved: never an older drawing)
+});
+$("page-blueprint").addEventListener("input", (ev) => {   // text is kept as it is typed
+  const b = curBp(), el = ev.target; if (!b) return;
+  if (el.id === "bpname") { b.name = el.value; bpTouch(); }
+  else if (el.id === "bpdesc") { b.description = el.value; bpTouch(); }
+  else if (["title", "desc"].includes(el.dataset.nf)) {
+    const n = curNode(el.closest("[data-bpinsp]").dataset.bpinsp); if (!n) return;
+    n[el.dataset.nf] = el.value; bpTouch(); bpPaintCanvas();
+    if (el.dataset.nf === "title") el.closest("[data-bpinsp]").querySelector("h3").textContent = bpName(n);
   }
 });
-document.addEventListener("change", (ev) => {
-  const opt = ev.target.closest("[data-bpopt]");
-  if (opt) {
-    const b = curBp(); if (!b) return;
-    const k = opt.dataset.bpopt;
+$("page-blueprint").addEventListener("change", (ev) => {
+  const b = curBp(), el = ev.target; if (!b) return;
+  if (el.id === "bpblock") { b.is_block = el.checked; bpTouch(); return; }
+  if (el.dataset.bpopt) {
+    const k = el.dataset.bpopt;
     b.options = {...(b.options || {})};
-    if (k === "check") b.options.check = opt.checked;
-    else if (opt.value === "") delete b.options[k];
-    else b.options[k] = (k === "parallel" || k === "lead_rounds") ? Number(opt.value) : opt.value;
-    if (k === "mode") $("bpinsp").innerHTML = bpInspector(b, BP.sel);   // (lead and pipeline show different choices)
+    if (k === "check") b.options.check = el.checked;
+    else if (el.value === "") delete b.options[k];
+    else b.options[k] = (k === "parallel" || k === "lead_rounds") ? Number(el.value) : el.value;
+    bpTouch();
+    if (k === "mode") { bpPaintInsp(); bpPaintCanvas(); const again = document.querySelector('[data-bpopt="mode"]'); if (again) again.focus(); }
+    if (k === "parallel") $("bpparhint").textContent = bpParallelHint(b);
     return;
   }
-  const f = ev.target.closest("[data-nf]");
-  if (f) {
-    const b = curBp(); if (!b) return;
-    const n = b.nodes.find((x) => x.id === f.closest("[data-bpinsp]").dataset.bpinsp); if (!n) return;
-    const field = f.dataset.nf;
-    if (field === "lead") { if (f.checked) n.lead = true; else delete n.lead; }
-    else n[field] = field === "persona" ? (f.value || null) : field === "block" ? Number(f.value) : f.value;
-    if (field === "persona" || field === "block" || field === "lead") renderBpEditor();   // (the node's subtitle shows it)
-    return;
-  }
+  const box = el.closest("[data-bpinsp]"), n = box && curNode(box.dataset.bpinsp); if (!n) return;
+  if (el.dataset.bpafter) { if (el.checked) bpConnect(el.dataset.bpafter, n.id); else bpDisconnect(el.dataset.bpafter, n.id); return; }
+  const field = el.dataset.nf;
+  if (field === "lead") { if (el.checked) n.lead = true; else delete n.lead; }
+  else if (field === "persona") n.persona = el.value || null;
+  else if (field === "block") n.block = Number(el.value);
+  else return;
+  bpTouch(); bpPaintCanvas(); bpPaintInsp();
 });
 $("bpruncancel").addEventListener("click", () => $("bprundlg").close());
 $("bprunform").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const id = Number($("bprundlg").dataset.id), request = $("bprunform").request.value.trim();
-  const err = $("bprunerr");
-  if (!request) { err.textContent = "Write what the team should work on."; err.hidden = false; return; }
-  err.hidden = true;
-  try { await bpPost("/api/blueprint/run", {id, request}); $("bprundlg").close(); BP.nodeStates = {}; refreshBlueprint(true); }
-  catch (e) { err.textContent = e.message; err.hidden = false; }
+  const id = Number($("bprundlg").dataset.id), request = $("bprunform").request.value.trim(), err = $("bprunerr");
+  if (!request) { err.textContent = "Write what the team should do."; err.hidden = false; return; }
+  err.hidden = true; $("bprunok").disabled = true;
+  try {
+    const busy = (bpFind(id) || {}).running;
+    await bpPost("/api/blueprint/run", {id, request});
+    if (!busy) { delete BP.steps[id]; BP.feed[id] = []; }
+    $("bprundlg").close();
+    if (BP.editing === id) { BP.low = "activity"; bpSelect(null); bpPaintLow(); }
+    await refreshBlueprint(true);
+  } catch (e) { err.textContent = e.message; err.hidden = false; }
+  finally { $("bprunok").disabled = false; }
 });
 $("bpnewcancel").addEventListener("click", () => $("bpnewdlg").close());
 $("bpnewform").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const name = $("bpnewform").name.value.trim(), description = $("bpnewform").description.value.trim();
-  if (!name) return;
+  const f = $("bpnewform"), t = BP_TPL[f.tpl.value] || BP_TPL.blank, name = f.name.value.trim(), err = $("bpnewerr");
+  if (!name) { err.textContent = "Give it a name, so you can find it again."; err.hidden = false; f.name.focus(); return; }
   try {
-    const r = await bpPost("/api/blueprint/save", {name, description, nodes: [{id: "n1", kind: "agent", title: "", desc: "", persona: null, x: 60, y: 60}], edges: []});
+    const r = await bpPost("/api/blueprint/save", {name, description: f.description.value.trim(), options: t.options || {},
+      nodes: t.nodes.map(([id, title, desc, x, y, lead]) => ({id, kind: "agent", title, desc, persona: null, x, y, ...(lead ? {lead: true} : {})})), edges: t.edges.map(([from, to]) => ({from, to}))});
     $("bpnewdlg").close();
-    BP.rev = -1; await refreshBlueprint(true);
-    BP.editing = r.blueprint.id; BP.sel = "n1"; renderBlueprint();
-  } catch (e) { alert(e.message); }
+    await refreshBlueprint(true);
+    bpEdit(r.blueprint.id, t.nodes[0][0]);
+  } catch (e) { err.textContent = e.message; err.hidden = false; }
 });
 
 // ---- status ----
@@ -4225,7 +4466,7 @@ function showPage(page, sec) {
   document.querySelectorAll(".rail [data-page]").forEach((x) => { const on = x.dataset.page === page; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); });
   if (page === "newsroom") { renderNewsroom(); refreshNewsroom(true); }
   if (page === "calendar") { renderCalendar(); refreshCalendar(true); }
-  if (page === "blueprint") { renderBlueprint(); refreshBlueprint(true); }
+  if (page === "blueprint") { renderBlueprint(); refreshBlueprint(true); bpLoadLimits(); }
   if (page === "settings") setSection(sec || SET.sec);
   const h = $({newsroom: "nrtitle", calendar: "caltitle", blueprint: "bptitle"}[page] || "settitle");
   if (!$(`page-${page}`).contains(document.activeElement)) h.focus({preventScroll: true});
@@ -4599,7 +4840,7 @@ function poll(fn, ms, when = () => !document.hidden) {
   paintBrowser(); browserTick();
   refreshReviews(); refreshNotebook();
   poll(refreshCalendar, 15000);   // (another dashboard on this workspace, or the command line, may run tasks)
-  poll(refreshBlueprint, 15000);   // (or the command line, or another dashboard, may change the graphs)
+  poll(() => refreshBlueprint(), 15000);   // (or the command line, or another dashboard, may change the graphs)
   setInterval(() => { if (S.view === "calendar" && !CAL.editing && CAL.data) renderCalendar(); }, 60000);
   poll(refreshNewsroom, 20000);   // (the worker's tool writes the board from another process)
   setInterval(() => { if (S.view === "newsroom" && !NR.editing && NR.data) renderNewsroom(); }, 60000);   // ages tick on

@@ -300,6 +300,88 @@ def test_a_reply_that_never_starts_streaming_is_given_up_on_early():
         srv.shutdown()
 
 
+def _slot_server(busy, answer_after=None):
+    """A server with two slots that says how many are busy (`busy()`), and answers a chat only after `answer_after` s
+    (None: never) - a request waiting in line hears nothing until then."""
+    import http.server
+    import time as _t
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _json(self, d):
+            body = json.dumps(d).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path == "/props":
+                return self._json({"default_generation_settings": {"n_ctx": 8192}, "total_slots": 2})
+            self._json([{"id": i, "is_processing": i < busy()} for i in range(2)])
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            srv.posts += 1
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            self.wfile.flush()
+            try:
+                _t.sleep(answer_after if answer_after is not None else 6)
+                if answer_after is not None:
+                    self.wfile.write(b'data: {"choices": [{"delta": {"content": "my turn"}, "finish_reason": "stop"}]}\n\n'
+                                     b"data: [DONE]\n\n")
+            except OSError:
+                pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv.posts = 0
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def test_a_request_waits_its_turn_while_every_slot_is_busy(monkeypatch):
+    """Live (Strata, 4 slots, 2026-12-21): of 8 requests the 4 waiting in line were given up after 30 s of silence, so a
+    Blueprint team with more workers than slots failed. While every slot is busy the wait goes on, on the same request."""
+    import time as _t
+
+    from jevh import llm as L
+    monkeypatch.setattr(L, "FIRST_CHUNK_BASE", 0.5)
+    msg = [{"role": "user", "content": "hi"}]
+    srv = _slot_server(lambda: 2, answer_after=2.0)
+    try:
+        llm = L.OpenAICompat(f"http://127.0.0.1:{srv.server_address[1]}/v1", "m")
+        assert llm.chat(msg).text == "my turn" and srv.posts == 1       # (it kept its place in the line)
+        stop = threading.Event()
+        threading.Timer(0.8, stop.set).start()
+        t = _t.time()
+        with pytest.raises(L.Cancelled):                                 # (Stop still ends the wait)
+            llm.chat(msg, cancel=stop)
+        assert _t.time() - t < 1.9
+        monkeypatch.setattr(L, "QUEUE_WAIT_MAX", 0.6)                    # (and it does not wait for ever)
+        with pytest.raises(L.LLMError, match="nothing streamed"):
+            llm.chat(msg)
+    finally:
+        srv.shutdown()
+
+
+def test_silence_with_a_free_slot_is_still_given_up_on(monkeypatch):
+    import time as _t
+
+    from jevh import llm as L
+    monkeypatch.setattr(L, "FIRST_CHUNK_BASE", 0.5)
+    srv = _slot_server(lambda: 1)            # (one slot is free: nothing to wait for, the server is stuck)
+    try:
+        t = _t.time()
+        with pytest.raises(L.LLMError, match="nothing streamed"):
+            L.OpenAICompat(f"http://127.0.0.1:{srv.server_address[1]}/v1", "m").chat([{"role": "user", "content": "hi"}])
+        assert _t.time() - t < 4
+    finally:
+        srv.shutdown()
+
+
 def timed_stream(n: int, delay: float, timings: dict | None = None, hold: bool = False):
     """A server that streams `n` one-token chunks `delay` apart (`hold`: all of them at once, after the wait), then its usage."""
     import time as _t

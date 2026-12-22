@@ -105,14 +105,13 @@ Verified). Keep teams to 2-4 workers, and write each part as a brief: objective,
 
 ## Run options (per blueprint)
 
-Each blueprint keeps its own options (`blueprints.options`, JSON; the editor's **How the team runs** card when no node is
-selected; `blueprint.create(..., options=...)` from the chat). A key left out follows config.yaml `blueprint:`.
+Each blueprint keeps its own options (`blueprints.options`, JSON; the editor's **Team settings** tab; `blueprint.create(..., options=...)` from the chat). A key left out follows config.yaml `blueprint:`.
 
 | Option | Values | What it does |
 |---|---|---|
 | `mode` | `pipeline` (default), `lead` | the drawn order, or a lead (below) |
 | `on_fail` | `skip` (default), `stop` | a failed worker skips only what depends on it, or ends the team |
-| `parallel` | 1 (default), 2 | ready nodes side by side, in waves; the second lane is a harness and session of its own (`sessions` in the result) working in the first session's `team/` folder. Blocks run one node at a time |
+| `parallel` | 1 (default) to 8 (`MAX_PARALLEL`); the page offers 1, 2, 4 and 8 | ready nodes side by side, in waves; each lane after the first is a harness and session of its own (`sessions` in the result) working in the first session's `team/` folder. Blocks run one node at a time. See *More at once than the model has slots* |
 | `check` | true (default), false | the check after the drawn order (not in lead mode, where the lead judges) |
 | `lead_persona`, `lead_rounds` | an assistant; 1-6 (3) | who leads; how many rounds of work it may give out |
 
@@ -128,10 +127,20 @@ with nothing wired into it, a node wired into two leads, a block as a lead, and 
 
 **Lead mode** (`_Run.lead`). The blueprint's nodes are the lead's team; the wires are shown to it only as a suggested
 order. Each round the lead (a turn of the team's session, `_lead_prompt`) sees the request, its team with their parts,
-what was done so far and the team folder, and answers with JSON: `{"assign": [{"worker", "brief"}]}` (at most 4, done
-side by side when `parallel` is 2, so only independent work goes in one round) or `{"done": true, "answer"}`. Each worker
+what was done so far and the team folder, and answers with JSON: `{"assign": [{"worker", "brief"}]}` (at most 4, or `parallel` if that is more, done
+side by side when `parallel` is over 1, so only independent work goes in one round) or `{"done": true, "answer"}`. Each worker
 gets its part plus the lead's brief. An answer with no JSON is asked for once more; an unknown worker is named back to the
 lead; on its last round it is told to say done. The lead's done answer is the run's answer.
+
+**More at once than the model has slots.** A model server answers a fixed number of requests at once (its slots; Strata's
+`--parallel`). With `parallel` above that, every assistant is at work, but the model answers them in turns: the others'
+requests wait in the server's line. So more assistants than slots mostly wait, and are not expected to finish sooner. The
+page says so when it applies (`/api/blueprint/limits` reports the server's `slots`). A waiting request hears nothing, and the
+client used to give up after 30 s of silence (plus time for the prompt), ask again from the back of the line, and fail the
+worker on the third try. `OpenAICompat` now asks the server's `/slots` when that limit passes: while every slot is busy the
+wait goes on (up to `QUEUE_WAIT_MAX`, 15 minutes; Stop still ends it), and with a slot free the silence is a stuck server, given up
+on as before. A server that has no `/slots` (LM Studio, hosted ones) keeps the old limit. Measured by
+`evals/bench/blueprint_parallel.py` (below).
 
 What it costs: a lead turn before and after every round, so a two-worker job is at least four turns, against two for the
 pipeline (three with the check). Measured in `evals/bench/blueprint.py --stage arms` (single assistant, the old pipeline,
@@ -156,14 +165,26 @@ composed team is a draft until you submit it, and you can edit any node on the p
 
 ## The page
 
-The rail's blueprint icon opens the page. **New blueprint** opens a dialog (name, what the team is for) and goes straight into
-the editor. The editor is a canvas: **+ Assistant** and **+ Block** place nodes, drag to place them, click a node to select it —
-the inspector on the right sets its title, assistant, block and description — and click a node's right dot, then another node,
-to wire the order (click a wire to remove it). **Save** keeps the graph; **Run** asks for the request and starts the team. The
-list of blueprints shows each one's nodes and wires, whether it is a block, its last run, and its runs: each run's status, the
-answer, and *Open session*. **Save as block** / **Un-block** toggles whether other blueprints may use it as a node; a blueprint
-in use as a block cannot be deleted until those wires are removed. While a team works, each node's dot shows its state live
-(`blueprint_step` events), and a toast says when the team is done.
+The rail's blueprint icon opens **Blueprints**. With none saved it offers four starts (empty, *Research and write*, *Plan,
+build, test*, *Team with a leader*: `BP_TPL`); **New blueprint** offers the same. Each card shows the team in the order it
+works, how many may work at once, how the last run went, and **Run** (or **Stop**), **Edit**, **Results**, **Activity**;
+**More** holds *Use as a step in other teams* (a block) and *Delete*.
+
+The editor works on a copy (`BP.draft`). The page is refreshed whenever any blueprint changes or runs, and a refresh only
+repaints what shows the run (`bpSync`, `bpPaintRun`), never the drawing. Before 2026-12-21 it redrew the editor from the store:
+starting a run threw unsaved assistants away and ran the older drawing. Now **Run** saves first when there are unsaved changes,
+leaving with unsaved changes asks, and a blueprint changed elsewhere meanwhile is said, with the choice of which to keep.
+
+- **+ Assistant**, **+ Saved team** (a block) and **Tidy up** (lines them up by step). A number on each one is the step it
+  works in (`bpDepths`); the same number means they can work at the same time.
+- Connect by dragging from the right dot to the next assistant, by clicking the dot and then the assistant, or by ticking
+  **Works after** in the panel (keyboard and phone). Click a line to remove it. A loop is refused with the names.
+- The panel has two tabs: **Assistant** (name, who does it, what it should do, works after, leader) and **Team settings**
+  (the run options above).
+- While a team works, a bar says who is working and how many are done, each assistant's box says *Working*, *Finished* or
+  *Failed*, and **Stop** is beside **Save**. A page opened mid-run catches up from `/api/blueprint/activity` (`steps`). When it
+  is done, its result opens under the drawing: the answer, then each assistant's own.
+- Errors are said in the page, with the assistants' names. Nothing in the editor needs a mouse.
 
 ## The command line
 
@@ -189,10 +210,27 @@ paragon blueprint rm 3                           # remove it
 
 ## Checking it
 
+**Several at once, measured** (2026-12-21, `evals/bench/blueprint_parallel.py`, Qwen4 35B A3B Q8 on Strata with 4 slots; the check
+off, one short file per assistant).
+
+| | Result |
+|---|---|
+| Requests waiting while all 4 slots were busy, old client | 0 of 8 answered: every one given up at 30 s |
+| The same, new client | 8 of 8 answered, longest wait 54 s |
+| Team of 8, `parallel` 1 | 2/2 right, median 95 s |
+| Team of 8, `parallel` 4 | 2/2 right, 4 at work at once, median 89 s |
+| Team of 8, `parallel` 8 | 2/2 right, 8 at work at once (4 slots busy), median 114 s (95 and 132) |
+| Held out: 6 plus one that joins them, `parallel` 4 and 8 | 1/1 right each, 4 and 6 at work at once, 90 s each |
+
+So 4 and 8 are honoured and nothing is lost in line, but on this server more at once was hardly faster (4) or slower (8): the slots
+share the same graphics cards. These are two runs each (one held out) of small jobs: too few to rank the times, and long
+builds were not measured. That is why the default stays 1. A `parallel` 8 team with failed files or "nothing streamed" would mean the
+waiting is wrong.
+
 `tests/test_blueprint.py` (offline: the graph is checked, a run is a team in one session with each worker a pinned turn, blocks
 run recursively, the queue serializes and stops, the API and the command line work), `tests/test_blueprint_tool.py` (the worker's
 tool: the cast, composing and editing, the refusals, the store the harness gives worker REPLs, the skill) and
-`tests/test_blueprint_ui.py` (the page in a real browser: draw, wire, run, read, block, delete). Live models: `python evals/bench/blueprint.py` (`--stage compose|run|arms`,
+`tests/test_blueprint_ui.py` (the page in a real browser: draw, connect, run, read, reuse, delete; unsaved work survives a refresh; 4 and 8; phone and dark). Live models: `python evals/bench/blueprint.py` (`--stage compose|run|arms`,
 `--repeat`, `--holdout`, `--offline`): the worker composes a team only when asked (and never runs it), and real teams hand a
 file on, merge two branches, run a block and stop. Run 2026-12-18 on Qwen4-35B-A3B (Strata, `jev.mode: none`, 2 repeats): composing FIRE 6/6 (a lead team included), HOLD 6/6
 (held-out FIRE 2/2, HOLD 4/4); teams at work 9/9 plus a lead node briefing two workers 2/2; the arms stage 50/50 in every arm,

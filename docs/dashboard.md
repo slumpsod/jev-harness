@@ -40,19 +40,21 @@ listed as *missed*, not run late. The old Cron page's jobs came over once, as re
 
 ## Blueprint
 
-The node icon below the divider opens **Blueprint**: workflows of assistants, drawn as a node graph. **New blueprint** opens the
-editor: **+ Assistant** and **+ Block** place nodes on the canvas, drag to place them, click a node to describe its part in the
-inspector (title, which assistant plays it, what it should do), and click a node's right dot then another node to wire the order
-— each worker sees the request, its own description and what the nodes wired into it produced. **Save** keeps the drawing; a
-team can be marked **Save as block**, which makes it one node of any other blueprint.
+The node icon below the divider opens **Blueprints**: teams of assistants that work through a job together. **New blueprint**
+starts from a ready-made team or an empty one. In the editor, add assistants, say what each should do, and connect them in the
+order they should work: drag from the dot on an assistant's right to the next one, or tick **Works after**. Each one sees your
+request, its own part and what the ones before it made. The numbers show the order; the same number means they can work at the same
+time.
 
-**Run** asks what the team should work on and starts it: the whole team works in one session of its own, each worker a turn of
-it in the wired order, with nobody there to answer their questions. Each node's dot shows its state as the team works; the run's
-answer, and every node's, is kept under **Runs**, with **Open session** to carry on that session in the chat. **Stop** ends a
-run. A blueprint used as a block by another cannot be deleted until those wires are removed. You can also have the assistant
-compose one for you in the chat ("spin up a team for X") — teams are made by request only, never on the assistant's own
-initiative: it casts the workers, writes the part each plays and wires the order, and the team lands here to review, edit and
-run. How it works:
+**Team settings** has how many work **at the same time** (one, 2, 4 or 8), who decides the order (the drawing, or a leader that
+hands out the work), what happens if one fails, and the check at the end. If you choose more than your model server answers at
+once, the others wait for their turn; the page says when that applies.
+
+**Run** (it saves your changes first) asks what the team should do. A bar shows who is working and how far they are, **Activity**
+shows each step, and **Stop** ends it. When it is done, **Results** has the answer and each assistant's own, with **Continue in the
+chat**. Nobody can answer the team's questions while it works, so put everything it needs in the request. Under **More**, a team
+can be used as a step in other teams, or deleted (not while another team uses it). You can also ask in the chat ("make a team
+for X"): the assistant only does this when you ask, and the team lands here for you to review and run. How it works:
 [architecture/26-blueprint.md](architecture/26-blueprint.md). The same from a terminal: `paragon blueprint`.
 
 ## The chat bar

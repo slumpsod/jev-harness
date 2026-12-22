@@ -1,0 +1,40 @@
+{
+ "model": "qwen4-35b-a3b-q8_0",
+ "slots": 4,
+ "repeat": 1,
+ "holdout": true,
+ "rows": [
+  {
+   "stage": "team",
+   "case": "six_powers_joined",
+   "split": "held",
+   "arm": 4,
+   "status": "ok",
+   "right": 7,
+   "files": 7,
+   "peak": 4,
+   "slots": 4,
+   "stalls": 0,
+   "sessions": 4,
+   "seconds": 90.1,
+   "problems": [],
+   "pass": true
+  },
+  {
+   "stage": "team",
+   "case": "six_powers_joined",
+   "split": "held",
+   "arm": 8,
+   "status": "ok",
+   "right": 7,
+   "files": 7,
+   "peak": 6,
+   "slots": 4,
+   "stalls": 0,
+   "sessions": 6,
+   "seconds": 89.6,
+   "problems": [],
+   "pass": true
+  }
+ ]
+}

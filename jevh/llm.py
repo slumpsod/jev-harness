@@ -101,6 +101,19 @@ def clean_call_args(arguments: str) -> str:
 
 FIRST_CHUNK_BASE = 30.0  # seconds a reply may take to start streaming, plus the prompt at PREFILL_TPS
 PREFILL_TPS = 400.0       # conservative prompt-reading speed (tokens/s) for a local model
+QUEUE_WAIT_MAX = 900.0    # seconds a request may wait in line at a server whose slots are all busy, before it is given up
+
+
+def _all_slots_busy(base_url: str) -> bool:
+    """Is every slot of this server working (llama.cpp and Strata answer GET /slots)? Then a request that hears nothing
+    is waiting its turn, not stuck. Anything that does not answer says nothing, so no."""
+    from .context import server_root
+    try:
+        with urllib.request.urlopen(server_root(base_url) + "/slots", timeout=2.0) as r:
+            slots = json.loads(r.read().decode("utf-8"))
+        return bool(slots) and all(s.get("is_processing") for s in slots)
+    except (OSError, ValueError, AttributeError, TypeError):
+        return False
 
 
 def _set_read_timeout(response, seconds: float) -> None:
@@ -294,7 +307,7 @@ class OpenAICompat:
         thought: list[str] = []
         calls: dict[int, dict[str, str]] = {}   # streamed tool calls, assembled by index
         st: dict[str, Any] = {"usage": {}, "finish": None, "chunks": 0, "thinking": 0, "streaming": False,
-                              "r": None, "err": None, "t0": None, "t1": None, "timings": {}, "mark": None, "reported": False}
+                              "r": None, "err": None, "t0": None, "t1": None, "timings": {}, "mark": None, "reported": False, "heard": 0.0}
         finished = threading.Event()     # the reader thread is over
         ended = threading.Event()        # this call is over (the reader finished, or the caller stopped waiting for it)
         stopped = threading.Event()      # the caller stopped waiting: the reader must leave the results alone
@@ -305,6 +318,14 @@ class OpenAICompat:
         # Studio sometimes generated for minutes (12k tokens once) without streaming any of it, and waiting
         # the full idle_timeout never helped. After the first chunk, idle_timeout bounds each gap.
         first_limit = min(self.idle_timeout, FIRST_CHUNK_BASE + len(req.data) / 3.2 / PREFILL_TPS)
+        # More requests than the server has slots: the rest wait in line and hear nothing. Live (Strata, 4 slots, 8
+        # requests, 2026-12-21): all four waiting ones were given up after 30 s, went to the back of the line, and a
+        # Blueprint team's worker failed after its third try. So a server that says how many slots it has is asked,
+        # when the limit passes, whether they are all busy; while they are, the wait goes on (up to QUEUE_WAIT_MAX).
+        queues = False
+        if self.gate is None:
+            from . import context as ctxwin
+            queues = bool(ctxwin.DETECT["on"] and (ctxwin.server_props(self.base_url, quick=True) or {}).get("slots"))
 
         def read() -> None:
             """The stream, read on a thread of its own. A read that waits for a server still reading its prompt
@@ -312,7 +333,7 @@ class OpenAICompat:
             close() nor shutdown() ends it - so the caller waits on this thread instead and can stop waiting at
             any moment: a stop, a redirect or the thinking watch. Dropping the connection then stops the server."""
             try:
-                with urllib.request.urlopen(req, timeout=first_limit) as r:
+                with urllib.request.urlopen(req, timeout=QUEUE_WAIT_MAX + first_limit if queues else first_limit) as r:
                     st["r"] = r
                     if stopped.is_set():   # cut while still connecting: nothing is waiting for this any more
                         _abort(r)
@@ -320,6 +341,7 @@ class OpenAICompat:
                     for raw in r:
                         if stopped.is_set():
                             return
+                        st["heard"] = time.monotonic()   # (a keep-alive counts: the server is at work on this request)
                         line = raw.decode("utf-8", "replace").strip()
                         if not line.startswith("data:"):
                             continue
@@ -382,7 +404,15 @@ class OpenAICompat:
             threading.Thread(target=_watch_thinking, daemon=True, args=(
                 None, watch, thought, parts, calls, stop_watch, ended, watch_every, watch_after)).start()
         cut = ""
+        asked = time.monotonic()
+        silent_until = asked + first_limit
         while not finished.wait(0.1):
+            if queues and not st["streaming"] and time.monotonic() > max(silent_until, st["heard"] + first_limit):
+                if time.monotonic() - asked < QUEUE_WAIT_MAX and _all_slots_busy(self.base_url):
+                    silent_until = time.monotonic() + first_limit   # (its turn may come any moment: a full wait again)
+                elif not st["streaming"]:
+                    cut = "silent"
+                    break
             if cancel is not None and cancel.is_set():
                 cut = "cancel"
             elif interrupt is not None and interrupt.is_set():
@@ -403,6 +433,8 @@ class OpenAICompat:
         try:
             if cut == "cancel":
                 raise Cancelled("stopped by the user while the model was replying")
+            if cut == "silent":
+                raise TimeoutError("nothing streamed")
             if st["err"] is not None and not cut:
                 raise st["err"]
         except Cancelled:
