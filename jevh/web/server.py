@@ -198,8 +198,8 @@ class Hub:
         self.blueprint_steps[bp["id"]] = {"run": started, "steps": steps, "board": board}   # (a page opened mid-run catches up from this)
 
         def on_step(step):
-            s = {k: step.get(k) for k in ("id", "title", "status")}
-            steps[str(s["id"])] = {"title": s["title"], "status": s["status"]}
+            s = {k: step[k] for k in ("id", "title", "status", "pass") if step.get(k) is not None}
+            steps[str(s["id"])] = {k: v for k, v in s.items() if k != "id"}
             self.publish("blueprint_step", {"bp": bp["id"], "run": started, **s})
 
         def on_activity(item):
@@ -1419,7 +1419,7 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
         props = ctxwin.server_props(prov["base_url"], quick=True) if prov.get("base_url") and ctxwin.DETECT["on"] else None
         eff = bpmod.options({}, hub.blueprint_cfg)
         return {"max_parallel": bpmod.MAX_PARALLEL, "parallel": eff["parallel"], "board": eff["board"], "on_fail": eff["on_fail"],
-                "lead_rounds": eff["lead_rounds"], "check": eff["check"], "slots": (props or {}).get("slots")}
+                "lead_rounds": eff["lead_rounds"], "check": eff["check"], "timeout_minutes": hub.blueprint_cfg["timeout_minutes"], "slots": (props or {}).get("slots")}
 
     @app.get("/api/blueprint/runs")
     def blueprint_runs(id: int, limit: int = 20) -> dict:

@@ -865,6 +865,9 @@ button.linkbtn { padding: 0; border: 0; background: none; color: var(--accent); 
 .bpsize { position: relative; }
 .bpwirelayer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .bpwirelayer .w { fill: none; stroke: var(--muted); stroke-width: 2; } .bpwirelayer .hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: pointer; }
+.bploopnote { flex-basis: 100%; font-size: 12px; }
+.bpwirelayer .loop { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 7 5; } .bpwirelayer g:hover .loop { stroke-width: 3.5; }
+.bpwirelayer text { fill: var(--text); font-size: 12px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
 .bpwirelayer g:hover .w { stroke: var(--bad); stroke-width: 3; } .bpwirelayer .tmp { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 6 5; }
 .bpnode { position: absolute; width: 190px; padding: 10px 12px; border: 1.5px solid var(--line2); border-radius: 12px; touch-action: none;
   background: linear-gradient(var(--surface2), var(--surface2)) var(--bg); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: grab; user-select: none; }
@@ -3329,7 +3332,7 @@ const BP_DOT = (d) => { let st = BP.steps[d.bp]; if (!st || (d.run && st.run !==
 function blueprintEvent(e) {
   const d = e.data || {};
   if (e.kind === "blueprint_activity") { bpFeedAdd(d.bp, d); return; }
-  if (e.kind === "blueprint_step") { BP_DOT(d)[d.id] = {title: d.title, status: d.status}; bpPaintRun(d.bp); return; }
+  if (e.kind === "blueprint_step") { BP_DOT(d)[d.id] = {title: d.title, status: d.status, pass: d.pass}; bpPaintRun(d.bp); return; }
   if (e.kind === "blueprint_done" && e.ts * 1000 > BP.boot - 1500) {
     toast(`Blueprint "${d.bp}" ${d.status === "ok" ? "finished" : d.status === "cancelled" ? "was stopped" : "did not finish"}: ${(d.error || d.answer || "").slice(0, 140)}`, d.status === "error");
     delete BP.runs[d.id]; BP.open.add(d.id);      // (the result is what you wait for: open it)
@@ -3353,6 +3356,16 @@ function bpDepths(b) {   // node id -> the step it works in (1, 2, ...); a leade
   return d;
 }
 const bpLed = (b) => (b.options || {}).mode === "lead";
+// a loop: when `from` (the one that reviews) is done and not satisfied, everything from `to` on works again (jevh/blueprint.py _norm_loop)
+function bpBelow(b, id) { const seen = new Set(), stack = [id]; while (stack.length) { const x = stack.pop(); if (seen.has(x)) continue; seen.add(x); b.edges.forEach((e) => { if (e.from === x) stack.push(e.to); }); } return seen; }
+const bpLoopOk = (b, from, to) => from !== to && b.nodes.some((n) => n.id === from) && b.nodes.some((n) => n.id === to) && bpBelow(b, to).has(from) && !bpLeadOf(b, from) && !bpLeadOf(b, to);
+function bpLoop(b) { const l = (b.options || {}).loop; return l && !bpLed(b) && bpLoopOk(b, l.from, l.to) ? l : null; }
+function bpLooped(b) { const l = bpLoop(b); return l ? b.nodes.filter((n) => bpBelow(b, l.to).has(n.id) && bpBelow(b, n.id).has(l.from)) : []; }
+function bpSetLoop(b, loop) { b.options = {...(b.options || {})}; if (loop) b.options.loop = loop; else delete b.options.loop; }
+function bpLoopTidy(b) {   // an edit took away what the loop stood on
+  const l = (b.options || {}).loop; if (!l || bpLed(b) || bpLoopOk(b, l.from, l.to)) return;
+  bpSetLoop(b, null); toast("The repeat was removed, because the assistants it joined are no longer connected.");
+}
 function bpStages(b) {   // [[nodes that may work at the same time], ...]; the members of a leader's team are named with it
   const d = bpDepths(b), out = [];
   for (const n of b.nodes) if (!bpLeadOf(b, n.id)) (out[d[n.id]] = out[d[n.id]] || []).push(n);
@@ -3369,7 +3382,12 @@ function bpFlow(b, states) {   // the team as a line: A, B then C
   return `<div class="bpflow">${bpStages(b).map((s) => s.map((n) => {
     const team = n.lead ? b.edges.filter((e) => e.to === n.id).map((e) => b.nodes.find((x) => x.id === e.from)).filter(Boolean) : [];
     return pill(n) + (team.length ? `<span>directs</span>${team.map(pill).join("")}` : "");
-  }).join("")).join('<span aria-label="then">→</span>')}</div>`;
+  }).join("")).join('<span aria-label="then">→</span>')}${bpLoopText(b)}</div>`;
+}
+function bpLoopText(b) {
+  const l = bpLoop(b); if (!l) return "";
+  const n = (id) => esc(bpName(b.nodes.find((x) => x.id === id)));
+  return `<span class="bploopnote">↻ ${n(l.from)} sends it back to ${n(l.to)}, up to ${l.passes} passes</span>`;
 }
 const bpParallel = (b) => (b.options || {}).parallel || (BP.limits || {}).parallel || 1;
 
@@ -3378,10 +3396,11 @@ function bpProgress(b) {
   if (!b || !b.running) return "";
   const act = b.active || {status: "running"}, st = (BP.steps[b.id] || {}).steps || {};
   if (act.status === "queued") return `<div class="bpprog" role="status"><div class="l"><b>Waiting to start</b></div><div class="bphint">Another team is running. Teams run one at a time.</div></div>`;
-  const ended = b.nodes.filter((n) => ["ok", "error", "skipped", "cancelled"].includes((st[n.id] || {}).status)).length;
+  const loop = bpLoop(b), pass = Math.max(1, ...Object.values(st).map((s) => s.pass || 1)), again = new Set(bpLooped(b).map((n) => n.id));
+  const ended = b.nodes.filter((n) => ["ok", "error", "skipped", "cancelled"].includes((st[n.id] || {}).status) && (!again.has(n.id) || (st[n.id].pass || 1) === pass)).length;
   const busy = Object.entries(st).filter(([, s]) => s.status === "running" || s.status === "round").map(([id, s]) => id === "__check__" ? "Final check" : (s.title || id));
   const min = act.started ? bpDur(Math.max(0, Date.now() / 1000 - act.started)) : "";
-  return `<div class="bpprog" role="status"><div class="l"><b>${busy.length ? `Working: ${esc(busy.join(", "))}` : "Starting..."}</b><span>${ended} of ${b.nodes.length} done${min ? `, ${min}` : ""}</span></div>
+  return `<div class="bpprog" role="status"><div class="l"><b>${busy.length ? `Working: ${esc(busy.join(", "))}` : "Starting..."}</b><span>${loop ? `Pass ${pass} of up to ${loop.passes}, ` : ""}${ended} of ${b.nodes.length} done${min ? `, ${min}` : ""}</span></div>
     <div class="bpbar" aria-hidden="true"><i style="width:${Math.round(100 * ended / Math.max(1, b.nodes.length))}%"></i></div>${bpNowLine(b.id)}</div>`;
 }
 function bpPaintRun(id) {   // only what shows the run: never the text being typed, nor the canvas's place
@@ -3519,7 +3538,7 @@ function bpFeedHtml(id, node) {
 function bpRuns(id) {   // the results: the newest run open, the older ones one click away
   const runs = BP.runs[id]; if (!runs) return '<div class="kv" style="padding:8px 0">Loading...</div>';
   if (!runs.length) return '<div class="kv" style="padding:8px 0">No results yet. Run the team, and what it made shows up here.</div>';
-  const step = (s) => `<details class="who"><summary><span class="badge ${esc(s.status)}">${esc(bpWord(s.status))}</span> ${esc(s.title || s.id)}${s.seconds ? ` <span class="kv">${bpDur(s.seconds)}</span>` : ""}</summary>
+  const step = (r) => (s) => `<details class="who"><summary><span class="badge ${esc(s.status)}">${esc(bpWord(s.status))}</span> ${esc(s.title || s.id)}${(r.nodes || []).some((x) => x.pass > 1) && s.pass ? ` <span class="kv">pass ${s.pass}</span>` : ""}${s.seconds ? ` <span class="kv">${bpDur(s.seconds)}</span>` : ""}</summary>
       <div>${s.error ? `<div class="why">${esc(s.error)}</div>` : ""}${s.answer ? `<div class="answer">${md(s.answer)}</div>` : s.error ? "" : '<span class="kv">No answer kept.</span>'}</div></details>`;
   return runs.map((r, i) => `<details class="bprun" ${i === 0 ? "open" : ""}><summary><span class="m"><span class="badge ${esc(r.status)}">${esc(bpWord(r.status))}</span>
       <span>${esc(new Date((r.started || 0) * 1000).toLocaleString(undefined, {weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"}))}</span>
@@ -3527,7 +3546,7 @@ function bpRuns(id) {   // the results: the newest run open, the older ones one 
       <div class="req">You asked: ${esc(r.request || "")}</div>
       ${r.error ? `<div class="why">${esc(r.error)}</div>` : ""}${r.answer ? `<div class="answer">${md(r.answer)}</div>` : ""}
       ${(r.board || []).length ? `<div class="bpboard">${bpBoardHtml(r.board)}</div>` : ""}
-      ${(r.nodes || []).length ? `<div class="kv">What each assistant did:</div>${r.nodes.map(step).join("")}` : ""}
+      ${(r.nodes || []).length ? `<div class="kv">What each assistant did:</div>${r.nodes.map(step(r)).join("")}` : ""}
       ${/^\d{8}-\d{6}-[0-9a-f]{4}$/.test(r.session || "") ? `<div style="margin:8px 0 4px"><button type="button" data-bpact="session" data-session="${esc(r.session)}" title="Open this run in the chat, to ask about it or carry on">Continue in the chat</button></div>` : ""}</details>`).join("");
 }
 const bpDur = (s) => s >= 90 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`;
@@ -3604,14 +3623,14 @@ function bpPaintCanvas() {
   const from = BP.wireFrom && curNode(BP.wireFrom);
   $("bpcanvashint").innerHTML = from ? `<b>Now click the assistant that should work after ${esc(bpName(from))}.</b> Press Esc to cancel.`
     : b.nodes.length < 2 ? "Add another assistant to make a team. Click an assistant to say what it should do."
-    : "Drag from the dot on the right of an assistant to the one that should work after it. Click a line to remove it. The numbers show the order; assistants with the same number can work at the same time.";
+    : "Drag from the dot on the right of an assistant to the one that should work after it. Drag back to an earlier one to repeat from there. Click a line to remove it. The numbers show the order; assistants with the same number can work at the same time.";
   if (had) { const el = size.querySelector(`[data-bpn="${CSS.escape(had)}"]`); if (el) el.focus({preventScroll: true}); }
   bpPaintRun(b.id); bpDrawWires();
 }
 function bpCanvasSize() {
   const b = curBp(), size = $("bpsize"), cv = $("bpcanvas");
   size.style.width = `${Math.max(cv.clientWidth, ...b.nodes.map((n) => n.x + 260))}px`;
-  size.style.height = `${Math.max(cv.clientHeight, ...b.nodes.map((n) => n.y + 150))}px`;
+  size.style.height = `${Math.max(cv.clientHeight, ...b.nodes.map((n) => n.y + (bpLoop(b) ? 215 : 150)))}px`;
 }
 function bpNodeHtml(n, b, d) {
   const lead = bpLeadOf(b, n.id), num = bpLed(b) || lead ? "" : `<span class="n" title="Works in step ${d[n.id]}">${d[n.id]}</span>`;
@@ -3664,8 +3683,19 @@ function bpInspector(b, n) {
       ${into.size ? "" : `<span class="bphint ${n.lead ? "warn" : ""}">${n.lead ? "A leader needs a team: tick who it leads." : "Nothing ticked: it starts right away."}</span>`}</fieldset>` : ""}
     ${n.kind === "agent" && !bpLed(b) ? `<label class="inl"><input type="checkbox" data-nf="lead" ${n.lead ? "checked" : ""}>
       <span>Make it the leader of the assistants connected into it<br><span class="bphint">It gives them their tasks, reads their work and can send it back.</span></span></label>` : ""}
+    ${bpLoopField(b, n)}
     ${n.lead ? `<div class="bphint">Team: ${others.filter((o) => into.has(o.id)).map((o) => esc(bpName(o))).join(", ") || "nobody yet"}</div>` : ""}
   </div>`;
+}
+function bpLoopField(b, n) {   // "when it is done": carry on, or send the work back for another pass
+  const back = bpLed(b) ? [] : b.nodes.filter((o) => bpLoopOk(b, n.id, o.id)); if (!back.length) return "";
+  const l = bpLoop(b), mine = l && l.from === n.id;
+  return `<label>When it is done <select data-bploopto><option value="">The work goes on</option>
+      ${back.map((o) => `<option value="${esc(o.id)}" ${mine && l.to === o.id ? "selected" : ""}>If it finds problems, go back to ${esc(bpName(o))}</option>`).join("")}</select>
+      ${mine ? `<span class="bphint">${esc(bpName(curNode(l.to)))} gets the review and everyone from there on works again. It stops as soon as ${esc(bpName(n))} is satisfied.</span>`
+      : l ? `<span class="bphint">${esc(bpName(curNode(l.from)))} already sends the work back. Choosing here moves the repeat.</span>` : ""}</label>
+    ${mine ? `<label>Passes at most <select data-bploopn>${[2, 3, 4, 5, 6, 8, 10].concat([2, 3, 4, 5, 6, 8, 10].includes(l.passes) ? [] : [l.passes]).sort((x, y) => x - y).map((k) => `<option ${k === l.passes ? "selected" : ""}>${k}</option>`).join("")}</select>
+      <span class="bphint">The first one counts. The passes share the team's time limit${(BP.limits || {}).timeout_minutes ? ` (${BP.limits.timeout_minutes} minutes)` : ""}, so more passes means less time for each.</span></label>` : ""}`;
 }
 function bpParallelHint(b) {   // what the choice means for this drawing, on this computer's model server
   const at = bpParallel(b), wide = bpWidest(b), slots = (BP.limits || {}).slots, out = [];
@@ -3695,8 +3725,8 @@ function bpOptionsCard(b) {
       ${personas.map((p) => `<option value="${esc(p)}" ${o.lead_persona === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
       <label>Rounds of work at most ${sel("lead_rounds", [["", `Default (${lim.lead_rounds || 3})`], ...["1", "2", "3", "4", "5", "6"].map((n) => [n, n])])}</label>` :
     `<label>If an assistant fails ${sel("on_fail", [["", `Default (${lim.on_fail === "stop" ? "stop the team" : "the others go on"})`], ["skip", "The others go on, except those that need its work"], ["stop", "Stop the whole team"]])}</label>
-     <label class="inl"><input type="checkbox" data-bpopt="check" ${(o.check ?? lim.check ?? true) ? "checked" : ""}>
-       <span>Check the result at the end<br><span class="bphint">Compares the work with your request, and has one assistant redo its part if something is wrong.</span></span></label>`}
+     ${bpLoop(b) ? `<div class="bphint">${esc(bpName(curNode(bpLoop(b).from)))} checks the work and can send it back, up to ${bpLoop(b).passes} passes. Click it in the drawing to change that.</div>` : `<label class="inl"><input type="checkbox" data-bpopt="check" ${(o.check ?? lim.check ?? true) ? "checked" : ""}>
+       <span>Check the result at the end<br><span class="bphint">Compares the work with your request, and has one assistant redo its part if something is wrong.</span></span></label>`}`}
     <label class="inl"><input type="checkbox" id="bpblock" ${b.is_block ? "checked" : ""}>
       <span>Use this team as a step in other blueprints</span></label>
   </div>`;
@@ -3714,7 +3744,7 @@ function bpWireCanvas() {
   cv.addEventListener("pointerdown", (ev) => {
     if (ev.button) return;
     const node = ev.target.closest(".bpnode"), port = ev.target.closest(".bpport"), nid = node && node.dataset.bpn;
-    if (BP.wireFrom && nid && nid !== BP.wireFrom) { const from = BP.wireFrom; BP.wireFrom = null; bpConnect(from, nid); ev.preventDefault(); return; }
+    if (BP.wireFrom && nid && nid !== BP.wireFrom) { const from = BP.wireFrom; BP.wireFrom = null; bpConnect(from, nid, true); ev.preventDefault(); return; }
     if (port && port.dataset.port === "out") {
       BP.wire = {from: nid, sx: ev.clientX, sy: ev.clientY, moved: false};
       cv.setPointerCapture(ev.pointerId); ev.preventDefault(); return;
@@ -3754,12 +3784,12 @@ function bpWireCanvas() {
     if (!wire) return;
     if (wire.moved) {   // dropped on an assistant: connected
       const over = done && document.elementFromPoint(ev.clientX, ev.clientY), to = over && over.closest("#bpsize .bpnode");
-      if (to && to.dataset.bpn !== wire.from) bpConnect(wire.from, to.dataset.bpn); else bpDrawWires();
+      if (to && to.dataset.bpn !== wire.from) bpConnect(wire.from, to.dataset.bpn, true); else bpDrawWires();
     } else if (done) { BP.wireFrom = BP.wireFrom === wire.from ? null : wire.from; bpPaintCanvas(); }   // just clicked: the next click says where to
   };
   cv.addEventListener("pointerup", (ev) => end(ev, true));
   cv.addEventListener("pointercancel", (ev) => end(ev, false));
-  cv.addEventListener("click", (ev) => { const p = ev.target.closest("[data-bpw]"); if (p) { const [a, z] = p.dataset.bpw.split(">"); bpDisconnect(a, z); } });
+  cv.addEventListener("click", (ev) => { const p = ev.target.closest("[data-bpw]"); if (p) { const [a, z] = p.dataset.bpw.split(">"); bpDisconnect(a, z); } else if (ev.target.closest("[data-bploop]")) { bpSelect(bpLoop(curBp()).from); bpPaintCanvas(); } });
   cv.addEventListener("keydown", (ev) => {
     const el = ev.target.closest(".bpnode"); if (!el || ev.target !== el) return;
     const n = curNode(el.dataset.bpn), step = {ArrowLeft: [-22, 0], ArrowRight: [22, 0], ArrowUp: [0, -22], ArrowDown: [0, 22]}[ev.key];
@@ -3770,16 +3800,19 @@ function bpWireCanvas() {
 document.addEventListener("keydown", (ev) => {   // Esc while connecting ends that, not the page
   if (ev.key === "Escape" && BP.wireFrom && S.view === "blueprint") { ev.stopPropagation(); ev.preventDefault(); BP.wireFrom = null; bpPaintCanvas(); }
 }, true);
-function bpConnect(from, to) {
+function bpConnect(from, to, drawn = false) {
   const b = curBp(), seen = new Set(), stack = [to];
   while (stack.length) { const x = stack.pop(); if (seen.has(x)) continue; seen.add(x); b.edges.forEach((e) => { if (e.from === x) stack.push(e.to); }); }
+  if (drawn && seen.has(from) && !bpLed(b) && bpLoopOk(b, from, to)) {   // backwards: that is where another pass starts
+    bpSetLoop(b, {from, to, passes: ((b.options || {}).loop || {}).passes || 3}); bpTouch(); bpSelect(from); bpPaintCanvas(); return;
+  }
   if (seen.has(from)) { bpPaintCanvas(); bpPaintInsp(); bpFail(`${bpName(curNode(from))} already works after ${bpName(curNode(to))}, so it cannot also come before it.`); return; }
   if (!b.edges.some((e) => e.from === from && e.to === to)) { b.edges.push({from, to}); bpTouch(); }
   bpPaintCanvas(); bpPaintInsp();
 }
 function bpDisconnect(from, to) {
   const b = curBp(); b.edges = b.edges.filter((e) => !(e.from === from && e.to === to));
-  bpTouch(); bpPaintCanvas(); bpPaintInsp();
+  bpLoopTidy(b); bpTouch(); bpPaintCanvas(); bpPaintInsp();
 }
 function bpDrawWires(loose = null) {   // `loose`: where the line being dragged ends now
   const size = $("bpsize"), svg = $("bpwires"), b = curBp(); if (!size || !svg || !b) return;
@@ -3791,10 +3824,17 @@ function bpDrawWires(loose = null) {   // `loose`: where the line being dragged 
     const d = curve(a.x + 200, mid(a), z.x - 11, mid(z));
     out += `<g><path class="w" d="${d}" marker-end="url(#bparrow)"/><path class="hit" data-bpw="${esc(e.from)}>${esc(e.to)}" d="${d}"><title>${esc(bpName(a))}, then ${esc(bpName(z))}. Click to remove.</title></path></g>`;
   }
+  const loop = bpLoop(b);
+  if (loop) {   // under the assistants it goes back over
+    const a = curNode(loop.from), z = curNode(loop.to), foot = (n) => { const el = size.querySelector(`[data-bpn="${CSS.escape(n.id)}"]`); return n.y + (el ? el.offsetHeight : 68); };
+    const x1 = a.x + 100, x2 = z.x + 100, low = Math.max(...b.nodes.filter((n) => n.x + 200 > Math.min(x1, x2) && n.x < Math.max(x1, x2)).map(foot)) + 34, tall = low - foot(a) > 90;   // (a tall drawing: its foot is scrolled out of sight)
+    const d = `M${x1},${foot(a)} C${x1},${low + 12} ${x1 - 20},${low} ${x1 - 60},${low} L${x2 + 60},${low} C${x2 + 20},${low} ${x2},${low + 12} ${x2},${foot(z) + 9}`;
+    out += `<g><path class="loop" d="${d}" marker-end="url(#bploophead)"/><path class="hit" data-bploop="1" d="${d}"><title>After ${esc(bpName(a))} the work can go back to ${esc(bpName(z))}. Click to change.</title></path><text x="${tall ? x1 : (x1 + x2) / 2}" y="${tall ? foot(a) + 44 : low + 4}">Repeat, up to ${loop.passes} passes</text></g>`;
+  }
   const f = BP.wire && loose && curNode(BP.wire.from);
   if (f) out += `<path class="tmp" d="${curve(f.x + 200, mid(f), loose.x, loose.y)}"/>`;
   svg.innerHTML = `<defs><marker id="bparrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-    <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>${out}`;
+    <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker><marker id="bploophead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker></defs>${out}`;
 }
 
 // -- editor actions -----------------------------------------------------------------------------------
@@ -3889,6 +3929,7 @@ document.addEventListener("click", async (ev) => {
       const b = curBp(), nid = t.dataset.id; if (!b) return;
       b.nodes = b.nodes.filter((n) => n.id !== nid);
       b.edges = b.edges.filter((e) => e.from !== nid && e.to !== nid);
+      bpLoopTidy(b);
       BP.wireFrom = null; bpTouch(); bpPaintCanvas(); bpSelect(null);
     }
     else if (act === "session") {
@@ -3933,8 +3974,15 @@ $("page-blueprint").addEventListener("change", (ev) => {
   }
   const box = el.closest("[data-bpinsp]"), n = box && curNode(box.dataset.bpinsp); if (!n) return;
   if (el.dataset.bpafter) { if (el.checked) bpConnect(el.dataset.bpafter, n.id); else bpDisconnect(el.dataset.bpafter, n.id); return; }
+  if ("bploopto" in el.dataset || "bploopn" in el.dataset) {
+    const old = (b.options || {}).loop || {};
+    bpSetLoop(b, "bploopn" in el.dataset ? {...old, passes: Number(el.value)} : el.value ? {from: n.id, to: el.value, passes: old.passes || 3} : null);
+    bpTouch(); bpPaintCanvas(); bpPaintInsp();
+    const again = document.querySelector("bploopn" in el.dataset ? "[data-bploopn]" : "[data-bploopto]"); if (again) again.focus();
+    return;
+  }
   const field = el.dataset.nf;
-  if (field === "lead") { if (el.checked) n.lead = true; else delete n.lead; }
+  if (field === "lead") { if (el.checked) n.lead = true; else delete n.lead; bpLoopTidy(b); }
   else if (field === "persona") n.persona = el.value || null;
   else if (field === "block") n.block = Number(el.value);
   else return;

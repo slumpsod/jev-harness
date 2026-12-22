@@ -46,6 +46,12 @@ order they should work: drag from the dot on an assistant's right to the next on
 request, its own part and what the ones before it made. The numbers show the order; the same number means they can work at the same
 time.
 
+**Repeat until it is good.** End the team with someone who reviews the work (or a saved review team), then drag from their right dot
+**back** to where the next pass should start, usually the one who hands out the work. You can also click the reviewer and choose this under **When
+it is done**. A dashed line shows the repeat, and **Passes at most** sets how many. If the reviewer finds problems, the one you went back to gets the whole
+review and everyone from there on works again on what is already made. It stops as soon as the reviewer is satisfied. The passes share the
+team's time limit. While it runs the card says which pass it is on.
+
 **Team settings** has how many work **at the same time** (one, 2, 4 or 8), who decides the order (the drawing, or a leader that
 hands out the work), what happens if one fails, and the check at the end. If you choose more than your model server answers at
 once, the others wait for their turn; the page says when that applies.

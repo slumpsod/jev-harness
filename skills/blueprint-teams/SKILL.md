@@ -23,6 +23,12 @@ dashboard's Blueprint page draws it; the user runs it with a request. You compos
   team's parts fail to fit. Every run ends with a check against the request, so do not add a
   "reviewer" worker only to check the work - add one when reviewing is a real part (a fact-check, an
   edit for a reader).
+- **More than one pass**: when the user wants the work reviewed and improved again and again (a game, a
+  design, a long text), end the team with a reviewer (or a saved review panel as a block) and add
+  `options={"loop": {"from": "Review", "to": "Lead", "passes": 3}}`: a review that does not pass the
+  work goes back to Lead, and everyone from Lead to Review works again on what it found. Start the loop
+  at the one who hands out the work; put whoever joins the parts together before the reviewer. The
+  passes share the time limit: 3 is plenty for most, and a big build needs a longer limit.
 - **Cast**: `blueprint.personas()` lists the assistants and what each is for. Pick by description; a
   worker with no persona is left to Jev to route at run time. Reuse a saved team as one node with
   `{"title": ..., "block": <id or name>}`.

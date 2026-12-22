@@ -1203,3 +1203,198 @@ def test_the_parts_of_a_real_run_are_told_the_longer_deadline(bps):
     assert out["status"] == "ok" and len(made) == 4
     mins = sorted((d - t0) / 60 for h in made for d in h.deadlines)
     assert mins[0] == pytest.approx(20, abs=0.5) and all(m == pytest.approx(30, abs=0.5) for m in mins[1:5]) and mins[5] > 58
+
+
+# ---------------------------------------------------------------- a loop: back to an earlier node while the review says so
+
+LOOP = [{"id": "lead", "kind": "agent", "title": "Lead", "desc": "plan"}, {"id": "x", "kind": "agent", "title": "X", "desc": "part x"},
+        {"id": "y", "kind": "agent", "title": "Y", "desc": "part y"}, {"id": "rev", "kind": "agent", "title": "Review", "desc": "review it"},
+        {"id": "pub", "kind": "agent", "title": "Publish", "desc": "publish it"}]
+LOOP_WIRES = [{"from": "lead", "to": "x"}, {"from": "lead", "to": "y"}, {"from": "x", "to": "rev"}, {"from": "y", "to": "rev"}, {"from": "rev", "to": "pub"}]
+
+
+def _loop_run(bps, reviews, nodes=LOOP, wires=LOOP_WIRES, timeout=6000, get=None, **opts):
+    b = bps.save("Looped", nodes, wires, options={"loop": {"from": "rev", "to": "lead", "passes": 3}, **opts})
+    left, seen = list(reviews), []
+
+    def rule(p, f):
+        who = _who(p)
+        seen.append((who, p))
+        return left.pop(0) if who == "Review" else f"{who} answer {sum(w == who for w, _ in seen)}"
+    out = run_blueprint(b, "make it", bps.get, factory(rule), timeout=timeout, cfg={"timeout_minutes": timeout / 60})
+    return out, seen
+
+
+def test_the_review_goes_back_to_where_the_loop_starts_until_it_passes(bps):
+    out, seen = _loop_run(bps, ["the snow is grey\nVERDICT: AGAIN", "good\nVERDICT: PASS"])
+    assert [w for w, _ in seen] == ["Lead", "X", "Y", "Review", "Lead", "X", "Y", "Review", "Publish"]   # (what follows waits)
+    assert out["status"] == "ok" and out["loop"] == {"passes": 2, "of": 3, "verdict": "pass"} and "check" not in out
+    assert "[Review by Review] passed on pass 2 of at most 3" in out["answer"]
+    first, again = [p for w, p in seen if w == "Lead"]
+    assert "the snow is grey" not in first and "pass" not in first.split("team")[0]
+    assert "This is pass 2 of at most 3" in again and "the snow is grey" in again and "by name (X, Y)" in again
+    assert "Lead answer 1" in again                                       # (its own answer of the last pass)
+    x2 = [p for w, p in seen if w == "X"][1]
+    assert "the snow is grey" in x2 and "Lead answer 2" in x2 and "If nothing is asked of you" in x2
+    r1, r2 = [p for w, p in seen if w == "Review"]
+    assert "VERDICT: AGAIN" in r1 and "First check, point by point" not in r1 and "First check, point by point" in r2
+    assert "VERDICT" not in seen[-1][1].split("What the workers")[0]
+    assert [s["pass"] for s in out["nodes"] if s["id"] == "x"] == [1, 2] and [s.get("redo") for s in out["nodes"] if s["id"] == "x"] == [None, True]
+
+
+def test_a_loop_ends_after_its_passes_and_says_what_is_left(bps):
+    out, seen = _loop_run(bps, ["a\nVERDICT: AGAIN", "b\nVERDICT: AGAIN", "still c\n**VERDICT:** AGAIN"], nodes=LOOP[:4], wires=LOOP_WIRES[:4])
+    assert sum(w == "Review" for w, _ in seen) == 3 and out["loop"]["verdict"] == "again" and out["status"] == "ok"
+    assert "still c" in out["answer"] and "not passed after 3 passes; the review says what is left" in out["answer"]
+    assert "This was the last pass" in seen[-1][1] and "This was the last pass" not in seen[3][1]
+
+
+def test_a_review_without_a_verdict_is_asked_for_one(bps):
+    out, seen = _loop_run(bps, ["I like it all."])
+    assert [w for w, _ in seen][:5] == ["Lead", "X", "Y", "Review", "?"]
+    assert "I like it all." in seen[4][1] and "one line" in seen[4][1]
+    assert out["loop"]["passes"] == 3 or out["status"] != "ok"            # (no clear answer: another pass)
+
+
+@pytest.mark.parametrize("text, want", [("VERDICT: PASS", "pass"), ("x\n**VERDICT: AGAIN**", "again"), ("VERDICT: `PASS`", "pass"),
+                                        ("[A]\nVERDICT: PASS\n\n[B]\nVERDICT: AGAIN", "again"), ("pass, I think", ""), ("", "")])
+def test_what_a_review_decides(text, want):
+    assert blueprint._loop_verdict(text) == want
+
+
+def test_no_other_pass_is_begun_without_time_for_it(bps):
+    out, seen = _loop_run(bps, ["bad\nVERDICT: AGAIN"] * 3, timeout=300)
+    assert sum(w == "Review" for w, _ in seen) == 1 and "there was no time for another pass" in out["answer"]
+    assert seen[-1][0] == "Publish" and out["status"] == "ok"
+
+
+def test_a_pass_that_fails_keeps_what_the_one_before_made(bps):
+    b = bps.save("Looped", LOOP[:4], LOOP_WIRES[:4], options={"loop": {"from": "rev", "to": "lead", "passes": 3}})
+    n = [0]
+
+    def rule(p, f):
+        n[0] += 1
+        if n[0] == 6:
+            raise RuntimeError("broke")
+        return "the first review\nVERDICT: AGAIN" if _who(p) == "Review" else "fine"
+    out = run_blueprint(b, "make it", bps.get, factory(rule), timeout=6000, cfg={"timeout_minutes": 100})
+    assert out["status"] == "error" and "the first review" in out["answer"] and out["loop"]["passes"] == 2
+
+
+def test_a_panel_used_as_a_step_can_be_the_reviewer(bps, tmp_path):
+    panel = bps.save("Panel", [{"id": "c1", "kind": "agent", "title": "Critic", "desc": "judge"}, {"id": "h", "kind": "agent", "title": "Head", "desc": "sum up"}],
+                     [{"from": "c1", "to": "h"}])
+    nodes = [*LOOP[:3], {"id": "rev", "kind": "block", "block": panel["id"]}]
+    b = bps.save("With panel", nodes, LOOP_WIRES[:4], options={"loop": {"from": "rev", "to": "lead", "passes": 2}})
+    seen, said, deadlines = [], ["too dark\nVERDICT: AGAIN", "VERDICT: PASS"], []
+
+    class H(RuleHarness):
+        def turn(self, prompt, force=None, model=None):
+            deadlines.append((_who(prompt), round((self.deadline - time.time()) / 60)))
+            return super().turn(prompt, force, model)
+
+    def rule(p, f):
+        seen.append((_who(p), p))
+        return said.pop(0) if _who(p) == "Head" else "ok"
+    out = run_blueprint(b, "make it", bps.get, lambda oe: H(rule), timeout=6000, cfg={"timeout_minutes": 100}, team_dir=tmp_path)
+    assert [w for w, _ in seen] == ["Lead", "X", "Y", "Critic", "Head"] * 2 and out["loop"]["verdict"] == "pass"
+    head = [p for w, p in seen if w == "Head"]
+    assert "Only the one who gives this team's final answer" in head[0] and "too dark" in head[1]
+    assert (tmp_path / "REVIEWS.md").read_text(encoding="utf-8").startswith("## Pass 1: to be fixed\n\n[Head]\ntoo dark")
+    # nobody in the first pass is told the whole run's time, the panel's own workers included (they were)
+    assert max(m for _, m in deadlines[:4]) <= 25 and deadlines[4][1] <= 50, deadlines
+
+
+def test_each_pass_has_its_part_of_the_time(bps):
+    b = bps.save("Looped", LOOP[:4], LOOP_WIRES[:4], options={"loop": {"from": "rev", "to": "lead", "passes": 3}, "parallel": 2})
+    r = blueprint._Run(b, "", bps.get, None, lambda: None, threading.Event(), {"timeout_minutes": 90}, None, 0, threading.Event(), time.time(), None)
+    mins = lambda n: round((r.share(n) - time.time()) / 60)                # noqa: E731
+    assert mins("lead") == 10                                              # (3 passes of lead, x beside y, review: 9 stretches)
+    r.answers.update(lead="1", x="1", y="1")
+    r.t_start -= 20 * 60
+    assert mins("rev") == 10
+    r.pass_no, r.answers = 3, {}
+    r.t_start -= 40 * 60
+    assert mins("lead") == 10                                              # (30 minutes left for the last three)
+
+
+def test_a_loop_is_checked_against_the_drawing(bps):
+    def save(loop, nodes=LOOP, wires=LOOP_WIRES, **kw):
+        return bps.save("L", nodes, wires, options={"loop": loop}, **kw)["options"]["loop"]
+    assert save({"from": "Review", "to": "lead"}) == {"from": "rev", "to": "lead", "passes": 3}      # (by title too)
+    assert save({"from": "rev", "to": "x", "passes": 99})["passes"] == blueprint.MAX_PASSES
+    for loop, why in (({"from": "lead", "to": "rev"}, "must work somewhere before"), ({"from": "x", "to": "y"}, "somewhere before"),
+                      ({"from": "rev", "to": "rev"}, "somewhere before"), ({"from": "rev", "to": "zz"}, "not on the canvas"), ({"to": "x"}, "which one reviews")):
+        with pytest.raises(BlueprintError, match=why):
+            save(loop)
+    led = [{**n, **({"lead": True} if n["id"] == "rev" else {})} for n in LOOP]
+    with pytest.raises(BlueprintError, match="team: loop from or to Review"):
+        save({"from": "rev", "to": "x"}, nodes=led)
+    b = bps.save("Keep", LOOP, LOOP_WIRES, options={"loop": {"from": "rev", "to": "lead"}, "parallel": 4})
+    assert bps.save("Keep", LOOP, LOOP_WIRES, bid=b["id"])["options"]["loop"]["to"] == "lead"            # (an edit keeps it)
+    gone = bps.save("Keep", LOOP[1:], [w for w in LOOP_WIRES if w["from"] != "lead"], bid=b["id"])
+    assert gone["options"] == {"parallel": 4}                                                         # (its start is gone)
+
+
+def test_a_leader_and_its_team_work_again_in_each_pass(bps):
+    nodes = [{"id": "w", "kind": "agent", "title": "W", "desc": "do it"}, {"id": "boss", "kind": "agent", "title": "Boss", "desc": "lead", "lead": True},
+             {"id": "rev", "kind": "agent", "title": "Review", "desc": "review"}]
+    b = bps.save("Led", nodes, [{"from": "w", "to": "boss"}, {"from": "boss", "to": "rev"}], options={"loop": {"from": "rev", "to": "boss", "passes": 2}})
+    seen, reviews = [], ["blurry\nVERDICT: AGAIN", "VERDICT: PASS"]
+
+    def rule(p, f):
+        who = _who(p)
+        seen.append((who, p))
+        if who == "Review":
+            return reviews.pop(0)
+        if "You are the lead" in p:
+            return '```json\n{"done": true, "answer": "led"}\n```' if "What your workers produced so far" in p else \
+                '```json\n{"assign": [{"worker": "W", "brief": "sharpen"}]}\n```'
+        return "worked"
+    out = run_blueprint(b, "make it", bps.get, factory(rule), timeout=6000, cfg={"timeout_minutes": 100})
+    assert out["loop"] == {"passes": 2, "of": 2, "verdict": "pass"} and sum(w == "W" for w, _ in seen) == 2
+    boss = [p for w, p in seen if "You are the lead" in p]
+    assert "blurry" not in boss[0] and "blurry" in boss[2]
+
+
+def _panel_team(bps, parallel, panel_parallel=4, **opts):
+    panel = bps.save("Four critics", [{"id": f"c{i}", "kind": "agent", "title": f"C{i}", "desc": "judge"} for i in range(4)]
+                     + [{"id": "h", "kind": "agent", "title": "Head", "desc": "sum up", "lead": True}],
+                     [{"from": f"c{i}", "to": "h"} for i in range(4)], options={"parallel": panel_parallel})
+    return bps.save("Team", [*LOOP[:3], {"id": "rev", "kind": "block", "block": panel["id"], "title": "Panel"}], LOOP_WIRES[:4],
+                    options={"parallel": parallel, "check": False, **opts})
+
+
+def _panel_rule(p, f):
+    if "You are the lead" in p:
+        return '```json\n{"done": true, "answer": "fine"}\n```' if "What your workers produced so far" in p else \
+            '```json\n{"assign": [' + ", ".join(f'{{"worker": "C{i}", "brief": "look"}}' for i in range(4)) + ']}\n```'
+    return "ok"
+
+
+@pytest.mark.parametrize("parallel, panel, most", [(4, 4, 4), (2, 4, 2), (4, 2, 2), (4, 1, 1), (1, 4, 1)])
+def test_a_block_puts_its_workers_side_by_side_in_the_lanes_that_are_free(bps, tmp_path, parallel, panel, most):
+    b = _panel_team(bps, parallel, panel)
+    out = run_blueprint(b, "make it", bps.get, factory(_panel_rule, delay=0.15), timeout=600, cfg={"timeout_minutes": 10}, team_dir=tmp_path)
+    assert out["status"] == "ok" and "fine" in out["answer"], out
+    turns = [(s, e) for h in RuleHarness.made for p, _, s, e in h.turns if _who(p) in ("C0", "C1", "C2", "C3")]
+    assert len(turns) == 4 and max(sum(s <= t < e for s, e in turns) for t, _ in turns) == most
+    assert len(RuleHarness.made) <= parallel                               # (no session more than the team itself may have)
+    assert all(h.closes == 1 for h in RuleHarness.made)
+
+
+def test_a_block_beside_others_never_takes_the_team_over_its_limit(bps, tmp_path):
+    panel = _panel_team(bps, 4)["nodes"][3]["block"]
+    b = bps.save("Beside", [LOOP[1], LOOP[2], {"id": "k", "kind": "block", "block": panel}], [], options={"parallel": 3, "check": False})
+    out = run_blueprint(b, "make it", bps.get, factory(_panel_rule, delay=0.15), timeout=600, cfg={"timeout_minutes": 10}, team_dir=tmp_path)
+    turns = [(s, e) for h in RuleHarness.made for _, _, s, e in h.turns]
+    assert out["status"] == "ok" and max(sum(s <= t < e for s, e in turns) for t, _ in turns) <= 3 and len(RuleHarness.made) == 3
+
+
+def test_a_block_has_the_time_its_waves_take(bps):
+    b = _panel_team(bps, 4, loop={"from": "rev", "to": "lead", "passes": 2})
+    r = blueprint._Run(b, "", bps.get, None, lambda: None, threading.Event(), {"timeout_minutes": 80}, None, 0, threading.Event(), time.time(), None)
+    assert r._weight("rev") == 2 and round((r.share("lead") - time.time()) / 60) == 10     # (four critics at once, their head: 2 of a pass's 4)
+    b = _panel_team(bps, 1)
+    r = blueprint._Run(b, "", bps.get, None, lambda: None, threading.Event(), {"timeout_minutes": 80}, None, 0, threading.Event(), time.time(), None)
+    assert r._weight("rev") == 5

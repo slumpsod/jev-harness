@@ -218,7 +218,9 @@ def create(name: str, description: str, workers, wires=None, is_block: bool = Fa
     `model` pins the model its turns run on), wired in the order
     given unless you pass wires (pairs of titles or ids). `options` only when the user asks for them:
     {"mode": "lead"} (one assistant plans, briefs and checks the rest; "lead_persona": who), {"parallel": 4}
-    (independent branches side by side, 1 to 8 at once; they share a live board of notes unless {"board": False}), {"on_fail": "stop"}, {"check": False}. -> the summary (id, order)."""
+    (independent branches side by side, 1 to 8 at once; they share a live board of notes unless {"board": False}), {"on_fail": "stop"}, {"check": False},
+    {"loop": {"from": "Review", "to": "Lead", "passes": 3}} (when Review is done and does not pass the work, it goes back to
+    Lead with the review and everything from Lead to Review works again, at most 3 times in all). -> the summary (id, order)."""
     bps = _bps()
     cast = _cast()
     nodes = _norm_workers(workers, cast, bps)
@@ -264,10 +266,18 @@ def update(bp, name=None, description=None, workers=None, wires=None, is_block=N
         edges = _norm_wires(None, nodes)
     else:
         edges = b["edges"]
+    if options is not None:
+        old = b.get("options") or {}
+        if old.get("loop") and "loop" not in options:   # (new workers without one of its ends: the old loop is over)
+            try:
+                core._norm_loop(old["loop"], nodes, edges)
+            except BlueprintError:
+                old = {k: v for k, v in old.items() if k != "loop"}
+        options = {**old, **options}
     nb = bps.save(name or b["name"], nodes, edges,
                   b["description"] if description is None else description,
                   is_block=b["is_block"] if is_block is None else bool(is_block), bid=b["id"],
-                  options=None if options is None else {**b.get("options", {}), **options})
+                  options=options)
     return _summary(nb)
 
 

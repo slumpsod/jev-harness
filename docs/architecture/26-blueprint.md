@@ -127,9 +127,10 @@ Each blueprint keeps its own options (`blueprints.options`, JSON; the editor's *
 |---|---|---|
 | `mode` | `pipeline` (default), `lead` | the drawn order, or a lead (below) |
 | `on_fail` | `skip` (default), `stop` | a failed worker skips only what depends on it, or ends the team |
-| `parallel` | 1 (default) to 8 (`MAX_PARALLEL`); the page offers 1, 2, 4 and 8 | ready nodes side by side, in waves; each lane after the first is a harness and session of its own (`sessions` in the result) working in the first session's `team/` folder. A leader's team takes lanes nobody is on, so all together are never more than `parallel`. Blocks run one node at a time. See *More at once than the model has slots* |
+| `parallel` | 1 (default) to 8 (`MAX_PARALLEL`); the page offers 1, 2, 4 and 8 | ready nodes side by side, in waves; each lane after the first is a harness and session of its own (`sessions` in the result) working in the first session's `team/` folder. A leader's team takes lanes nobody is on, so all together are never more than `parallel`. A block uses the lanes its team leaves free, up to its own `parallel`. See *More at once than the model has slots* |
 | `board` | true (default), false | those side by side share a live board of notes, and are stopped once from writing over each other's files (*The team board*) |
 | `check` | true (default), false | the check after the drawn order (not in lead mode, where the lead judges) |
+| `loop` | `{"from": reviewer, "to": start, "passes": 2-10 (3)}` | when `from` is done and does not pass the work, everything from `to` to `from` works again on its review, up to `passes` times in all (*More than one pass*); not in lead mode |
 | `lead_persona`, `lead_rounds` | an assistant; 1-6 (3) | who leads; how many rounds of work it may give out |
 
 **Each one's time** (`_Run.share`, `_ahead`). The team has `blueprint.timeout_minutes` in all. When an assistant starts it is told to be
@@ -148,6 +149,27 @@ members keep their own inputs (a node wired into a member is run before the lead
 answer). A lead may be on another lead's team. A check that faults a team member redoes its lead. Refused at save: a lead
 with nothing wired into it, a node wired into two leads, a block as a lead, and lead nodes in a blueprint in lead mode
 (that already has one lead over everyone).
+
+**More than one pass** (`options["loop"]`, `_Run.looped`). A wire cannot go back (`order` refuses a cycle), so a loop is an option
+that names two nodes: `from`, whose answer is the review, and `to`, which must be upstream of it (`_norm_loop`; a team member of a
+leader is refused: loop from or to the leader). The nodes on a path between them, both included, are the loop (`self.again`; a leader brings
+its team); those downstream of the loop's start but not on it wait until it is over (`self.after`).
+
+1. The drawn order runs up to `from`. Its prompt ends with `LOOP_ASK`: list what to fix, then end with `VERDICT: PASS` or
+   `VERDICT: AGAIN`. A block gets this in its request, for whoever gives its final answer. With several verdicts one AGAIN is enough
+   (`_loop_verdict`); a review with none is asked for one in a short extra turn, and no clear answer counts as AGAIN.
+2. On AGAIN, with passes left and at least `PASS_MIN` (120 s) for each step of another pass, the loop's nodes run again. `pass_note` tells each: the pass, the
+   whole review (up to the context cap; every review is also in the team folder's `REVIEWS.md`), its own last answer, and to improve what is there
+   rather than start over. The starting node is asked for a short list for each of the others by name; the reviewer first goes through its
+   last review point by point.
+3. On PASS, after the last pass, or when time is short, what waits downstream runs once. The answer ends
+   `[Review by <node>] passed on pass 2 of at most 3`, or `not passed after 3 passes; the review says what is left`; the result has
+   `loop: {passes, of, verdict}`, and each step in the log has its `pass`.
+
+The review takes the place of the end check, which does not run. A pass that fails or is stopped ends the run with the answers of
+the pass before (files changed so far stay changed: there is no roll-back). Each pass has its own part of the time (`_later`), so the first cannot
+use it all; what a pass leaves over goes to the next ones. A block's part is as long as its own waves are (`_block_length`), and its workers share
+that part instead of all the time that is left.
 
 **Lead mode** (`_Run.lead`). The blueprint's nodes are the lead's team; the wires are shown to it only as a suggested
 order. Each round the lead (a turn of the team's session, `_lead_prompt`) sees the request, its team with their parts,

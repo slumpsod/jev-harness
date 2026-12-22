@@ -12,7 +12,7 @@ A run is a team at work: one fresh Harness and session, and each node is a turn 
 assistant (or routed by Jev when it has none). A node sees the request, its own description and the answers of the
 nodes wired into it. A block node runs the blueprint it points at, in the same session, and hands its answer on like
 any other node. Nobody is there to answer, so a worker that asks the user something is told to use its best judgement.
-A graph that loops back on itself is refused at save time. Runs go one at a time; the page can stop one.
+A wire that goes back is refused at save time; repeating the work is an option of its own (`loop`, `_Run.looped`). Runs go one at a time; the page can stop one.
 
     paragon blueprint                                # the blueprints
     paragon blueprint show 1                         # its nodes and wires
@@ -44,6 +44,8 @@ DEFAULTS = {"max_steps": None, "timeout_minutes": 60, "keep_runs": 30, "max_blue
             "on_fail": "skip", "parallel": 1, "board": True, "lead_persona": None, "lead_rounds": 3}
 NAME_CAP, DESC_CAP, TITLE_CAP = 80, 4000, 80
 MAX_EDGES = 120
+MAX_PASSES = 10             # of a loop, the first one included
+PASS_MIN = 120             # seconds each step of one more pass must have left, or it is not begun
 BEAT_SECONDS, STALE_SECONDS = 30, 180   # a live run is beaten every 30 s; one not beaten for 3 minutes is dead
 NOBODY = ("(this is a blueprint run and nobody is here to answer: use your best judgement; if you really cannot go on "
           "without something from them, finish and say what you need)")
@@ -204,7 +206,7 @@ def _norm_options(raw: Any) -> dict:
     of a failed node is skipped) | stop; parallel: 1 to MAX_PARALLEL (ready branches side by side; the page offers 1, 2, 4, 8); board: true | false (those at work
     at the same time tell each other what they settle: jevh/team_board.py); check: true | false; accept: true | false (workers are told
     up front what the check will look at and check their own part before they finish);
-    lead_persona: the assistant that leads; lead_rounds: 1-6."""
+    lead_persona: the assistant that leads; lead_rounds: 1-6; loop: {from, to, passes} (`_norm_loop`)."""
     if not raw:
         return {}
     if not isinstance(raw, dict):
@@ -243,7 +245,34 @@ def _norm_options(raw: Any) -> dict:
             out["lead_rounds"] = max(1, min(6, int(raw["lead_rounds"])))
         except (TypeError, ValueError):
             raise BlueprintError("lead_rounds is a number from 1 to 6") from None
+    if raw.get("loop"):
+        out["loop"] = raw["loop"]                 # (checked against the drawing in save: _norm_loop)
     return out
+
+
+def _norm_loop(raw: Any, nodes: list[dict], edges: list[dict]) -> dict:
+    """A loop: when node `from` (the one that reviews) is done, the work goes back to node `to`, which comes before it, and
+    everything between them works again on the review, up to `passes` times in all (2 to MAX_PASSES). By id or title."""
+    if not isinstance(raw, dict):
+        raise BlueprintError("a loop is an object: {from: the one that reviews, to: where the next pass starts, passes: 3}")
+    ends = {}
+    for k, what in (("from", "which one reviews"), ("to", "where the next pass starts")):
+        want = str(raw.get(k) or "").strip()
+        hit = [n["id"] for n in nodes if n["id"] == want] or [n["id"] for n in nodes if _title(n).lower() == want.lower()]
+        if not hit:
+            raise BlueprintError(f"the loop needs to say {what} ('{k}')" + (f": '{want}' is not on the canvas" if want else ""))
+        ends[k] = hit[0]
+    name = {n["id"]: _title(n) for n in nodes}
+    if ends["from"] == ends["to"] or ends["from"] not in _below(ends["to"], edges):
+        raise BlueprintError(f"the loop goes back: '{name[ends['to']]}' must work somewhere before '{name[ends['from']]}'")
+    for m, lid in ((e["from"], e["to"]) for e in edges if any(n["id"] == e["to"] and n.get("lead") for n in nodes)):
+        if m in ends.values():
+            raise BlueprintError(f"'{name[m]}' is on {name[lid]}'s team: loop from or to {name[lid]} instead")
+    try:
+        passes = int(raw.get("passes") or 3)
+    except (TypeError, ValueError):
+        raise BlueprintError(f"passes is a number from 2 to {MAX_PASSES}") from None
+    return {**ends, "passes": max(2, min(MAX_PASSES, passes))}
 
 
 def teams(nodes: list[dict], edges: list[dict]) -> dict[str, list[str]]:
@@ -434,7 +463,15 @@ class Blueprints:
         description = " ".join(str(description or "").split())[:DESC_CAP]
         if options is None:                       # (not given: an edit keeps what the blueprint had)
             options = (self.get(bid) or {}).get("options", {}) if bid is not None else {}
-        opts = json.dumps(_norm_options(options))
+            if options.get("loop"):               # (and an edit that takes one end of its loop away ends the loop)
+                try:
+                    _norm_loop(options["loop"], nodes, edges)
+                except BlueprintError:
+                    options = {k: v for k, v in options.items() if k != "loop"}
+        options = _norm_options(options)
+        if options.get("loop"):
+            options["loop"] = _norm_loop(options["loop"], nodes, edges)
+        opts = json.dumps(options)
         now = time.time()
         with self._lock:
             if bid is None:
@@ -598,6 +635,11 @@ ACCEPTANCE = ("What done means: when the team has finished, its work is checked 
               "and that the files really exist. Before you finish, list the requirements that apply to your part, check "
               "each one against what you actually made (open the file, count, run it: not from memory), fix what fails, "
               "and say in your answer which you checked.")
+REVIEWS = "REVIEWS.md"    # in the team folder: the review of every pass of a loop
+LOOP_ASK = ("{who} whether the team works another pass on it. List what should be fixed, the most important first: where it is, "
+            "what is wrong and what to do about it. Look at the work itself, not only at what the workers said. {last}Then "
+            "end your answer with one line that is exactly `VERDICT: PASS` when the request is met and nothing left is worth "
+            "another pass, or `VERDICT: AGAIN` when something is.")
 MAX_FILES_LISTED = 30     # files named per upstream worker in a prompt (the rest are counted)
 
 
@@ -608,7 +650,7 @@ def _snapshot(team_dir: Path | None) -> dict[str, tuple[int, int]]:
     out: dict[str, tuple[int, int]] = {}
     try:
         for p in team_dir.rglob("*"):
-            if p.is_file() and p.name != TEAM_NOTES:
+            if p.is_file() and p.name not in (TEAM_NOTES, REVIEWS):
                 st = p.stat()
                 out[p.relative_to(team_dir).as_posix()] = (st.st_size, st.st_mtime_ns)
     except OSError:
@@ -633,7 +675,7 @@ def _file_lines(files: list[tuple[str, int, str]]) -> str:
 def _node_prompt(request: str, node: dict, upstream: list[tuple[str, str]], cap: int, team_dir: Path | None = None,
                  feedback: str = "", earlier: str = "",
                  upstream_files: list[tuple[str, list[tuple[str, int, str]]]] | None = None,
-                 accept: bool = False) -> str:
+                 accept: bool = False, note: str = "") -> str:
     """What a node is told: the request, its own description, what the workers wired into it produced, and how the
     team works together. On a re-run after a check, also what the check found and what it answered before."""
     parts = [f"You are one worker in a blueprint team. The request the team is working on:", request.strip()]
@@ -653,6 +695,8 @@ def _node_prompt(request: str, node: dict, upstream: list[tuple[str, str]], cap:
         parts.append("A check of the team's work found a problem with your part. Redo it, fixing this:\n"
                      + feedback.strip()[:3000]
                      + (f"\n\nYour answer last time, for reference:\n{earlier.strip()[:3000]}" if earlier.strip() else ""))
+    if note:
+        parts.append(note)
     if accept:
         parts.append(ACCEPTANCE)
     parts.append(_team_rules(team_dir))
@@ -700,6 +744,7 @@ def options(bp: dict, cfg: dict) -> dict:
     for k in out:
         if own.get(k) is not None:
             out[k] = own[k]
+    out["loop"] = own.get("loop") if out["mode"] != "lead" else None      # (a lead over everyone has its own rounds)
     out["parallel"] = max(1, min(MAX_PARALLEL, int(out["parallel"])))
     out["lead_rounds"] = max(1, min(6, int(out["lead_rounds"])))
     return out
@@ -789,13 +834,14 @@ def run_blueprint(bp: dict, request: str, get: Callable[[int], dict | None],
                   cancel: threading.Event | None = None, timeout: float = 3600.0,
                   on_step: Callable[[dict], None] | None = None, cfg: dict | None = None, depth: int = 0,
                   harness: Any = None, team_dir: Path | None = None,
-                  on_activity: Callable[[dict], None] | None = None, seat: Any = None) -> dict:
+                  on_activity: Callable[[dict], None] | None = None, seat: Any = None, lender: Any = None) -> dict:
     """Do one blueprint: -> {status, answer, error, session, sessions, nodes[, check]}. `get(bid)` looks a block up;
     `make_harness(on_event)` builds a harness (the first is the team's session; with `parallel` over 1, one more per extra
     worker side by side, each in a session of its own but the same team folder) - or `harness` is one already running, which is how
     a block node keeps the team's session; `on_step(step)` is called as each node starts and ends; `on_activity(item)` with
     what a worker is doing as it does it (see `activity`), so a running team can be watched. `seat`: the
-    team board seat of the block this run is (its workers speak and listen as that block). Never raises."""
+    team board seat of the block this run is (its workers speak and listen as that block); `lender`: the run whose lanes nobody
+    is on this block may use for its own workers. Never raises."""
     cfg = {**DEFAULTS, **(cfg or {})}
     cancel = cancel if cancel is not None else threading.Event()
     made: list[Any] = []          # every harness this run built (closed at the end)
@@ -804,7 +850,7 @@ def run_blueprint(bp: dict, request: str, get: Callable[[int], dict | None],
 
     def on_note(n: dict) -> None:   # (a line on the team's board, for the page)
         if on_activity is not None:
-            on_activity({"node": n["from"], "title": n["title"], "kind": "board" if n["kind"] == "note" else "clash", "persona": "",
+            on_activity({"node": n["from"].split("/")[0], "title": n["title"], "kind": "board" if n["kind"] == "note" else "clash", "persona": "",
                          "step": 0, "text": n["text"], "files": n["files"], "n": n["n"], "ts": n["ts"]})
 
     def build() -> Any:
@@ -856,7 +902,8 @@ def run_blueprint(bp: dict, request: str, get: Callable[[int], dict | None],
                     return
         threading.Thread(target=watch, name="blueprint-stop", daemon=True).start()
         run = _Run(bp, request, get, h, build if (harness is None and make_harness is not None) else None, cancel, cfg,
-                   on_step, depth, timed_out, t_start, team_dir if team_dir is not None else _team_dir(h), on_note, seat)
+                   on_step, depth, timed_out, t_start, team_dir if team_dir is not None else _team_dir(h), on_note, seat,
+                   lender)
         try:
             out = run.lead() if run.opts["mode"] == "lead" else run.graph()
         finally:
@@ -952,6 +999,13 @@ def _verdict(text: str, nodes: dict[str, dict]) -> tuple[str, str | None, str]:
     return "fix", None, note
 
 
+def _loop_verdict(text: str) -> str:
+    """'pass' | 'again' | '' (it does not say). Several say it (a panel with no lead): one AGAIN is enough."""
+    import re as _re
+    said = [v.upper() for v in _re.findall(r"VERDICT\W{1,6}(PASS|AGAIN|FIX|FAIL)\b", text or "", _re.I)]
+    return "" if not said else "pass" if all(v == "PASS" for v in said) else "again"
+
+
 def _team_dir(h) -> Path | None:
     d = getattr(h, "session_dir", None)
     if d is None:
@@ -1029,16 +1083,23 @@ class _Run:
     plans, gives the nodes briefs, reads what they made and decides the next round, until it says done."""
 
     def __init__(self, bp, request, get, h, build, cancel, cfg, on_step, depth, timed_out, t_start, team_dir, on_note=None,
-                 seat=None):
+                 seat=None, lender: "_Run | None" = None):
         self.bp, self.request, self.get, self.h, self.build = bp, request, get, h, build
         self.cancel, self.cfg, self.on_step, self.depth = cancel, cfg, on_step, depth
         self.timed_out, self.t_start, self.team_dir = timed_out, t_start, team_dir
         self.opts = options(bp, cfg)
-        if self.build is None or depth > 0:
-            self.opts["parallel"] = 1        # (a block runs in its team's session, one node at a time)
-        # workers side by side hear each other on the team's board (jevh/team_board.py); a block's share the block's seat
-        self.seat = seat
-        self.board = Board(team_dir, on_note) if self.opts["parallel"] > 1 and self.opts["board"] else None
+        # The lanes are the top run's. A block starts in the session of its node and puts its own workers side by side in
+        # lanes nobody is on: a review panel at the end has them all, and together it is never more than the team's `parallel`.
+        self.lanes = lender.lanes if lender is not None else self
+        if lender is not None:
+            self.opts["parallel"] = min(self.opts["parallel"], self.lanes.opts["parallel"])
+        elif self.build is None or depth > 0:
+            self.opts["parallel"] = 1
+        # workers side by side hear each other on the team's board (jevh/team_board.py), a block's too (there they are
+        # `<the block>/<the worker>`); a block that works one at a time speaks as the block, from its seat
+        self.seat, wide = seat, self.opts["parallel"] > 1 and self.opts["board"]
+        self.board = None if not wide else Board(team_dir, on_note) if lender is None else seat.board if seat is not None else None
+        self.at_board = f"{seat.id}/" if seat is not None else ""
         self.nodes = {n["id"]: n for n in bp["nodes"]}
         self.seq = order(bp["nodes"], bp["edges"])
         self.incoming: dict[str, list[str]] = {nid: [] for nid in self.seq}
@@ -1046,6 +1107,18 @@ class _Run:
             self.incoming[e["to"]].append(e["from"])
         self.team = teams(bp["nodes"], bp["edges"]) if self.opts["mode"] != "lead" else {}
         self.member_of = {m: lid for lid, ms in self.team.items() for m in ms}
+        self.loop, self.pass_no = self.opts["loop"], 1
+        self.passes = self.loop["passes"] if self.loop else 1
+        self.review, self.earlier = "", {}   # what the last pass's review said; what each node answered in the last pass
+        self.again: set[str] = set()         # the nodes that work every pass: from the loop's start to its reviewer
+        self.after: set[str] = set()         # and those downstream of them, which wait until the loop is over
+        if self.loop:
+            down = _below(self.loop["to"], bp["edges"])
+            self.again = {n for n in down if self.loop["from"] in _below(n, bp["edges"])}
+            self.after = down - self.again
+            for n in list(self.again):
+                self.again |= self._team_of(n)
+            self.after -= self.again
         self.answers: dict[str, str] = {}
         self.files: dict[str, list[tuple[str, int, str]]] = {}   # what each node made or changed in the team folder
         self.log: list[dict] = []
@@ -1068,16 +1141,45 @@ class _Run:
         now = time.time()
         left = end - now
         mine = self._weight(nid) if nid is not None else 1.0
-        share = left * max(mine / max(1.0, mine, self._ahead()), SHARE_FLOOR)
+        ahead, later = self._ahead(), self._later()
+        part = ahead / (ahead + later) if ahead and later else 1.0     # (a loop: each pass has its own, or the first takes it all)
+        share = left * part * max(mine / max(1.0, mine, ahead), SHARE_FLOOR)
         return now + max(60.0, min(left - SHARE_RESERVE, share))
 
     def _weight(self, nid: str) -> float:
-        return float(self.nodes[nid].get("weight", 1)) if nid in self.nodes else 1.0
+        n = self.nodes.get(nid)
+        if n is None:
+            return 1.0
+        return float(n.get("weight", 1)) * (self._block_length(n["block"]) if n["kind"] == "block" else 1.0)
+
+    def _block_length(self, bid: int) -> float:
+        """How long a block takes, in weights: its own waves, those of its loop once for each pass."""
+        bp = self.get(bid) if self.get is not None and self.depth < 4 else None
+        if bp is None:
+            return 1.0
+        r = _Run(bp, "", self.get, None, None, self.cancel, self.cfg, None, self.depth + 1, self.timed_out, self.t_start, None,
+                 lender=self)
+        return max(1.0, r._waves(set(r.seq), {}) + (r.passes - 1) * r._waves(r.again, {}))
+
+    def _team_of(self, nid: str) -> set[str]:
+        return {x for m in self.team.get(nid, []) for x in {m} | self._team_of(m)}
 
     def _ahead(self) -> float:
-        """How long the work still to do is, in weights: the waves `run_nodes` will make of the nodes with no answer yet,
+        """How long the work still to do is, in weights (with a loop: in this pass), and the check (1)."""
+        if self.loop:
+            return self._waves(set(self.seq) - self.after if self._looping else self.after, self.answers)
+        return self._waves(set(self.seq), self.answers) + (1.0 if self.opts["check"] and self.depth == 0 else 0.0)
+
+    def _later(self) -> float:
+        """...and after this pass: the passes that may still come, and what waits for the loop to be over."""
+        if not self.loop or not self._looping:
+            return 0.0
+        return (self.passes - self.pass_no) * self._waves(self.again, {}) + self._waves(self.after, {})
+
+    def _waves(self, ids: set[str], done: Any) -> float:
+        """How long these nodes take, in weights, without those `done`: the waves `run_nodes` will make of the nodes with no answer yet,
         each as long as its heaviest node (nodes side by side spend the same minutes, not each their own: counted one by
-        one, four parts at once got a quarter of the time each and most of the run was left over), and the check (1)."""
+        one, four parts at once got a quarter of the time each and most of the run was left over)."""
         width, lead_mode = self.opts["parallel"], self.opts["mode"] == "lead"
 
         def packed(costs: list[float], lanes: int) -> float:
@@ -1085,21 +1187,22 @@ class _Run:
             return sum(max(costs[i:i + lanes]) for i in range(0, len(costs), lanes))
 
         def cost(n: str, lanes: int) -> float:      # (a leader: its own turns, then its team's)
-            return (0.0 if n in self.answers else self._weight(n)) + packed([cost(m, 1) for m in self.team.get(n, [])], lanes)
+            return (0.0 if n in done else self._weight(n)) + packed([cost(m, 1) for m in self.team.get(n, [])], lanes)
 
-        check = 1.0 if self.opts["check"] and self.depth == 0 else 0.0
         if lead_mode:                               # (side by side, the lead's own reading counts too: it comes between)
-            return packed([cost(n, 1) for n in self.seq], width) + check + (1.0 if width > 1 else 0.0)
+            return packed([cost(n, 1) for n in self.seq], width) + (1.0 if width > 1 else 0.0)
 
         def top(n: str) -> str:
             while n in self.member_of:
                 n = self.member_of[n]
             return n
-        waits: dict[str, set[str]] = {n: set() for n in self.seq if n not in self.member_of}
+        waits: dict[str, set[str]] = {n: set() for n in self.seq if n not in self.member_of and n in ids}
         for n in self.seq:
+            if top(n) not in waits:
+                continue
             waits[top(n)] |= {top(u) for u in self.incoming[n]} - {top(n)}
         todo = [n for n in waits if cost(n, 1) > 0]
-        total = check
+        total = 0.0
         while todo:
             wave = [n for n in todo if not waits[n] & set(todo)][:width] or todo[:1]
             spare = 1 + (width - len(wave)) // len(wave)      # (a leader's team takes the lanes its wave leaves free)
@@ -1115,6 +1218,8 @@ class _Run:
                 pass
 
     def add(self, step: dict) -> dict:
+        if self.loop:
+            step.setdefault("pass", self.pass_no)
         with self._lock:
             self.log.append(step)
         self.emit(step)
@@ -1146,7 +1251,7 @@ class _Run:
         """One node's turn (or a block's run, or a lead node leading its team) on harness `h`. -> its step, in the log."""
         if self.board is None:
             return self._work(nid, h, prompt_node, upstream, feedback, redo, self.seat)
-        seat = self.board.sit(nid, _title(self.nodes[nid]))
+        seat = self.board.sit(self.at_board + nid, _title(self.nodes[nid]))
         try:
             return self._work(nid, h, prompt_node, upstream, feedback, redo, seat)
         finally:
@@ -1167,9 +1272,14 @@ class _Run:
                     raise BlueprintError(f"block node '{nid}' points at a blueprint that is not there")
                 req = self.request if prompt_node is None else \
                     f"{self.request}\n\nYour brief from the team's lead:\n{node['desc']}"
+                note = self.pass_note(nid)
+                req += f"\n\n{note}" if note else ""
+                # (its workers share out the block's part of the time: they used to be told the whole team's, counted from
+                # the block's own start, so a review panel could spend what the nodes after it needed)
+                mine = {**self.cfg, "timeout_minutes": max(1.0, (self.share(nid) - time.time()) / 60)}
                 sub = run_blueprint(other, req, self.get, cancel=self.cancel,
-                                    timeout=timeout_left(self.cfg, self.t_start), cfg=self.cfg, depth=self.depth + 1,
-                                    harness=h, team_dir=self.team_dir, seat=seat)
+                                    timeout=timeout_left(self.cfg, self.t_start), cfg=mine, depth=self.depth + 1,
+                                    harness=h, team_dir=self.team_dir, seat=seat, lender=self)
                 step.update(status=sub["status"], answer=sub["answer"], error=sub["error"], nodes=sub.get("nodes", []))
             else:
                 if upstream is None:
@@ -1177,7 +1287,7 @@ class _Run:
                 prompt = _node_prompt(self.request, node, upstream, _context_cap(self.cfg), self.team_dir, feedback,
                                       self.answers.get(nid, "") if feedback else "",
                                       [(_title(self.nodes[u]), self.files.get(u, [])) for u in self.incoming[nid]]
-                                      if prompt_node is None else None, self.opts.get("accept", False))
+                                      if prompt_node is None else None, self.opts.get("accept", False), self.pass_note(nid))
                 _working(h, step, self.share(nid), seat)
                 r = h.turn(prompt, force=node["persona"] or None, model=node.get("model"))
                 lead = r.tasks[0] if r.tasks else None
@@ -1211,11 +1321,11 @@ class _Run:
         steps, in the order given. `h`: the harness of the lead node that gives them out. It is idle meanwhile, so the
         first lane is on it, and the others take only harnesses nobody is on: a lead and its team at work beside other
         nodes never share one with them, and all together are never more than `parallel` at once."""
-        width, base = self.opts["parallel"], h or self.h
+        width, base, own = self.opts["parallel"], h or self.h, self.lanes
         if width <= 1 or len(jobs) <= 1:
             return [fn(base) for fn in jobs]
-        with self._lock:
-            extra = [self._idle.pop(0) for _ in range(min(width, len(jobs)) - 1) if self._idle]
+        with own._lock:
+            extra = [own._idle.pop(0) for _ in range(min(width, len(jobs)) - 1) if own._idle]
         out: dict[int, dict] = {}
         q: queue.Queue = queue.Queue()
         for i, fn in enumerate(jobs):
@@ -1223,7 +1333,7 @@ class _Run:
 
         def lane(slot: int) -> None:
             try:
-                h = self.harness_for(slot) if slot else base
+                h = own.harness_for(slot) if slot else base
             except Exception:  # noqa: BLE001 - a lane that cannot get a harness leaves its jobs to the others
                 return
             while True:
@@ -1241,15 +1351,15 @@ class _Run:
             t.start()
         for t in lanes:
             t.join()
-        with self._lock:
-            self._idle += extra
+        with own._lock:
+            own._idle += extra
         for i, fn in enumerate(jobs):          # (whatever a dead lane left)
             if i not in out:
                 out[i] = fn(base)
         return [out[i] for i in range(len(jobs))]
 
     # -- the drawn order ---------------------------------------------------------------------
-    def run_nodes(self, ids: list[str], feedback: dict[str, str]) -> bool:
+    def run_nodes(self, ids: list[str], feedback: dict[str, str], redo: bool = False) -> bool:
         """Run these nodes, each once every node wired into it (among `ids`) is ok: in waves of up to `parallel` ready
         nodes side by side. A failed node ends the run (`on_fail: stop`) or skips only what is downstream of it
         (`skip`), and the other branches go on. -> False when the run is over (stopped, or failed under stop)."""
@@ -1286,8 +1396,8 @@ class _Run:
             for n in wave:
                 state[n] = "running"
             if self.board is not None and len(wave) > 1:
-                self.board.expect([(n, _title(self.nodes[n]), self.nodes[n]["desc"]) for n in wave])
-            steps = self.side_by_side([lambda h, n=n: self.work(n, h, feedback=feedback.get(n, ""), redo=n in feedback)
+                self.board.expect([(self.at_board + n, _title(self.nodes[n]), self.nodes[n]["desc"]) for n in wave])
+            steps = self.side_by_side([lambda h, n=n: self.work(n, h, feedback=feedback.get(n, ""), redo=redo or n in feedback)
                                        for n in wave])
             for n, st in zip(wave, steps):
                 self.answers[n] = st.get("answer") or self.answers.get(n, "")   # (a redo cut short keeps the last)
@@ -1312,7 +1422,10 @@ class _Run:
 
     def graph(self) -> dict:
         """The drawn order, then (the top blueprint, `check` on, every node ok) the check: a FIX redoes the worker it
-        names and every worker after it, and checks again, at most `check_retries` times."""
+        names and every worker after it, and checks again, at most `check_retries` times. With a loop its reviewer is the
+        check: the nodes of the loop work pass after pass until the review says PASS."""
+        if self.loop:
+            return self.looped()
         check: dict | None = None
         if self.run_nodes(self.seq, {}) and self.status == "ok" and self.depth == 0 and self.opts["check"] \
                 and not self.stopped():
@@ -1359,6 +1472,103 @@ class _Run:
             out["check"] = check
         return out
 
+    # -- a loop ------------------------------------------------------------------------------
+    _looping = True      # (until the last pass is over)
+
+    def pass_note(self, nid: str) -> str:
+        """What a loop adds to a node's prompt: that this is another pass over work that is there, what the review said and
+        what to do about it; and, for the reviewer, how to say whether there should be another."""
+        if not self.loop or nid not in self.again:
+            return ""
+        first, last, out = self.loop["to"], self.loop["from"], []
+        if self.pass_no > 1:
+            cap = _context_cap(self.cfg)
+            text = self.review.strip()
+            text = text if len(text) <= cap else text[:cap].rstrip() + "\n[... cut here]"
+            where = f" (every review so far: {self.team_dir / REVIEWS})" if self.team_dir is not None else ""
+            out.append(f"This is pass {self.pass_no} of at most {self.passes}. The work of the pass before is still in the team "
+                       "folder: open it and improve it. Do not start over, and keep what works.")
+            out.append(f"The review of the last pass{where}:\n{text}")
+            others = [_title(self.nodes[n]) for n in self.seq if n in self.again and n not in (first, last)
+                      and n not in self.member_of]
+            if nid == first:
+                out.append("You start this pass. Deal with every point of the review that is yours to do."
+                           + (f" For the others, end your answer with a short list for each by name ({', '.join(others)}): what to "
+                              "change, in which file, most important first. They work after you and see your answer. Say so "
+                              "when one of them has nothing to change." if others else ""))
+            elif nid == last:
+                out.append("First check, point by point, whether what the last review asked for was done; then judge the work as "
+                           "it is now. Do not ask again for what is done, and do not lower the bar.")
+            else:
+                out.append("Do what the review and the workers before you ask of your part, the most important first. If nothing is "
+                           "asked of you, say so and finish at once.")
+            if self.earlier.get(nid, "").strip() and nid not in self.team and self.nodes[nid]["kind"] == "agent":
+                out.append(f"Your answer in the last pass, for reference:\n{self.earlier[nid].strip()[:3000]}")
+        if nid == last:
+            block = self.nodes[nid]["kind"] == "block"
+            out.append(LOOP_ASK.format(
+                who="This team reviews the work of another team, and its final answer decides" if block else "Your review decides",
+                last="This was the last pass: say plainly what is still not right. " if self.pass_no >= self.passes else "")
+                + (" Only the one who gives this team's final answer writes that line." if block else ""))
+        return "\n\n".join(out)
+
+    def looped(self) -> dict:
+        """The drawn order with a loop: up to the reviewer, then again from where the loop starts while the review says so and
+        there are passes and time left, then what comes after."""
+        reviewer, verdict, why = self.loop["from"], "", ""
+        going = self.run_nodes([n for n in self.seq if n not in self.after], {})
+        while going and self.status == "ok" and not self.stopped():
+            self.review = self.answers.get(reviewer, "")
+            verdict = _loop_verdict(self.review) or self._ask_verdict()
+            self._keep_review(verdict)
+            if verdict == "pass" or self.pass_no >= self.passes:
+                break
+            left = self.t_start + float(self.cfg["timeout_minutes"]) * 60 - time.time()
+            if left < PASS_MIN * (self._waves(self.again, {}) + self._waves(self.after, {})):
+                why = "there was no time for another pass"
+                break
+            self.pass_no += 1
+            for n in self.again:
+                if n in self.answers:
+                    self.earlier[n] = self.answers.pop(n)
+            going = self.run_nodes([n for n in self.seq if n in self.again], {}, redo=True)
+            for n in self.again:                  # (a pass cut short: what the one before made still stands)
+                if n in self.earlier:
+                    self.answers.setdefault(n, self.earlier[n])
+        self._looping = False
+        if going and self.after and self.status == "ok" and not self.stopped():
+            self.run_nodes([n for n in self.seq if n in self.after], {})
+        n = self.pass_no
+        said = {"pass": f"passed on pass {n} of at most {self.passes}",
+                "again": f"not passed after {n} pass{'es' if n != 1 else ''}" + (f": {why}" if why else "") + "; the review says "
+                         "what is left"}.get(verdict, "")
+        answer = self.final()
+        if said:
+            answer += ("\n\n" if answer else "") + f"[Review by {_title(self.nodes[reviewer])}] {said}"
+        return {"status": self.status if self.log else "error", "answer": answer, "error": self.error, "session": "",
+                "nodes": self.log, "loop": {"passes": n, "of": self.passes, "verdict": verdict}}
+
+    def _ask_verdict(self) -> str:
+        """A review that ends without its VERDICT line: one short question about it. (No clear answer: another pass.)"""
+        try:
+            _working(self.h, {"id": self.loop["from"], "title": _title(self.nodes[self.loop["from"]])}, time.time() + 90)
+            r = self.h.turn("Below is a review of a team's work. Does it say the work is good enough as it is, or that something "
+                            "should be fixed first? Do not look at anything else and do no work: answer with one line, exactly "
+                            f"`VERDICT: PASS` or `VERDICT: AGAIN`.\n\nThe review:\n{self.review[-6000:]}",
+                            force=self.cfg.get("check_persona") or None)
+            return _loop_verdict(r.answer or "") or "again"
+        except Exception:  # noqa: BLE001 - the loop goes on without it
+            return "again"
+
+    def _keep_review(self, verdict: str) -> None:
+        if self.team_dir is None:
+            return
+        try:
+            with open(self.team_dir / REVIEWS, "a", encoding="utf-8") as f:
+                f.write(f"## Pass {self.pass_no}: {'passed' if verdict == 'pass' else 'to be fixed'}\n\n{self.review.strip()}\n\n")
+        except OSError:
+            pass
+
     # -- lead mode ----------------------------------------------------------------------------
     def lead(self) -> dict:
         """Lead mode: one lead over every node of the blueprint (the wires are only a suggested order). Its done answer
@@ -1380,6 +1590,8 @@ class _Run:
         part = node["desc"].strip()
         if brief:
             part += f"\n\nYour brief from the lead above you:\n{brief}"
+        note = self.pass_note(nid)
+        part += f"\n\n{note}" if note else ""
         if feedback:
             part += f"\n\nA check of the team's work found a problem with your team's part. Have it fixed:\n{feedback}"
         status, answer, error = self.lead_loop(self.team[nid], node["persona"], nid, _title(node), part=part,

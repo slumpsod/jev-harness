@@ -395,3 +395,78 @@ def test_the_team_board_shows_on_the_page_and_can_be_turned_off(cfg, browse):
             page.wait_for_selector("#bplow .bpact.k-board:has-text('Told the team')")
             assert page.errors == []
         browse(go)
+
+
+@pytest.fixture
+def looping(cfg):   # (every turn answers the same: the review never passes the work, so all the passes are used)
+    yield from serve(cfg, [py("final('Too dark.\\nVERDICT: AGAIN')")] * 40)
+
+
+def _team_of_three(cfg):
+    n = lambda i, t, x: {"id": i, "kind": "agent", "title": t, "desc": t.lower(), "persona": "daily_assistant", "x": x, "y": 60}  # noqa: E731
+    return Blueprints(cfg.workspace / "blueprint.db").save("Passes", [n("a", "Director", 40), n("b", "Builder", 320), n("c", "Review", 600)],
+                                                           [{"from": "a", "to": "b"}, {"from": "b", "to": "c"}])
+
+
+def test_a_line_drawn_back_repeats_from_there_and_the_run_says_which_pass(looping, browse, cfg, tmp_path):
+    _team_of_three(cfg)
+
+    def go(page):
+        _open(page, looping)
+        page.click('#bp [data-bpact="edit"]')
+        dot, to = page.locator('#bpcanvas .bpnode[data-bpn="c"] .bpport.out').bounding_box(), page.locator('#bpcanvas .bpnode[data-bpn="a"]').bounding_box()
+        page.mouse.move(dot["x"] + 9, dot["y"] + 9)
+        page.mouse.down()
+        page.mouse.move(to["x"] + 90, to["y"] + 30, steps=8)
+        page.mouse.up()
+        page.wait_for_selector("#bpwires path.loop")
+        assert "Repeat, up to 3 passes" in page.locator("#bpwires text").text_content()
+        _wires(page, 2)                                                          # (the drawing itself has no loop in it)
+        assert page.input_value("[data-bploopto]") == "a" and "Director gets the review" in page.inner_text("[data-bpinsp]")
+        page.select_option("[data-bploopn]", "2")
+        assert "up to 2 passes" in page.locator("#bpwires text").text_content()
+        page.click('[data-bptab="team"]')
+        assert "Review checks the work and can send it back, up to 2 passes" in page.inner_text("#bpopts")
+        assert page.locator('[data-bpopt="check"]').count() == 0                 # (the review is the check)
+        page.screenshot(path=str(tmp_path / "loop-editor.png"))
+        _save(page)
+        page.click("#bprunbtn")
+        page.wait_for_selector("#bprundlg[open]")
+        assert "Review sends it back to Director, up to 2 passes" in page.inner_text("#bprunteam")
+        page.fill('#bprunform [name="request"]', "go")
+        page.click("#bprunok")
+        page.wait_for_selector(".toast:has-text('finished')", timeout=60000)
+        page.click('[data-bplow="results"]')
+        page.wait_for_selector("#bplow .bprun")
+        text = page.inner_text("#bplow .bprun")
+        assert "not passed after 2 passes" in text and text.count("pass 2") >= 3, text
+        page.click('[data-bpact="back"]')
+        page.screenshot(path=str(tmp_path / "loop-card.png"))
+        assert "Review sends it back to Director, up to 2 passes" in page.inner_text("#bp .bpc")
+        # taking the wire away takes the loop with it, and says so
+        page.click('#bp [data-bpact="edit"]')
+        page.click('#bpcanvas .bpnode[data-bpn="c"]')
+        page.uncheck('[data-bpafter="b"]')
+        page.wait_for_selector(".toast:has-text('The repeat was removed')")
+        assert page.locator("#bpwires path.loop").count() == 0 and page.locator("[data-bploopto]").count() == 0
+        assert page.errors == []
+    browse(go)
+    assert _saved(cfg, "Passes")["options"]["loop"] == {"from": "c", "to": "a", "passes": 2}
+
+
+def test_a_repeat_is_set_and_ended_from_the_list(dashboard, browse, cfg):
+    _team_of_three(cfg)
+
+    def go(page):
+        _open(page, dashboard)
+        page.click('#bp [data-bpact="edit"]')
+        page.click('#bpcanvas .bpnode[data-bpn="a"]')
+        assert page.locator("[data-bploopto]").count() == 0                      # (nobody works before it)
+        page.click('#bpcanvas .bpnode[data-bpn="c"]')
+        page.select_option("[data-bploopto]", "b")
+        _save(page)
+        assert _saved(cfg, "Passes")["options"]["loop"] == {"from": "c", "to": "b", "passes": 3}
+        page.select_option("[data-bploopto]", "")
+        _save(page)
+        assert "loop" not in _saved(cfg, "Passes")["options"] and page.errors == []
+    browse(go)

@@ -152,7 +152,8 @@ def score(team: Path, case: dict) -> tuple[int, int, int, bool]:
         except subprocess.TimeoutExpired:
             pass
         whole += bool(has(f"{m}.md"))
-    return run(checks), total, whole, run({"kit": [c for cs in checks.values() for c in cs] + [f"COUNT == {total}"]}) == total + 1
+    # (module by module: one that hangs as it is imported loses its own checks, not everybody's)
+    return sum(run({m: ch}) for m, ch in checks.items()), total, whole, run({"kit": [c for cs in checks.values() for c in cs] + [f"COUNT == {total}"]}) == total + 1
 
 
 def team_run(cfg, case: dict, arm: str, make) -> dict:
