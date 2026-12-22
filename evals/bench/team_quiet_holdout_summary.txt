@@ -1,0 +1,5 @@
+qwen4-35b-a3b-q8_0, 3 repeats, held-out tasks, short limit 30 s
+  stuck old: 3/3 right, blocks stopped 0, median 38 s
+  stuck new: 3/3 right, blocks stopped 1, median 37 s
+  slow old: 3/3 right, blocks stopped 0, median 64 s
+  slow new: 3/3 right, blocks stopped 0, median 69 s

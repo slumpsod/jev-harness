@@ -123,6 +123,8 @@ limits:
   max_tasks_per_turn: 8
   repl_timeout: 1800            # seconds per code block (callbacks excluded); Stop ends it sooner
                                 # (long commands: start_job() in the background)
+  team_quiet_timeout: 120       # Blueprint teams: seconds of a code block that it did not ask for (a sleep, a command's own
+                                # timeout= and need_minutes(n) are asked for); then it counts as stuck. 0 = only repl_timeout
   output_cap: 4000              # chars of REPL output shown to the model per step
   max_mcp_tools: 3              # MCP tool descriptions per task, after Jev's pick
   # Jev calls cut on 2026-11-17 from 89 real turns (training.db, Laya): evals/bench/jev_trim.py

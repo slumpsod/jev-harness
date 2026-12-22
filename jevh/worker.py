@@ -210,6 +210,11 @@ SYSTEM_FILE = "thinking/system.txt"   # (in the task's folder, with the harness'
 TIMEOUT_RESTORED_NOTE = ("[timed out after {secs:.0f}s; the REPL was restarted and its state as of the end of your "
                          "previous step was brought back - variables: {vars}; functions/classes: {defs}.{lost} "
                          "Anything this block created or changed in memory is gone; files it wrote are still there.]")
+QUIET_NOTE = ("\n[Stopped early: in a team, code that is quiet for over {secs:.0f} s without having said so counts as stuck. "
+              "The usual cause is waiting on something that never ends, such as reading the output of a server you started "
+              "(proc.stdout.read()): start it with start_job() and look at job_status(id)['out'] instead. If the work is really "
+              "that slow, run it with start_job(), give the command a timeout=, or call need_minutes(n) first in the block. "
+              "What this block and earlier start_job() calls had running was stopped too: start it again if you need it.]")
 SKILL_PROMPT_CHARS = 6000   # longer skills: head in the prompt, full text in ctx['skills']
 HARVEST_MAX = 20            # files handed over from the worker's folder when it ends without naming any
 # installed packages, never the worker's own deliverable: not walked when harvesting (dist/ and build/ are, since a
@@ -665,6 +670,7 @@ class Worker:
         self.handlers = handlers
         self.tools = tools or {}
         self.repl_timeout = repl_timeout
+        self.quiet_timeout: float | None = None   # a team worker's code is stopped after this many seconds it did not ask for
         self.output_cap = output_cap
         self.on_step = on_step or (lambda kind, data: None)
         self.env = env or {}
@@ -1102,7 +1108,7 @@ class Worker:
                     messages += self._replies(call_ids, held)
                     self._free += 1
                     continue
-                ex = repl.run(code, self._step_timeout())
+                ex = repl.run(code, self._step_timeout(), self.quiet_timeout if self.deadline is not None else None)
                 if self.team is not None:
                     note += self.team.after(code)
                 if ex.timed_out:
@@ -1595,13 +1601,15 @@ class Worker:
         """A timed-out block restarted the REPL empty: put back the snapshot `_save` took after the previous
         step, and say so (nothing to restore, e.g. in the first step: the REPL's own message stands)."""
         info = repl.restore(self._state_path) if self._state_path else {}
+        why = QUIET_NOTE.format(secs=self.quiet_timeout or 0) if ex.quiet else ""
         if not (info.get("restored") or info.get("defs")):
+            ex.output += why
             return
         lost = info.get("failed") or []
         ex.output = TIMEOUT_RESTORED_NOTE.format(
-            secs=repl.timeout, vars=", ".join(info.get("restored") or []) or "none",
+            secs=ex.secs, vars=", ".join(info.get("restored") or []) or "none",
             defs=", ".join(info.get("defs") or []) or "none",
-            lost=f" Not restored (recreate them if needed): {', '.join(lost)}." if lost else "")
+            lost=f" Not restored (recreate them if needed): {', '.join(lost)}." if lost else "") + why
 
     def _carry(self, messages: list[dict], repl) -> None:
         """A follow-up turn: the previous turn's REPL state comes back, and the task message names its folder (the note
@@ -1820,8 +1828,10 @@ class Worker:
             clock = (f" and about {mins} minute{'s' if mins != 1 else ''} (until "
                      f"{time.strftime('%H:%M', time.localtime(self.deadline))}): others on the team need time after you, "
                      "so plan the work to fit, finish the essential part first, and stop when it is done well enough")
+        quiet = (f" (after {int(self.quiet_timeout)} s if it did not say it needs longer: a timeout= on the command, "
+                 "start_job(), or need_minutes(n) first in the block)") if clock and self.quiet_timeout else ""
         return (f"\n\n(Budget: up to {self.limit} steps, each one reply of yours{clock}; the last must be final(). A run "
-                f"of code is stopped after {int(self.repl_timeout)} s. You are told how much is left when about half "
+                f"of code is stopped after {int(self.repl_timeout)} s{quiet}. You are told how much is left when about half "
                 f"is used, and again near the end.)")
 
     def _step_timeout(self) -> float | None:

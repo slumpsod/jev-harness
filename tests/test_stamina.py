@@ -641,3 +641,22 @@ def test_repeated_outputs_counts_near_repeats_only():
               + out("Memo R-14: the audit team samples about 676 orders a month and flags any bulk discount above cap")
               + out("{'status': 'done', 'changed': False, 'url': 'https://developers.facebook.com/apps/1/settings/'}"))
     assert repeated_outputs(earlier, recent) == 2
+
+
+def test_a_team_workers_stuck_code_is_stopped_early_and_it_is_told_why(cfg):
+    import time
+    steps = [py("rows = [1, 2]"), py("while True: pass"), py("final(str(sum(rows)))")]
+    h, llm = harness(cfg, list(steps), repl_timeout=30, team_quiet_timeout=2)
+    h.deadline = time.time() + 600
+    t0 = time.time()
+    assert h.turn("go").answer == "3" and time.time() - t0 < 25
+    first, note = str(llm.seen[0]), llm.seen[-1][-1]["content"]
+    assert "after 2 s if it did not say it needs longer" in first and "need_minutes(n)" in first
+    assert "variables: rows" in note and "Stopped early" in note and "start_job()" in note
+
+
+def test_someone_working_alone_keeps_the_long_limit(cfg):
+    h, llm = harness(cfg, [py("import time\nt = time.time()\nwhile time.time() - t < 3: pass\nprint('made it')"), py("final('ok')")],
+                     repl_timeout=30, team_quiet_timeout=1)
+    assert h.turn("go").answer == "ok" and "made it" in llm.seen[-1][-1]["content"]
+    assert "need_minutes" not in str(llm.seen[0])

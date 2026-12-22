@@ -14,6 +14,7 @@ host -> repl   {"op": "init", "tools": {"alias": "module"}}
                {"op": "reply", "value": ..., "error": str|null}      (answer to a call)
 repl -> host   {"type": "ready"}
                {"type": "call", "name": ..., "args": [...], "kwargs": {...}}
+               {"type": "waiting", "secs": float}      (the code said it may take this long; no answer)
                {"type": "result", "output": str, "error": bool, "final": {...}|null}
 """
 from __future__ import annotations
@@ -22,6 +23,7 @@ import ast
 import builtins
 import contextlib
 import filecmp
+import functools
 import importlib
 import io
 import json
@@ -29,7 +31,10 @@ import os
 import pickle
 import re
 import shutil
+import subprocess
 import sys
+import threading
+import time
 import traceback
 import types
 from pathlib import Path
@@ -69,6 +74,53 @@ def _call(name: str, *args, **kwargs):
     if msg.get("error"):
         raise RuntimeError(msg["error"])
     return msg.get("value")
+
+
+_WAITING = [False]
+
+
+@contextlib.contextmanager
+def _waiting(secs):
+    """A wait the running code asked for, with its length: the host does not count it as time gone quiet (Repl.run's
+    `quiet`). What was not used of it is handed back, so a hang later in the same block is still stopped soon."""
+    main = threading.current_thread() is threading.main_thread()   # (another thread's wait holds nothing up)
+    if _WAITING[0] or not main or not isinstance(secs, (int, float)) or not 0.5 <= secs < 1e7:
+        yield
+        return
+    _WAITING[0], t0 = True, time.monotonic()
+    _send({"type": "waiting", "secs": float(secs)})
+    try:
+        yield
+    finally:
+        _WAITING[0] = False
+        _send({"type": "waiting", "secs": min(0.0, time.monotonic() - t0 - secs)})
+
+
+def _watch_waits() -> None:
+    """time.sleep(n) and a subprocess's own timeout= are waits with a length: say so to the host."""
+    sleep, wait, communicate = time.sleep, subprocess.Popen.wait, subprocess.Popen.communicate
+
+    @functools.wraps(sleep)
+    def sleep_(secs):
+        with _waiting(secs):
+            sleep(secs)
+
+    @functools.wraps(wait)
+    def wait_(self, timeout=None):
+        with _waiting(timeout):
+            return wait(self, timeout)
+
+    @functools.wraps(communicate)
+    def communicate_(self, input=None, timeout=None):  # noqa: A002 - subprocess's own name
+        with _waiting(timeout):
+            return communicate(self, input, timeout)
+    time.sleep, subprocess.Popen.wait, subprocess.Popen.communicate = sleep_, wait_, communicate_
+
+
+def need_minutes(minutes: float) -> None:
+    """Say, before slow work in the same code block, that it may take this many minutes (a long calculation, a big
+    search): in a team, code that goes quiet for longer than it said it would is stopped."""
+    _send({"type": "waiting", "secs": max(0.0, float(minutes)) * 60})
 
 
 def _no_input(*_a, **_k):
@@ -508,7 +560,7 @@ G: dict = {"__name__": "__main__", "ctx": {}, "peek": peek, "llm_query": llm_que
            "list_artifacts": list_artifacts, "final": final, "mcp": mcp, "mcp_find": mcp_find, "recall": recall,
            "remember": remember, "ask_user": ask_user, "ask_location": ask_location, "say": say, "team_say": team_say, "start_job": start_job,
            "job_status": job_status,
-           "job_wait": job_wait, "report_failure": report_failure, "look_at": look_at}
+           "job_wait": job_wait, "need_minutes": need_minutes, "report_failure": report_failure, "look_at": look_at}
 _BUILTINS = set(G)   # the harness's own helpers: never snapshotted (they come back with the REPL)
 
 
@@ -678,6 +730,7 @@ def _exec(code: str) -> tuple[str, bool]:
 
 def main() -> None:
     global _FINAL
+    _watch_waits()
     _send({"type": "ready"})
     while True:
         msg = _recv()

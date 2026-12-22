@@ -261,3 +261,51 @@ def test_a_block_can_be_cut_shorter_than_the_repls_own_limit(tmp_path):
         res = r.run("import time\ntime.sleep(30)\nprint('never')", timeout=1.5)
         assert res.timed_out and _t.time() - t0 < 15
         assert r.run("print(1 + 1)").output.strip().endswith("2")     # (it carries on after)
+
+
+# -- code that goes quiet in a team (limits.team_quiet_timeout) ----------------------------------------------------
+SERVER = ("import subprocess, sys, time\n"
+          "p = subprocess.Popen([sys.executable, '-c', 'import time; print(1, flush=True); time.sleep(60)'], stdout=subprocess.PIPE, text=True)\n")
+
+
+@pytest.fixture(scope="module")
+def quiet_repl(tmp_path_factory):
+    d = tmp_path_factory.mktemp("quiet")
+    with Repl(d / "wd", d / "arts", handlers={"recall": lambda *a: __import__("time").sleep(2.5) or ["x"]}, timeout=30) as r:
+        yield r
+
+
+@pytest.mark.parametrize("code", [
+    SERVER + "time.sleep(0.6)\nprint(p.stdout.read())",                 # (the snowboard game: twice 30 minutes, once 7)
+    "while True: pass",
+    "import subprocess, sys\nsubprocess.run([sys.executable, '-c', 'import time; time.sleep(60)'])",
+    "import time\ntime.sleep(0.6)\nneed = 1\nwhile True: pass",
+    "import subprocess, sys\nsubprocess.run([sys.executable, '-c', '1'], timeout=25)\nwhile True: pass",   # (the rest is handed back)
+])
+def test_code_that_goes_quiet_is_stopped_soon(quiet_repl, code):
+    import time
+    t0 = time.monotonic()
+    ex = quiet_repl.run(code, quiet=1.5)
+    assert ex.timed_out and ex.quiet and time.monotonic() - t0 < 12 and ex.secs < 5
+    assert quiet_repl.run("print('alive')").output.strip() == "alive"
+
+
+@pytest.mark.parametrize("code", [
+    "import time\nfor _ in range(6): time.sleep(0.5)\nprint('done')",
+    "from time import sleep\nsleep(3)\nprint('done')",
+    "import subprocess, sys\nsubprocess.run([sys.executable, '-c', 'import time; time.sleep(3)'], timeout=20)\nprint('done')",
+    "import subprocess, sys\nsubprocess.run([sys.executable, '-c', 'import time; time.sleep(3)'], capture_output=True, timeout=20)\nprint('done')",
+    "import sys\njob_wait(start_job(f'\"{sys.executable}\" -c \"import time; time.sleep(3)\"'), timeout=20)\nprint('done')",
+    "import time\nneed_minutes(0.2)\nt = time.monotonic()\nwhile time.monotonic() - t < 3: pass\nprint('done')",
+    "recall('a question')\nprint('done')",                             # (the harness's own work is never counted)
+])
+def test_a_wait_the_code_asked_for_is_not_quiet(quiet_repl, code):
+    ex = quiet_repl.run(code, quiet=1.5)
+    assert ex.output.strip() == "done" and not ex.timed_out
+
+
+def test_a_longer_wait_still_ends_at_the_hard_limit_and_without_quiet_nothing_changes(quiet_repl):
+    ex = quiet_repl.run("need_minutes(10)\nwhile True: pass", timeout=2.5, quiet=1)
+    assert ex.timed_out and not ex.quiet and "timed out after 2s" in ex.output
+    ex = quiet_repl.run("import time\nt = time.monotonic()\nwhile time.monotonic() - t < 2: pass\nprint('done')")
+    assert ex.output.strip() == "done"

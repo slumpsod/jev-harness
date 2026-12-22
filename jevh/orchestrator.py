@@ -1510,6 +1510,7 @@ class Harness:
                         self.cfg.lim("compact_tokens"), self.cfg.lim("keep_steps"), task.checkpoint)
         worker.keep_reasoning = self.cfg.lim("keep_reasoning")
         worker.deadline = self.deadline                 # (a Blueprint worker's share of the team's time; None: no clock)
+        worker.quiet_timeout = self.cfg.lim("team_quiet_timeout") or None
         worker.team = seat
         worker.narrate = bool(self.cfg.lim("narrate"))
         worker.budget = self._budget_fn(worker)

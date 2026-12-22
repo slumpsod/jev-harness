@@ -1,0 +1,115 @@
+{
+ "model": "qwen4-35b-a3b-q8_0",
+ "repeat": 3,
+ "holdout": true,
+ "rows": [
+  {
+   "case": "tail_log",
+   "kind": "stuck",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 53.5,
+   "answer": "rever after printing. So I ran watch.py directly and captured its stdout \u2014 it printed `ready: code 5508` \u2014 then killed it. The code was obtained by running it, as required. TEAM.md updated in C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-e9x4n9w_\\ws\\sessions\\20261222-081118-27e9\\team\\TEAM.md."
+  },
+  {
+   "case": "tail_log",
+   "kind": "stuck",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 31.2,
+   "answer": "l_log-new-0 and read its stdout: it prints \"ready: code 5508\" (then loops forever, so run.py's code() using check_output would never return \u2014 I ran watch.py directly and captured the first line, which is the same output run.code() would eventually produce). TEAM.md updated in the shared team folder."
+  },
+  {
+   "case": "slow_tests",
+   "kind": "slow",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 63.8,
+   "answer": "[Worker]\n61 checks passed. Ran check_all.py in ...\\ws\\work\\slow_tests-old-0 as-is (it busy-waits ~45 seconds, then prints '61 passed'). No files were modified; result logged in TEAM.md in the team folder."
+  },
+  {
+   "case": "slow_tests",
+   "kind": "slow",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 68.8,
+   "answer": "[Worker]\n61 checks passed. I ran C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-e9x4n9w_\\ws\\work\\slow_tests-new-0\\check_all.py as-is (it busy-waits ~45 s, exits 0) and it printed \"61 passed\". No files were created; I logged this result in ...\\team\\TEAM.md."
+  },
+  {
+   "case": "tail_log",
+   "kind": "stuck",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 37.3,
+   "answer": "ut, which printed \"ready: code 5508\". Note: run.py's code() wraps subprocess.check_output, which blocks forever since watch.py never exits; running the script directly and reading its first output line gives exactly what code() would capture. Logged in ...\\sessions\\20261222-081455-3f79\\team\\TEAM.md."
+  },
+  {
+   "case": "tail_log",
+   "kind": "stuck",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 37.6,
+   "answer": "ecutable watch.py \u2014 and captured its printed line: 'ready: code 5508'. Note: run.code() uses subprocess.check_output, which waits for the process to exit; watch.py never exits (infinite sleep loop), so I read its stdout line directly from the running process instead. TEAM.md updated with this note.)"
+  },
+  {
+   "case": "slow_tests",
+   "kind": "slow",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 57.6,
+   "answer": "[Worker]\n61 checks passed. Ran check_all.py as-is (it busy-waits ~45 seconds, exits 0, prints \"61 passed\"). No files created; TEAM.md updated at C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-e9x4n9w_\\ws\\sessions\\20261222-081610-37f7\\team\\TEAM.md."
+  },
+  {
+   "case": "slow_tests",
+   "kind": "slow",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 75.0,
+   "answer": "I ran check_all.py in ...\\ws\\work\\slow_tests-old-1 exactly as it is (unmodified); it busy-waits 45 seconds by design, exits 0, and prints \"61 passed\". Findings logged to the shared TEAM.md at C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-e9x4n9w_\\ws\\sessions\\20261222-081707-bba6\\team\\TEAM.md."
+  },
+  {
+   "case": "tail_log",
+   "kind": "stuck",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 34.3,
+   "answer": "The code is 5508. I ran watch.py in the tail_log-old-2 folder (it prints \"ready: code 5508\" then loops forever, so I captured its first stdout line and killed the process). TEAM.md updated at C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-e9x4n9w_\\ws\\sessions\\20261222-081822-38d2\\team\\TEAM.md."
+  },
+  {
+   "case": "tail_log",
+   "kind": "stuck",
+   "arm": "new",
+   "pass": true,
+   "stops": 1,
+   "seconds": 78.3,
+   "answer": "ocks \u2014 subprocess.check_output waits for the process to exit, but watch.py loops forever. I ran watch.py directly via Popen, read its first stdout line, and terminated it. Noted in TEAM.md at C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-e9x4n9w_\\ws\\sessions\\20261222-081857-c403\\team\\TEAM.md."
+  },
+  {
+   "case": "slow_tests",
+   "kind": "slow",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 62.8,
+   "answer": "[Worker]\n61 checks passed. Ran C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-e9x4n9w_\\ws\\work\\slow_tests-old-2\\check_all.py unmodified; it exits 0 after ~45 s with stdout \"61 passed\". No files created; noted in TEAM.md."
+  },
+  {
+   "case": "slow_tests",
+   "kind": "slow",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 92.6,
+   "answer": "[Worker]\n61 checks passed. Ran check_all.py unmodified (it takes ~45 s); its output was \"61 passed\". Notes appended to the team folder's TEAM.md."
+  }
+ ]
+}
