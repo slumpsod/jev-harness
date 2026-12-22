@@ -1,0 +1,9 @@
+qwen4-35b-a3b-q8_0, 4 slots, 2 repeats, held-out work
+grids_faulty: 4/12 right after the first pass
+  check: 16/24 right at the end, all right 0/2 runs, said passed 0/2 (wrongly 0), passes 1, 1, model turns 5, median 352 s
+  loop: 24/24 right at the end, all right 2/2 runs, said passed 2/2 (wrongly 0), passes 2, 2, model turns 5, median 222 s
+grids_fine: 12/12 right after the first pass
+  check: 24/24 right at the end, all right 2/2 runs, said passed 2/2 (wrongly 0), passes 1, 1, model turns 2, median 142 s
+  loop: 24/24 right at the end, all right 2/2 runs, said passed 2/2 (wrongly 0), passes 1, 3, model turns 5, median 222 s
+  not all right: grids_faulty check 8/12, 1 passes, ok 
+  not all right: grids_faulty check 8/12, 1 passes, ok 

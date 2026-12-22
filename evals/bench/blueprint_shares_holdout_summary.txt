@@ -1,0 +1,7 @@
+qwen4-35b-a3b-q8_0, 4 slots, 2 repeats, held-out team
+  old: checks 39/44, tests and notes complete 7/12, joined file right 1/2, parts cut off 5/6, joiner cut off 0/2, a part was told 60 s, the joiner 129 s, run median 146 s
+  new: checks 43/44, tests and notes complete 6/12, joined file right 1/2, parts cut off 4/6, joiner cut off 1/2, a part was told 80 s, the joiner 106 s, run median 169 s
+  not all right: old 17/22, tests and notes 3/6, joined False, cut off: shapes, words
+  not all right: new 21/22, tests and notes 2/6, joined False, cut off: money, words, join
+  not all right: new 22/22, tests and notes 4/6, joined True, cut off: money, words
+  not all right: old 22/22, tests and notes 4/6, joined True, cut off: money, shapes, words

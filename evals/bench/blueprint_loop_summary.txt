@@ -1,0 +1,10 @@
+qwen4-35b-a3b-q8_0, 4 slots, 3 repeats
+toolkit_faulty: 5/12 right after the first pass
+  check: 27/36 right at the end, all right 0/3 runs, said passed 0/3 (wrongly 0), passes 1, 1, 1, model turns 5, median 262 s
+  loop: 36/36 right at the end, all right 3/3 runs, said passed 3/3 (wrongly 0), passes 2, 3, 2, model turns 5, median 283 s
+toolkit_fine: 12/12 right after the first pass
+  check: 36/36 right at the end, all right 3/3 runs, said passed 3/3 (wrongly 0), passes 1, 1, 1, model turns 2, median 100 s
+  loop: 36/36 right at the end, all right 3/3 runs, said passed 3/3 (wrongly 0), passes 1, 2, 1, model turns 1, median 60 s
+  not all right: toolkit_faulty check 9/12, 1 passes, ok 
+  not all right: toolkit_faulty check 9/12, 1 passes, ok 
+  not all right: toolkit_faulty check 9/12, 1 passes, ok 

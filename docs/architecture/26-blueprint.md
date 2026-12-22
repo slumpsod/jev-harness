@@ -256,6 +256,17 @@ paragon blueprint rm 3                           # remove it
 
 ## Checking it
 
+**More than one pass, measured** (2026-12-22, `evals/bench/blueprint_loop.py`, Qwen4 35B A3B Q8 on Strata; every run starts from the same given
+first pass). From faulty work the loop ended with every check right in 5 of 5 runs (60/60), in 2 or 3 passes; the check with one redo in none
+(43/60), since it sends one assistant back and both had faults. Time: 283 s against 262 s, held-out 222 s against 352 s. From work that was
+already right nothing broke, and 3 of 5 runs stopped after the first pass; the other two went on for a second and a third pass that was not needed
+(the held-out one took 408 s). No review said "passed" over work the checks fail. Small code tasks only: a long build is not measured.
+
+**Shares of the time, measured** (2026-12-22, `evals/bench/blueprint_shares.py`, 240 s teams, 4 + 2 runs an arm). New against old: 171/172 checks
+right against 166/172, the joined file right in 5/6 against 4/6, tests and notes complete 17/44 against 9/44 (all of that gain on the main team; 6 and
+7 of 12 on the held-out one). The cost: the one who joins the parts ran into its time in 4 of 6 runs against none, and a run took longer (155 s against 91 s, held-out 169 s
+against 146 s). Give the last one a larger `weight` when it has much to do.
+
 **Several at once, measured** (2026-12-21, `evals/bench/blueprint_parallel.py`, Qwen4 35B A3B Q8 on Strata with 4 slots; the check
 off, one short file per assistant).
 
