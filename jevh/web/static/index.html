@@ -3717,7 +3717,7 @@ function ring(frac, label, value, size = 104) {
 const lmLoaded = (lm, short = false) => lm.loaded.map((k) => lm.contexts?.[k] ? (short ? `${k} · ${kfmt(lm.contexts[k])}` : `${k} (${Number(lm.contexts[k]).toLocaleString()} context)`) : k);
 async function refreshStatus() {
   let st;
-  try { st = await api("/api/status"); } catch (e) { return; }
+  try { st = await api("/api/status", {signal: AbortSignal.timeout(20000)}); } catch (e) { return; }
   S.status = st;
   const dot = (id, up, tip) => { const p = $(id); p.className = `sdot ${up ? "up" : "down"}`; p.title = tip; };
   const mine = (st.servers || []).find((s) => s.in_use);   // the harness's own model server, when it is not LM Studio
@@ -4567,6 +4567,19 @@ async function refreshPersonas() {
   }
   $("pin").value = st.personas[keep] ? keep : "";
 }
+// Ask again every `ms`, but never while the last ask is still unanswered: a browser keeps at most 6 connections to one
+// site, so polls that pile up behind a slow answer leave none for the user's message, which then waits here unsent.
+function poll(fn, ms, when = () => !document.hidden) {
+  let asking = false;
+  const tick = async (first) => {
+    if (asking || (first !== true && !when())) return;
+    asking = true;
+    try { await fn(); } catch { /* the next tick */ } finally { asking = false; }
+  };
+  setInterval(tick, ms);
+  document.addEventListener("visibilitychange", tick);   // (back on the page: what it shows is old)
+  return tick(true);
+}
 (async function boot() {
   JUI.apply();
   const st = await api("/api/state");
@@ -4581,17 +4594,17 @@ async function refreshPersonas() {
   $("enhance").checked = !!st.enhance;
   resetChat();
   connect();
-  refreshStatus(); setInterval(refreshStatus, 5000);
+  poll(refreshStatus, 5000);
   refreshVersion(); setInterval(() => refreshVersion(), 30 * 60 * 1000);
   paintBrowser(); browserTick();
   refreshReviews(); refreshNotebook();
-  refreshCalendar(); setInterval(() => { if (!document.hidden) refreshCalendar(); }, 15000);   // (another dashboard on this workspace, or the command line, may run tasks)
-  refreshBlueprint(); setInterval(() => { if (!document.hidden) refreshBlueprint(); }, 15000);   // (or the command line, or another dashboard, may change the graphs)
+  poll(refreshCalendar, 15000);   // (another dashboard on this workspace, or the command line, may run tasks)
+  poll(refreshBlueprint, 15000);   // (or the command line, or another dashboard, may change the graphs)
   setInterval(() => { if (S.view === "calendar" && !CAL.editing && CAL.data) renderCalendar(); }, 60000);
-  refreshNewsroom(); setInterval(() => { if (!document.hidden) refreshNewsroom(); }, 20000);   // (the worker's tool writes the board from another process)
+  poll(refreshNewsroom, 20000);   // (the worker's tool writes the board from another process)
   setInterval(() => { if (S.view === "newsroom" && !NR.editing && NR.data) renderNewsroom(); }, 60000);   // ages tick on
   setInterval(() => { if (S.order.some((id) => S.turns.get(id).status === "running")) schedule(); }, 1000);
-  setInterval(pollThinking, 2000);
+  poll(pollThinking, 2000);
   render();
 })();
 

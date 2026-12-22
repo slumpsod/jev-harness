@@ -27,6 +27,7 @@ from contextlib import contextmanager
 from typing import Callable, Iterator
 
 from .errors import Cancelled
+from .reach import accepts
 
 _GATES: dict[str, "ExclusiveModels"] = {}
 CANCEL_POLL = 0.5   # seconds between looks at a waiter's cancel event
@@ -167,6 +168,8 @@ class ExclusiveModels:
     def llms_info(self) -> list[dict]:
         """Every LLM LM Studio lists, loaded or not, as `info_from` describes it (the dashboard's status card and
         `paragon context`)."""
+        if not accepts(self.root):
+            raise RuntimeError(f"nothing is listening at {self.root}")
         return [i for m in self._models() if (i := info_from([m], str(m.get("key", ""))))]
 
     # -- LM Studio REST ----------------------------------------------------------------

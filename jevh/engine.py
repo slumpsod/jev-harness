@@ -46,10 +46,12 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 from .config import ROOT
+from .reach import accepts
 
 STATE_DIR = Path(os.environ.get("JEVH_ENGINE_DIR") or (ROOT / "workspace" / "engines"))
 UP_TTL = 20.0        # seconds a "the server answered" result is trusted before asking again
@@ -362,14 +364,17 @@ def for_provider(name: str, prov: dict[str, Any], providers: dict[str, Any] | No
 
 def statuses(providers: dict[str, Any]) -> list[dict[str, Any]]:
     """Every engine provider's state for the Settings page: running, starting, stopped (with the last start's error)."""
-    out = []
-    for n, p in providers.items():
-        eng = for_provider(n, p, providers) if (p or {}).get("engine") else None
-        if eng is None:
-            continue
-        state = "starting" if eng.starting else "running" if eng.up(fresh=True) else "stopped"
-        out.append({"provider": n, "model": str(eng.spec.get("model") or ""), "state": state, "error": eng.last_error})
-    return out
+    engines = [(n, for_provider(n, p, providers)) for n, p in providers.items() if (p or {}).get("engine")]
+    engines = [(n, eng) for n, eng in engines if eng is not None]
+
+    def one(item: tuple[str, Engine]) -> dict[str, Any]:
+        n, eng = item
+        state = "starting" if eng.starting else "running" if accepts(eng.health) and eng.up(fresh=True) else "stopped"
+        return {"provider": n, "model": str(eng.spec.get("model") or ""), "state": state, "error": eng.last_error}
+    if not engines:
+        return []
+    with ThreadPoolExecutor(max_workers=len(engines)) as ex:   # (one that hangs must not hold up the others)
+        return list(ex.map(one, engines))
 
 
 # -- paragon engine ----------------------------------------------------------------------------------------------------

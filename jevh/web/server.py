@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import gzip
+import hashlib
 import json
 import mimetypes
 import platform
@@ -30,7 +32,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import deque
-from concurrent.futures import Future
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -58,6 +60,7 @@ from ..history import History
 from ..accounts import SESSION_DAYS, AccountError, Accounts
 from ..devices import wire
 from ..devices.hub import DeviceHub
+from ..reach import accepts
 from ..review import list_sessions, session_record
 from ..consolidate import Consolidator
 from ..skills import load_roster
@@ -536,6 +539,8 @@ def gpus() -> list[dict]:
 def probe(url: str, timeout: float = 2.0, any_answer: bool = False) -> dict:
     """`any_answer`: any HTTP reply, an error status too, means the server is up (it is running and answering)."""
     t = time.time()
+    if not accepts(url):
+        return {"up": False, "error": "nothing is listening there"}
     try:
         with urllib.request.urlopen(url, timeout=timeout) as r:
             body = r.read(4000).decode("utf-8", "replace")
@@ -665,9 +670,25 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
                                 httponly=True, secure=True, samesite="lax")
         return response
 
+    page_cache: dict[str, Any] = {"mtime": None}
+
     @app.get("/", response_class=HTMLResponse)
-    def index() -> str:
-        return (STATIC / "index.html").read_text(encoding="utf-8").replace("__JEVH_TOKEN__", token)
+    def index(request: Request) -> Response:
+        """The page, compressed (a quarter of the size: it is what a phone waits for), and not sent again to a browser
+        that has this very copy. The tag covers the token in it, so a restart's new token always gets through."""
+        f = STATIC / "index.html"
+        mtime = f.stat().st_mtime_ns
+        page = page_cache
+        if page["mtime"] != mtime:
+            raw = f.read_text(encoding="utf-8").replace("__JEVH_TOKEN__", token).encode("utf-8")
+            page = {"mtime": mtime, "raw": raw, "gz": gzip.compress(raw, 6), "tag": f'W/"{hashlib.sha256(raw).hexdigest()[:32]}"'}
+            page_cache.update(page)
+        headers = {"Cache-Control": "private, no-cache", "ETag": page["tag"], "Vary": "Accept-Encoding"}
+        if page["tag"] in request.headers.get("if-none-match", ""):
+            return Response(status_code=304, headers=headers)
+        if "gzip" in request.headers.get("accept-encoding", ""):
+            return Response(page["gz"], media_type="text/html", headers={**headers, "Content-Encoding": "gzip"})
+        return Response(page["raw"], media_type="text/html", headers=headers)
 
     @app.get("/app-chrome.js")
     def app_chrome() -> Response:
@@ -1755,51 +1776,68 @@ def create_app(cfg: Config | None = None, port: int = 8740, harness_factory=None
     @app.get("/api/status")
     def status() -> dict:
         h = hub.harness
-        out: dict[str, Any] = {"gpus": gpus(), "swaps": hub.swaps[-20:], "problems": h.problems()}
         lm = next((p for p in h.cfg.providers.values() if p.get("exclusive")), None)
-        if lm:
+
+        def lmstudio() -> dict:
             try:
                 gate = gate_for(lm["base_url"])
                 loaded = [m for m in gate.llms_info() if m["loaded"]]
-                out["lmstudio"] = {"up": True, "loaded": [m["key"] for m in loaded],
-                                   "contexts": {m["key"]: m["context"] for m in loaded},   # what each is loaded with
-                                   "gate": {"current": gate.current, "inflight": gate.inflight}}
+                return {"up": True, "loaded": [m["key"] for m in loaded],
+                        "contexts": {m["key"]: m["context"] for m in loaded},   # what each is loaded with
+                        "gate": {"current": gate.current, "inflight": gate.inflight}}
             except Exception as e:  # noqa: BLE001
-                out["lmstudio"] = {"up": False, "error": str(e)[:200]}
+                return {"up": False, "error": str(e)[:200]}
         # which servers the harness's models run on: models.strong/fast put every persona on one; else each persona's own
         tiers = {k: v for k, v in (h.cfg.models or {}).items() if v}
         used = {b.get("provider") for b in tiers.values()} if tiers.get("strong") else \
             {p.model.get("provider") for p in h.personas.values()}
         if getattr(h, "model_override", None):
             used = {h.model_override.partition(":")[0]}
-        if "lmstudio" in out and lm:
-            out["lmstudio"]["in_use"] = any(h.cfg.providers.get(u) is lm for u in used)
-        servers = []
+
+        def server(name: str, url: str) -> dict:
+            props = ctxwin.server_props(url, quick=True)
+            row = {"name": name, "url": url, "in_use": name in used, "up": props is not None, **(props or {})}
+            if props is None:
+                row["up"] = bool(probe(url.rstrip("/") + "/models", 2.0).get("up"))   # up, but not llama.cpp
+            return row
+        local = []
         for name, prov in h.cfg.providers.items():   # a llama.cpp (or other OpenAI-style) server on this machine
             url = str(prov.get("base_url") or "")
             if prov.get("exclusive") or prov.get("type") != "openai" or not re.match(r"https?://(127\.0\.0\.1|localhost)[:/]", url):
                 continue
-            props = ctxwin.server_props(url)
-            row = {"name": name, "url": url, "in_use": name in used, "up": props is not None, **(props or {})}
-            if props is None:
-                row["up"] = bool(probe(url.rstrip("/") + "/models", 2.0).get("up"))   # up, but not llama.cpp
-            if row["up"] or row["in_use"]:   # (a server in the config that nothing uses and is not running: not news)
-                servers.append(row)
-        out["servers"] = servers
+            local.append((name, url))
+        lite = h.jev.light if getattr(h.jev, "light", {}).get("mode") == "light" else None
+        no_jev = getattr(h.jev, "light", {}).get("mode") == "none"
+        backend_url = None
+        if lite:   # light Jev (jevh/light.py): the small model's bridge is what answers
+            backend_url = (h.cfg.jev.get("light") or {}).get("health") or "http://127.0.0.1:33004/health"
+        elif h.cfg.jev.get("backend_health"):
+            backend_url = h.cfg.jev["backend_health"]
+        # every server asked at the same time: the answer takes as long as the slowest one, not all of them added up
+        with ThreadPoolExecutor(max_workers=len(local) + 5, thread_name_prefix="jevh-status") as ex:
+            gpu = ex.submit(gpus)
+            studio = ex.submit(lmstudio) if lm else None
+            rows = [ex.submit(server, *x) for x in local]
+            adapter = ex.submit(probe, h.cfg.jev.get("url", "http://127.0.0.1:33001").rstrip("/") + "/", 2.0, any_answer=True)
+            backend = ex.submit(probe, backend_url, 2.0) if backend_url and not no_jev else None
+            comfy = ex.submit(probe, str(h.cfg.tools["comfy_url"]).rstrip("/") + "/system_stats", 2.0) \
+                if h.cfg.tools.get("comfy_url") else None
+        out: dict[str, Any] = {"gpus": gpu.result(), "swaps": hub.swaps[-20:], "problems": h.problems()}
+        if studio:
+            out["lmstudio"] = {**studio.result(), "in_use": any(h.cfg.providers.get(u) is lm for u in used)}
+        # (a server in the config that nothing uses and is not running: not news)
+        out["servers"] = [r for r in (x.result() for x in rows) if r["up"] or r["in_use"]]
         # any HTTP answer from its root: /docs exists only on a FastAPI adapter (issue #6: another adapter that serves
         # /v1/systemone showed as down), and the openjev adapter's /health checks every backend (~10 s with some off)
-        out["jev_adapter"] = probe(h.cfg.jev.get("url", "http://127.0.0.1:33001").rstrip("/") + "/", 2.0, any_answer=True)
-        lite = h.jev.light if getattr(h.jev, "light", {}).get("mode") == "light" else None
-        if getattr(h.jev, "light", {}).get("mode") == "none":   # no Jev: nothing to be up (the adapter row stays, for info)
+        out["jev_adapter"] = adapter.result()
+        if no_jev:   # no Jev: nothing to be up (the adapter row stays, for info)
             out["jev_backend"] = {"name": f"none (the task's model decides, checks: {h.jev.light['checks']})", "up": True}
             out["jev_mode"] = "none"
-        elif lite:   # light Jev (jevh/light.py): the small model's bridge is what answers
-            health = ((h.cfg.jev.get("light") or {}).get("health") or "http://127.0.0.1:33004/health")
-            out["jev_backend"] = {"name": f"{lite['backend']} (light, checks: {lite['checks']})", **probe(health, 2.0)}
-        elif h.cfg.jev.get("backend_health"):
-            out["jev_backend"] = {"name": h.cfg.jev.get("backend"), **probe(h.cfg.jev["backend_health"], 2.0)}
-        if h.cfg.tools.get("comfy_url"):
-            out["comfyui"] = probe(str(h.cfg.tools["comfy_url"]).rstrip("/") + "/system_stats", 2.0)
+        elif backend:
+            out["jev_backend"] = {"name": f"{lite['backend']} (light, checks: {lite['checks']})" if lite
+                                  else h.cfg.jev.get("backend"), **backend.result()}
+        if comfy:
+            out["comfyui"] = comfy.result()
         return out
 
     # -- updating the harness from GitHub (jevh/update.py) --------------------------------------------

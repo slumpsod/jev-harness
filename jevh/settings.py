@@ -48,6 +48,7 @@ from . import enhance
 from . import hotkey
 from . import light
 from .llm import THINKING_LEVELS, thinking_level
+from .reach import accepts
 from .config import SETTINGS_FILE, Config, load_config, read_settings
 from .tools import web
 
@@ -184,6 +185,8 @@ def _discover(name: str, prov: dict[str, Any], timeout: float) -> list[dict]:
     """The models one local server offers: LM Studio's downloaded LLMs (which are loaded), or what an OpenAI-style server
     (llama.cpp, vLLM) lists. [] when it does not answer."""
     base = str(prov.get("base_url") or "").rstrip("/")
+    if not accepts(base):
+        return []
     try:
         if prov.get("exclusive"):   # LM Studio: its own list says which are loaded
             root = base[:-3] if base.endswith("/v1") else base

@@ -49,6 +49,8 @@ import json
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from .reach import accepts
+
 DEFAULTS = {"detect": True, "compact_at": 0.8, "min": 16384, "measure": True, "archive": True, "log_share": 0.25,
             "note_tail": True}
 DETECT = {"on": True}   # context.detect, for servers that have no gate (llama.cpp): set by configure()
@@ -124,9 +126,10 @@ def server_root(base_url: str) -> str:
     return root[:-3] if root.endswith("/v1") else root
 
 
-def server_props(base_url: str, timeout: float = 2.0, fresh: bool = False) -> dict[str, Any] | None:
+def server_props(base_url: str, timeout: float = 2.0, fresh: bool = False, quick: bool = False) -> dict[str, Any] | None:
     """What a llama.cpp server says about itself (GET /props), cached PROPS_TTL seconds:
-    {context (per slot), slots, model (its alias), file, build}. None when it is not such a server or does not answer."""
+    {context (per slot), slots, model (its alias), file, build}. None when it is not such a server or does not answer.
+    `quick`: give up at once on a server on this machine that nothing listens at (jevh/reach.py)."""
     import time
     import urllib.request
     from pathlib import PureWindowsPath
@@ -135,6 +138,8 @@ def server_props(base_url: str, timeout: float = 2.0, fresh: bool = False) -> di
     if hit and not fresh and time.time() - hit[0] < PROPS_TTL:
         return hit[1]
     info = None
+    if quick and not accepts(root):
+        return None   # (not cached: a model call asking for the window looks for itself)
     try:
         with urllib.request.urlopen(root + "/props", timeout=timeout) as r:
             d = json.loads(r.read())
