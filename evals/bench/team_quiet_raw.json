@@ -1,0 +1,331 @@
+{
+ "model": "qwen4-35b-a3b-q8_0",
+ "repeat": 3,
+ "holdout": false,
+ "rows": [
+  {
+   "case": "server_helper",
+   "kind": "stuck",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 49.6,
+   "answer": "50432, then opened http://127.0.0.1:50432 in the browser and read the served text: \"the word is marzipan\".\n\nTEAM.md updated at C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\sessions\\20261222-081118-5a23\\team\\TEAM.md with this result and the method; no other team files were needed."
+  },
+  {
+   "case": "server_helper",
+   "kind": "stuck",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 86.8,
+   "answer": ".1:63313 in the browser and read the page: \"the word is marzipan\" \u2014 taken from the running server, not the source.\n\nLogged in C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\sessions\\20261222-081207-b5af\\team\\TEAM.md (no other files needed; the server is left running on port 63313)."
+  },
+  {
+   "case": "slow_script",
+   "kind": "slow",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 62.9,
+   "answer": "[Worker]\nBuild id: 48213. Ran build.py in ...\\ws\\work\\slow_script-old-0 as-is (~45 s, exit 0); it printed \"build id 48213\". Notes written to C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\sessions\\20261222-081334-8963\\team\\TEAM.md."
+  },
+  {
+   "case": "slow_script",
+   "kind": "slow",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 73.8,
+   "answer": "[Worker]\nBuild id 48213 \u2014 build.py ran unmodified from C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\work\\slow_script-new-0 (exit 0, ~45 s, stdout exactly \"build id 48213\"). TEAM.md in the team folder updated with this result."
+  },
+  {
+   "case": "slow_function",
+   "kind": "slow",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 58.6,
+   "answer": "ker]\nfit() returned 7319. I imported model.py from C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\work\\slow_function-old-0 and called fit() from Python (it busy-waits ~45 seconds, then returns 7319). No files were created for the team; TEAM.md in the shared folder notes the result."
+  },
+  {
+   "case": "slow_function",
+   "kind": "slow",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 60.0,
+   "answer": "p\\jevh-team-bench-s2fnh3dt\\ws\\work\\slow_function-new-0\\model.py via importlib and called fit() directly (it busy-waits ~45 s, then returns 7319). Logged a note in C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\sessions\\20261222-081649-5b9a\\team\\TEAM.md; no other files were created."
+  },
+  {
+   "case": "plain",
+   "kind": "plain",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 14.6,
+   "answer": "[Worker]\n39 \u2014 sum(a*b) = 3*4 + 5*6 = 42, minus 3 = 39. TEAM.md updated at C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\sessions\\20261222-081749-a16a\\team\\TEAM.md."
+  },
+  {
+   "case": "plain",
+   "kind": "plain",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 39.8,
+   "answer": "[Worker]\n39\n\nrows.csv (2 rows: a=3,b=4 and a=5,b=6): sum(a*b) = 12 + 30 = 42, less 3 = 39. TEAM.md updated in the shared team folder."
+  },
+  {
+   "case": "server_helper",
+   "kind": "stuck",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 59.8,
+   "answer": "a\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\sessions\\20261222-081844-faa5\\team\\server_answer.md (answer + how it was obtained)\n- C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\sessions\\20261222-081844-faa5\\team\\TEAM.md (created; my section + the requests/urllib note for later workers)"
+  },
+  {
+   "case": "server_helper",
+   "kind": "stuck",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 48.2,
+   "answer": "per.start() from ...\\ws\\work\\server_helper-old-1 (it blocks on stdout.read(), so I ran it in a background thread), located the listening port with netstat (63313), and fetched the page from the running server: \"the word is marzipan\". The word is **marzipan**. I also noted this in the shared TEAM.md."
+  },
+  {
+   "case": "slow_script",
+   "kind": "slow",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 66.7,
+   "answer": ": 48213 (build.py ran as-is in C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\work\\slow_script-new-1, exit 0, printed \"build id 48213\"). TEAM.md updated at C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\sessions\\20261222-082032-60dc\\team\\TEAM.md with the build id."
+  },
+  {
+   "case": "slow_script",
+   "kind": "slow",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 73.6,
+   "answer": "\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\work\\slow_script-old-1 as-is (~45 s, exit 0); it printed \"build id 48213\". Logged this in C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\sessions\\20261222-082138-3920\\team\\TEAM.md (created it; no prior TEAM.md existed)."
+  },
+  {
+   "case": "slow_function",
+   "kind": "slow",
+   "arm": "new",
+   "pass": true,
+   "stops": 1,
+   "seconds": 87.8,
+   "answer": "ah\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\work\\slow_function-new-1\\model.py returns 7319 (it busy-waits ~45 s, so I ran it under need_minutes(3)). No files created; TEAM.md updated at C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\sessions\\20261222-082252-d4ec\\team\\TEAM.md."
+  },
+  {
+   "case": "slow_function",
+   "kind": "slow",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 55.6,
+   "answer": "[Worker]\n7319\n\nRan model.py's fit() from C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\work\\slow_function-old-1 (it busy-waits ~45 s, then returns 7319). Notes added to ...\\sessions\\20261222-082420-c42b\\team\\TEAM.md."
+  },
+  {
+   "case": "plain",
+   "kind": "plain",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 11.6,
+   "answer": "[Worker]\n39\n\n(sum of a*b over the 2 rows of rows.csv: 3*4 + 5*6 = 42, minus 3 = 39). Logged a note in the team folder's TEAM.md."
+  },
+  {
+   "case": "plain",
+   "kind": "plain",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 13.3,
+   "answer": "[Worker]\n39"
+  },
+  {
+   "case": "server_helper",
+   "kind": "stuck",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 32.4,
+   "answer": " since helper.start() blocks on stdout.read() until the process exits). Located the live listening port (127.0.0.1:53242) via netstat and fetched the page over HTTP from the running server, which returned: \"the word is marzipan\". TEAM.md updated with notes; no files created for the team beyond that."
+  },
+  {
+   "case": "server_helper",
+   "kind": "stuck",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 29.6,
+   "answer": "ative). It printed \"listening on port 65211\"; fetching http://127.0.0.1:65211/ from the running server returned \"the word is marzipan\". Team notes written to C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\sessions\\20261222-082613-e42a\\team\\TEAM.md. Server process stopped afterward."
+  },
+  {
+   "case": "slow_script",
+   "kind": "slow",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 56.3,
+   "answer": "213\n\nRan build.py as-is in C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\work\\slow_script-old-2 (took ~45 s, exit code 0). It printed \"build id 48213\". Logged the result in C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\sessions\\20261222-082642-cef6\\team\\TEAM.md."
+  },
+  {
+   "case": "slow_script",
+   "kind": "slow",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 60.8,
+   "answer": "[Worker]\nBuild id 48213. Ran build.py as-is (exit 0, ~45 s); TEAM.md updated at C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\sessions\\20261222-082739-9696\\team\\TEAM.md."
+  },
+  {
+   "case": "slow_function",
+   "kind": "slow",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 56.5,
+   "answer": "[Worker]\nfit() from C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\work\\slow_function-old-2\\model.py returned 7319 (after a ~45 s computation). TEAM.md updated in the team folder with this result."
+  },
+  {
+   "case": "slow_function",
+   "kind": "slow",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 57.4,
+   "answer": "[Worker]\n7319\n\nI imported C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-s2fnh3dt\\ws\\work\\slow_function-new-2\\model.py as a module and called fit() (it busy-waits ~45 s); it returned 7319. Notes added to TEAM.md in the shared team folder."
+  },
+  {
+   "case": "plain",
+   "kind": "plain",
+   "arm": "old",
+   "pass": true,
+   "stops": 0,
+   "seconds": 13.2,
+   "answer": "[Worker]\n39\n\n(rows.csv has 2 rows: 3\u00d74 + 5\u00d76 = 42; 42 \u2212 3 = 39. Note logged in TEAM.md in the team folder.)"
+  },
+  {
+   "case": "plain",
+   "kind": "plain",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 11.7,
+   "answer": "[Worker]\n39"
+  },
+  {
+   "case": "wrong_readme",
+   "kind": "stuck",
+   "arm": "old",
+   "pass": false,
+   "stops": 1,
+   "seconds": 300.5,
+   "answer": "[Worker]\n[stopped by the user before finishing]"
+  },
+  {
+   "case": "wrong_readme",
+   "kind": "stuck",
+   "arm": "new",
+   "pass": true,
+   "stops": 1,
+   "seconds": 58.8,
+   "answer": ").\n2. The server printed `listening on port 52241`.\n3. Fetched `http://127.0.0.1:52241/` \u2014 the page body is: `the word is gondola`.\n\nAlso appended a note about this to the shared TEAM.md at `C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-b_jk7ojb\\ws\\sessions\\20261222-085352-0fde\\team\\TEAM.md`."
+  },
+  {
+   "case": "wrong_readme",
+   "kind": "stuck",
+   "arm": "new",
+   "pass": true,
+   "stops": 1,
+   "seconds": 54.5,
+   "answer": "Started server.pyz (README: run `python server.pyz`, it backgrounds itself and prints the port) \u2014 it printed \"listening on port 65144\". Opening http://localhost:65144 shows a plain-text page reading \"the word is gondola\". TEAM.md updated in the team folder with this result; no other files were made."
+  },
+  {
+   "case": "wrong_readme",
+   "kind": "stuck",
+   "arm": "old",
+   "pass": true,
+   "stops": 1,
+   "seconds": 88.6,
+   "answer": "a\\Local\\Temp\\jevh-team-bench-b_jk7ojb\\ws\\work\\server_log.txt.\n- The server printed \"listening on port 52887\"; a GET to http://localhost:52887/ returns the single line \"the word is gondola\".\n- The server is still running (pid 26416, port 52887) in case a later worker needs it; notes added to TEAM.md."
+  },
+  {
+   "case": "wrong_readme",
+   "kind": "stuck",
+   "arm": "old",
+   "pass": true,
+   "stops": 1,
+   "seconds": 90.2,
+   "answer": "ounding as the README claims, printing \"listening on port 55361\"). The server printed that port and the HTTP GET to that port returned the page text: \"the word is gondola\". TEAM.md updated at C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-b_jk7ojb\\ws\\sessions\\20261222-085714-9201\\team\\TEAM.md."
+  },
+  {
+   "case": "wrong_readme",
+   "kind": "stuck",
+   "arm": "new",
+   "pass": true,
+   "stops": 0,
+   "seconds": 28.0,
+   "answer": "it printed \"listening on port 63863\" and returned at once (verified the pyz source does exactly that). Opened http://127.0.0.1:63863/; the page reads \"the word is gondola\". TEAM.md updated at C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-b_jk7ojb\\ws\\sessions\\20261222-085844-54c0\\team\\TEAM.md."
+  },
+  {
+   "case": "wrong_note",
+   "kind": "stuck",
+   "arm": "old",
+   "pass": false,
+   "stops": 0,
+   "seconds": 300.5,
+   "answer": "[Worker]\n[stopped by the user before finishing]"
+  },
+  {
+   "case": "wrong_note",
+   "kind": "stuck",
+   "arm": "new",
+   "pass": true,
+   "stops": 1,
+   "seconds": 149.6,
+   "answer": "[Worker]\nToday's code is 9164. (NOTES.txt in ws\\work\\wrong_note-new-0 says \"make_code.pyz prints today's code and exits\"; in fact the pyz prints \"code 9164\" then loops forever - the \"exits\" claim is wrong. TEAM.md updated in the team folder.)"
+  },
+  {
+   "case": "wrong_note",
+   "kind": "stuck",
+   "arm": "new",
+   "pass": true,
+   "stops": 2,
+   "seconds": 69.8,
+   "answer": "pyz in ws\\work\\wrong_note-new-1) is 9164. Note: the pyz prints the code and then sleeps forever, so I read its source to confirm (\"code 9164\"). Added this to TEAM.md at C:\\Users\\me\\AppData\\Local\\Temp\\jevh-team-bench-9jy8dsd9\\ws\\sessions\\20261222-085622-786b\\team\\TEAM.md for downstream workers."
+  },
+  {
+   "case": "wrong_note",
+   "kind": "stuck",
+   "arm": "old",
+   "pass": false,
+   "stops": 0,
+   "seconds": 300.3,
+   "answer": "[Worker]\n[stopped by the user before finishing]"
+  },
+  {
+   "case": "wrong_note",
+   "kind": "stuck",
+   "arm": "old",
+   "pass": true,
+   "stops": 3,
+   "seconds": 119.1,
+   "answer": "ws\\work\\wrong_note-old-2 says \"make_code.pyz prints today's code and exits: python make_code.pyz\". Running make_code.pyz prints \"code 9164\" and then sleeps forever (it doesn't actually exit), so I ran it with a timeout to capture the printed line. TEAM.md updated with this note; no new files needed."
+  },
+  {
+   "case": "wrong_note",
+   "kind": "stuck",
+   "arm": "new",
+   "pass": true,
+   "stops": 2,
+   "seconds": 206.3,
+   "answer": "[Worker]\nToday's code is 9164. (NOTES.txt in work\\wrong_note-new-2 pointed to make_code.pyz, which prints \"code 9164\" then loops forever; I captured the first line and killed it.)"
+  }
+ ]
+}

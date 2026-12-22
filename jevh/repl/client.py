@@ -27,6 +27,8 @@ class ExecResult:
     final: dict | None = None
     timed_out: bool = False
     usage: dict | None = None      # Jev calls the worker's tools made during this exec
+    secs: float = 0.0              # a timed-out block: the limit it ran into,
+    quiet: bool = False            # ...and whether that was the short one, for time the code did not say it needs
 
 
 def truncate(text: str, cap: int) -> str:
@@ -118,9 +120,11 @@ class Repl:
         except ValueError:
             return {}
 
-    def run(self, code: str, timeout: float | None = None) -> ExecResult:
-        """Run a block; `timeout` (seconds) cuts it shorter than the REPL's own limit (a worker near its deadline)."""
-        res = self._roundtrip({"op": "exec", "code": code}, min(self.timeout, timeout) if timeout else self.timeout)
+    def run(self, code: str, timeout: float | None = None, quiet: float | None = None) -> ExecResult:
+        """Run a block; `timeout` (seconds) cuts it shorter than the REPL's own limit (a worker near its deadline).
+        `quiet` (seconds) stops it sooner still, not counting the waits its code asked for: a sleep, a command with a
+        timeout of its own, need_minutes() (server.py `_waiting`)."""
+        res = self._roundtrip({"op": "exec", "code": code}, min(self.timeout, timeout) if timeout else self.timeout, quiet)
         res.output = truncate(res.output, self.output_cap)
         return res
 
@@ -134,27 +138,33 @@ class Repl:
         proc.stdin.write((json.dumps(msg, ensure_ascii=False, default=str) + "\n").encode("utf-8", "replace"))
         proc.stdin.flush()
 
-    def _roundtrip(self, msg: dict, timeout: float) -> ExecResult:
+    def _roundtrip(self, msg: dict, timeout: float, quiet: float | None = None) -> ExecResult:
         if self.proc is None or self.proc.poll() is not None:
             self.start()
         self._write(msg)
-        budget = timeout
+        budget, short, ran = timeout, quiet or float("inf"), 0.0
         while True:
             started = time.monotonic()
             try:
-                reply = self._q.get(timeout=max(budget, 0.01))
+                reply = self._q.get(timeout=max(min(budget, short), 0.01))
             except queue.Empty:
+                ran += time.monotonic() - started
                 self.close(kill=True)
                 self.start()
-                return ExecResult(f"[timed out after {timeout:.0f}s; the REPL was restarted and all "
-                                  f"variables were lost]", error=True, timed_out=True)
-            budget -= time.monotonic() - started
+                secs = ran if short < budget else timeout
+                return ExecResult(f"[timed out after {secs:.0f}s; the REPL was restarted and all "
+                                  f"variables were lost]", error=True, timed_out=True, secs=secs, quiet=short < budget)
+            spent = time.monotonic() - started
+            budget, short, ran = budget - spent, short - spent, ran + spent
             if reply is None:
                 err = "".join(self.stderr_tail)[-1500:]
                 if self.proc is not None:   # what it started (a browser, a job) must not outlive it
                     _kill_tree(self.proc)
                 self.proc = None
                 return ExecResult(f"[REPL process died]\n{err}", error=True)
+            if reply.get("type") == "waiting":   # its code said how long this may take (less than 0: it was done sooner)
+                short += float(reply.get("secs") or 0)
+                continue
             if reply.get("type") == "call":
                 self._write(self._dispatch(reply))  # callback time is not charged to the budget
                 continue

@@ -1,0 +1,10 @@
+qwen4-35b-a3b-q8_0, 3 repeats, short limit 30 s
+  stuck old: 6/9 right, blocks stopped 6, median 90 s
+  stuck new: 9/9 right, blocks stopped 7, median 60 s
+  slow old: 6/6 right, blocks stopped 0, median 58 s
+  slow new: 6/6 right, blocks stopped 1, median 64 s
+  plain old: 3/3 right, blocks stopped 0, median 13 s
+  plain new: 3/3 right, blocks stopped 0, median 12 s
+  failed: wrong_readme old: '[Worker]\n[stopped by the user before finishing]'
+  failed: wrong_note old: '[Worker]\n[stopped by the user before finishing]'
+  failed: wrong_note old: '[Worker]\n[stopped by the user before finishing]'

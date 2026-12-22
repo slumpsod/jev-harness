@@ -68,7 +68,8 @@ DEFAULT_LIMITS = {"max_mcp_tools": 3, "memory_search": 10, "memory_facts": 6, "f
                   "ask_timeout": 1800, "progress_every": 8, "compact_tokens": 60000, "keep_steps": 3,
                   "keep_reasoning": 40000, "thinking_watch": 0, "watch_every": 4000, "watch_after": 6000,
                   "follow_always": 1, "session_context": 1, "narrate": 1, "jev_turns": 2, "mcp_gate": 1, "tier_seats": 15,
-                  "collab_suggest": 0, "tool_gate": 0, "batch_rounds": 1}
+                  "collab_suggest": 0, "tool_gate": 0, "batch_rounds": 1,
+                  "team_quiet_timeout": 120}
 
 
 def shell_env(env: dict[str, str] | None = None) -> dict[str, str]:
