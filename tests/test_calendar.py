@@ -578,7 +578,8 @@ def test_a_run_does_not_touch_the_chat(api):
     session, turns = hub.harness.session, len(hub.turns)
     post("run", {"id": e["id"]})
     end = time.time() + 20
-    while time.time() < end and not [r for r in hub.calendar.runs(e["id"]) if r["status"] == "ok"]:
+    while time.time() < end and not ([r for r in hub.calendar.runs(e["id"]) if r["status"] == "ok"]
+                                     and "calendar_done" in {ev["kind"] for ev in hub.events}):
         time.sleep(0.1)
     assert hub.harness.session == session and len(hub.turns) == turns
     kinds = {ev["kind"] for ev in hub.events}
