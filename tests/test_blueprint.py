@@ -2,6 +2,7 @@
 through blocks), a run is a team at work in one session (each node a turn, pinned to its assistant, seeing what the
 nodes wired into it produced), blocks run in the team's session, the queue runs one blueprint at a time and can be
 stopped, the dashboard's API saves, runs, stops and removes, and the command line lists and runs. All offline."""
+import random
 import threading
 from pathlib import Path
 import time
@@ -1111,3 +1112,94 @@ def test_a_weighted_worker_gets_more_of_the_teams_time(bps):
     run_blueprint(b, "ship the page", bps.get, lambda oe: h, threading.Event(), 60 * 60, cfg={"timeout_minutes": 60})
     first = h.deadlines[0] - t0
     assert 35 * 60 < first < 37 * 60          # 3 of 5 (3 + 1 + the check): 36 minutes, not 20
+
+
+# ---------------------------------------------------------------- time: workers side by side spend the same minutes
+
+def _agent(nid, **kw):
+    return {"id": nid, "kind": "agent", "persona": "daily_assistant", "title": nid.title(), "desc": f"do {nid}", "x": 0, "y": 0, **kw}
+
+
+def _run_of(bps, nodes, edges, minutes=100, **opts):
+    """A _Run on this blueprint with its clock just started (no worker runs), to ask for shares."""
+    b = bps.save("T", nodes, edges, options=opts)
+    r = blueprint._Run(b, "go", bps.get, FakeHarness(), lambda: FakeHarness(), threading.Event(),
+                       {**bps.cfg, "timeout_minutes": minutes}, None, 0, threading.Event(), time.time(), None)
+    return r, (lambda nid=None: (r.share(nid) - time.time()) / 60)
+
+
+PARTS = ["a", "b", "c", "d"]
+FAN = [_agent("plan")] + [_agent(p) for p in PARTS] + [_agent("finish")]
+FAN_WIRES = [{"from": "plan", "to": p} for p in PARTS] + [{"from": p, "to": "finish"} for p in PARTS]
+
+
+def test_four_parts_at_once_share_one_stretch_of_the_time_not_a_quarter_each(bps):
+    """Live (2026-12-22, a game built by a team): four parts side by side got 20 of 100 minutes each."""
+    run, share = _run_of(bps, FAN, FAN_WIRES, parallel=4, check=False)
+    assert share("plan") == pytest.approx(100 / 3, abs=0.5)              # plan, the parts together, finish
+    run.answers["plan"] = "planned"
+    assert all(share(p) == pytest.approx(50, abs=0.5) for p in PARTS)    # the parts together, then finish
+    run.answers.update({p: "done" for p in PARTS})
+    assert share("finish") > 98
+    one, alone = _run_of(bps, FAN, FAN_WIRES, parallel=1, check=False)
+    one.answers["plan"] = "planned"
+    assert alone("a") == pytest.approx(25, abs=0.5)                      # one at a time: a quarter, as it was (the floor)
+
+
+def test_more_ready_parts_than_lanes_take_a_second_wave_and_weights_still_count(bps):
+    run, share = _run_of(bps, FAN, FAN_WIRES, parallel=2, check=False)
+    run.answers["plan"] = "planned"
+    assert share("a") == pytest.approx(100 / 3, abs=0.5)                 # a+b, c+d, finish
+    heavy = [dict(n, weight=3) if n["id"] == "a" else n for n in FAN]
+    run, share = _run_of(bps, heavy, FAN_WIRES, parallel=4, check=True)
+    run.answers["plan"] = "planned"
+    assert share("a") == pytest.approx(60, abs=0.5)                      # the wave is as long as its heaviest: 3 of 3+1+1
+    assert share("b") == pytest.approx(25, abs=0.5)                      # a light part beside it still gets less
+
+
+def test_a_leaders_team_at_once_leaves_the_leader_time_to_read_and_finish(bps):
+    nodes = [_agent("boss", lead=True)] + [_agent(p) for p in PARTS]
+    wires = [{"from": p, "to": "boss"} for p in PARTS]
+    run, share = _run_of(bps, nodes, wires, parallel=4, check=False)
+    assert share("a") == pytest.approx(50, abs=0.5) and share() == pytest.approx(50, abs=0.5)
+    run, share = _run_of(bps, [_agent(p) for p in PARTS], [], parallel=4, check=False, mode="lead")
+    assert share("a") == pytest.approx(50, abs=0.5)                      # lead mode: never all of it, the lead comes back
+    run, share = _run_of(bps, nodes + [_agent("e")], wires, parallel=2, check=False)
+    assert share("e") == pytest.approx(25, abs=0.5)                      # the leader's team has one lane beside `e`: 1+4
+
+
+def test_a_team_that_works_one_at_a_time_gets_the_same_shares_as_before(bps):
+    rnd = random.Random(7)
+    for case in range(60):
+        n = rnd.randint(1, 8)
+        nodes = [_agent(f"n{i}", weight=rnd.choice([0.5, 1, 1, 2, 3])) for i in range(n)]
+        wires = [{"from": f"n{i}", "to": f"n{j}"} for i in range(n) for j in range(i + 1, n) if rnd.random() < 0.3]
+        lead = rnd.random() < 0.4 and [e["to"] for e in wires]
+        if lead:
+            boss = rnd.choice(lead)
+            next(x for x in nodes if x["id"] == boss)["lead"] = True
+        check = rnd.random() < 0.5
+        run, share = _run_of(bps, nodes, wires, parallel=1, check=check)
+        for x in rnd.sample(run.seq, rnd.randint(0, n - 1)):
+            run.answers[x] = "done"
+        w = {x["id"]: float(x.get("weight", 1)) for x in run.bp["nodes"]}
+        before = sum(w[x] for x in run.seq if x not in run.answers) + (1 if check else 0)
+        for x in [y for y in run.seq if y not in run.answers] + [None]:
+            mine = w[x] if x else 1.0
+            assert share(x) == pytest.approx(min(99.5, 100 * max(mine / max(1.0, before), 0.25)), abs=0.1), (case, x)
+
+
+def test_the_parts_of_a_real_run_are_told_the_longer_deadline(bps):
+    b = bps.save("Ship", FAN, FAN_WIRES, options={"parallel": 4, "check": False, "board": False})
+    made, lock = [], threading.Lock()
+
+    def make(on_event):
+        h = ClockHarness([f"ok {i}" for i in range(6)])
+        with lock:
+            made.append(h)
+        return h
+    t0 = time.time()
+    out = run_blueprint(b, "ship it", bps.get, make, threading.Event(), 60 * 60, cfg={"timeout_minutes": 60})
+    assert out["status"] == "ok" and len(made) == 4
+    mins = sorted((d - t0) / 60 for h in made for d in h.deadlines)
+    assert mins[0] == pytest.approx(20, abs=0.5) and all(m == pytest.approx(30, abs=0.5) for m in mins[1:5]) and mins[5] > 58

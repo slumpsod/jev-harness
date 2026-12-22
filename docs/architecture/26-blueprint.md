@@ -132,6 +132,13 @@ Each blueprint keeps its own options (`blueprints.options`, JSON; the editor's *
 | `check` | true (default), false | the check after the drawn order (not in lead mode, where the lead judges) |
 | `lead_persona`, `lead_rounds` | an assistant; 1-6 (3) | who leads; how many rounds of work it may give out |
 
+**Each one's time** (`_Run.share`, `_ahead`). The team has `blueprint.timeout_minutes` in all. When an assistant starts it is told to be
+done by its share of what is left: its `weight` (1 unless set, 0.25 to 8) against all the work still ahead, at least a quarter
+(`SHARE_FLOOR`) and a minute, with 30 s kept back. Work done side by side counts once: `_ahead` plays the remaining waves through
+and adds up the heaviest of each, so a plan, four parts at once and a finisher get a third each, and eight parts four at a time
+count as two waves. Until 2026-12-22 every assistant counted as a turn of its own, and four parts at once were each told to be
+done in about a fifth of the time while the finisher got over half. A team that works one at a time gets what it always got.
+
 **Lead nodes** (`teams`, `_Run.lead_node`). Any assistant node can be marked **leads the nodes wired into it** (the
 inspector's checkbox; `{"title": "Director", "team": ["Art", "Code"]}` from the chat). The nodes wired into it are its
 team: they do not run on their own in the drawn order but wait until the lead gives them a brief. When the lead's turn

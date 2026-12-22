@@ -1060,18 +1060,52 @@ class _Run:
         return self.cancel.is_set() or self.timed_out.is_set()
 
     def share(self, nid: str | None = None) -> float:
-        """The deadline for the turn about to start: an even share of the time left among the nodes still to finish
-        (and the check), but at least SHARE_FLOOR of it, so one worker cannot spend the whole team's time (live: a QA
-        worker told to "try to break the game" ran 114 of the run's 150 minutes and the run ended with nothing)."""
+        """The deadline for the turn about to start: its part of the time left, by `weight` (default 1) against the work
+        still to do one after another (`_ahead`), but at least SHARE_FLOOR of it, so one worker cannot spend the whole
+        team's time (live: a QA worker told to "try to break the game" ran 114 of the run's 150 minutes and the run ended
+        with nothing)."""
         end = self.t_start + float(self.cfg["timeout_minutes"]) * 60
         now = time.time()
         left = end - now
-        # weighted: a node's `weight` (default 1) against the nodes still to finish (and the check, weight 1)
-        wt = lambda n: float(self.nodes[n].get("weight", 1)) if n in self.nodes else 1.0
-        todo = sum(wt(n) for n in self.seq if n not in self.answers) + (1 if self.opts["check"] and self.depth == 0 else 0)
-        mine = wt(nid) if nid is not None else 1.0
-        share = left * max(mine / max(1.0, todo), SHARE_FLOOR)
+        mine = self._weight(nid) if nid is not None else 1.0
+        share = left * max(mine / max(1.0, mine, self._ahead()), SHARE_FLOOR)
         return now + max(60.0, min(left - SHARE_RESERVE, share))
+
+    def _weight(self, nid: str) -> float:
+        return float(self.nodes[nid].get("weight", 1)) if nid in self.nodes else 1.0
+
+    def _ahead(self) -> float:
+        """How long the work still to do is, in weights: the waves `run_nodes` will make of the nodes with no answer yet,
+        each as long as its heaviest node (nodes side by side spend the same minutes, not each their own: counted one by
+        one, four parts at once got a quarter of the time each and most of the run was left over), and the check (1)."""
+        width, lead_mode = self.opts["parallel"], self.opts["mode"] == "lead"
+
+        def packed(costs: list[float], lanes: int) -> float:
+            costs = [c for c in costs if c > 0]
+            return sum(max(costs[i:i + lanes]) for i in range(0, len(costs), lanes))
+
+        def cost(n: str, lanes: int) -> float:      # (a leader: its own turns, then its team's)
+            return (0.0 if n in self.answers else self._weight(n)) + packed([cost(m, 1) for m in self.team.get(n, [])], lanes)
+
+        check = 1.0 if self.opts["check"] and self.depth == 0 else 0.0
+        if lead_mode:                               # (side by side, the lead's own reading counts too: it comes between)
+            return packed([cost(n, 1) for n in self.seq], width) + check + (1.0 if width > 1 else 0.0)
+
+        def top(n: str) -> str:
+            while n in self.member_of:
+                n = self.member_of[n]
+            return n
+        waits: dict[str, set[str]] = {n: set() for n in self.seq if n not in self.member_of}
+        for n in self.seq:
+            waits[top(n)] |= {top(u) for u in self.incoming[n]} - {top(n)}
+        todo = [n for n in waits if cost(n, 1) > 0]
+        total = check
+        while todo:
+            wave = [n for n in todo if not waits[n] & set(todo)][:width] or todo[:1]
+            spare = 1 + (width - len(wave)) // len(wave)      # (a leader's team takes the lanes its wave leaves free)
+            total += max(cost(n, spare) for n in wave)
+            todo = [n for n in todo if n not in wave]
+        return total
 
     def emit(self, step: dict) -> None:
         if self.on_step:
